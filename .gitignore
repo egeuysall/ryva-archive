@@ -87,6 +87,9 @@ temp/
 *.bak
 *.old
 
+# Claude
+.claude/
+
 # Misc
 .cache/
 .parcel-cache/
