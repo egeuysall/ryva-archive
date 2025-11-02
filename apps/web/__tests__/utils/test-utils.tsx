@@ -9,10 +9,7 @@ interface CustomRenderOptions extends Omit<RenderOptions, 'wrapper'> {
   // Add custom options here if needed
 }
 
-function customRender(
-  ui: ReactElement,
-  options?: CustomRenderOptions
-) {
+function customRender(ui: ReactElement, options?: CustomRenderOptions) {
   // Wrapper component that includes all necessary providers
   const Wrapper = ({ children }: { children: React.ReactNode }) => {
     return (
@@ -62,7 +59,7 @@ export function mockFetchError(message: string, status: number = 500) {
  * Wait for async operations with timeout
  */
 export function waitFor(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+  return new Promise(resolve => setTimeout(resolve, ms));
 }
 
 /**
