@@ -21,6 +21,12 @@ coverage/
 *.coverage
 .nyc_output/
 *.test.js.snap
+coverage.out
+coverage.html
+test-results/
+playwright-report/
+playwright/.cache/
+__tests__/e2e/reports/
 
 # Logs
 *.log

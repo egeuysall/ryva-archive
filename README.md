@@ -135,6 +135,8 @@ ryva/
 - ✅ **Modular architecture** - Clean separation of concerns
 - ✅ **Docker ready** - Production deployment setup
 - ✅ **CI/CD** - GitHub Actions workflows
+- ✅ **State Management** - TanStack Query + Zustand
+- ✅ **Comprehensive Testing** - Vitest, Playwright, Go testing
 
 ## Architecture Principles
 
@@ -154,6 +156,13 @@ ryva/
 - Keep handlers thin, business logic in services
 - Validate all inputs before processing
 
+### State Management
+
+- **TanStack Query** - Server state, caching, data synchronization
+- **Zustand** - Client state, UI state, user preferences
+- Type-safe stores and hooks
+- DevTools integration for debugging
+
 ## Database Migrations
 
 Migrations run **automatically** when the API starts.
@@ -168,11 +177,57 @@ This creates timestamped `.up.sql` and `.down.sql` files in `apps/api/db/migrati
 
 ## Testing
 
+Comprehensive testing infrastructure with Vitest, React Testing Library, Playwright, and Go testing.
+
+### Quick Commands
+
 ```bash
-make test             # Run all tests
-make test-watch       # Run tests in watch mode
-make go-test-cover    # Go tests with coverage
+# Run all tests (frontend + backend)
+make test
+
+# Frontend tests
+cd apps/web
+pnpm test              # Unit & integration tests
+pnpm test:watch        # Watch mode
+pnpm test:ui           # UI mode
+pnpm test:coverage     # With coverage
+pnpm test:e2e          # E2E tests (Playwright)
+
+# Backend tests
+cd apps/api
+make test              # All tests
+make test-unit         # Unit tests only
+make test-integration  # Integration tests only
+make test-e2e          # E2E tests only
+make test-coverage     # With coverage report
 ```
+
+### Test Structure
+
+```
+apps/
+├── web/__tests__/
+│   ├── unit/          # Component & function tests
+│   ├── integration/   # Feature integration tests
+│   └── e2e/           # End-to-end tests (Playwright)
+└── api/tests/
+    ├── unit/          # Unit tests with mocks
+    ├── integration/   # HTTP handler tests
+    └── e2e/           # Complete API flow tests
+```
+
+### Documentation
+
+- **[Testing Guide](./docs/TESTING.md)** - Comprehensive guide with examples
+- **[Quick Reference](./docs/TESTING_QUICK_REFERENCE.md)** - Commands and patterns
+- **[Setup Summary](./docs/TESTING_SETUP_SUMMARY.md)** - What's configured
+
+### Testing Stack
+
+- **Frontend**: Vitest + React Testing Library + Playwright
+- **Backend**: Go testing + testify + httptest
+- **CI/CD**: GitHub Actions with parallel test execution
+- **Coverage**: Automated reports for both frontend and backend
 
 ## Docker
 
@@ -186,6 +241,9 @@ make docker-logs      # View logs
 ## Documentation
 
 - [Development Guide](./docs/development/README.md) - Complete setup and workflow
+- [State Management Guide](./docs/STATE_MANAGEMENT.md) - TanStack Query + Zustand
+- [Testing Guide](./docs/TESTING.md) - Comprehensive testing documentation
+- [Testing Quick Reference](./docs/TESTING_QUICK_REFERENCE.md) - Quick commands and patterns
 - [Documentation Index](./docs/README.md) - All documentation
 
 ## Contributing
