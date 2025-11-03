@@ -1,0 +1,176 @@
+run:
+  timeout: 5m
+  tests: true
+  modules-download-mode: readonly
+
+output:
+  format: colored-line-number
+  print-issued-lines: true
+  print-linter-name: true
+  sort-results: true
+
+linters:
+  enable:
+    # Default linters
+    - errcheck      # Check for unchecked errors
+    - gosimple      # Simplify code
+    - govet         # Vet examines Go source code
+    - ineffassign   # Detect ineffectual assignments
+    - staticcheck   # Static analysis checks
+    - typecheck     # Type checking
+    - unused        # Check for unused code
+
+    # Additional recommended linters
+    - gofmt         # Format code with gofmt
+    - goimports     # Format imports
+    - misspell      # Check for misspelled words
+    - unconvert     # Remove unnecessary type conversions
+    - unparam       # Check for unused function parameters
+    - nakedret      # Find naked returns in functions
+    - prealloc      # Find slice declarations that could be preallocated
+
+    # Error handling
+    - errorlint     # Find error handling issues
+    - errname       # Check error naming conventions
+
+    # Performance
+    - bodyclose     # Check HTTP response body is closed
+    - noctx         # Find HTTP requests without context
+
+    # Style
+    - goconst       # Find repeated strings that could be constants
+    - gocyclo       # Check cyclomatic complexity
+    - gofumpt       # Stricter gofmt
+    - whitespace    # Check for unnecessary whitespace
+
+    # Security
+    - gosec         # Security checker
+
+    # Bugs
+    - gocritic      # Go source code linter
+    - nilerr        # Find returning nil even if error is not nil
+    - nilnil        # Check that there is no nil and nil together
+
+    # Code quality
+    - dupl          # Code clone detection
+    - gomodguard    # Check for blocked dependencies
+    - revive        # Fast, configurable, extensible linter
+
+  disable:
+    - exhaustive    # Too strict for most cases
+    - funlen        # Can be too restrictive
+    - gochecknoglobals  # Too strict for practical use
+    - gochecknoinits    # Init functions are sometimes needed
+    - godox         # Allows TODO/FIXME comments
+    - gomnd         # Magic number detection can be too strict
+    - lll           # Line length can be handled by formatter
+
+linters-settings:
+  errcheck:
+    check-type-assertions: true
+    check-blank: true
+    exclude-functions:
+      - fmt.Fprintf
+      - fmt.Fprintln
+      - fmt.Printf
+      - fmt.Println
+
+  govet:
+    check-shadowing: true
+    enable-all: true
+
+  gocyclo:
+    min-complexity: 15
+
+  dupl:
+    threshold: 100
+
+  goconst:
+    min-len: 3
+    min-occurrences: 3
+
+  misspell:
+    locale: US
+
+  nakedret:
+    max-func-lines: 30
+
+  prealloc:
+    simple: true
+    range-loops: true
+    for-loops: false
+
+  unparam:
+    check-exported: false
+
+  gosec:
+    excludes:
+      - G104  # Audit errors not checked (covered by errcheck)
+
+  revive:
+    confidence: 0.8
+    rules:
+      - name: blank-imports
+      - name: context-as-argument
+      - name: context-keys-type
+      - name: dot-imports
+      - name: error-return
+      - name: error-strings
+      - name: error-naming
+      - name: exported
+      - name: if-return
+      - name: increment-decrement
+      - name: var-naming
+      - name: var-declaration
+      - name: package-comments
+      - name: range
+      - name: receiver-naming
+      - name: time-naming
+      - name: unexported-return
+      - name: indent-error-flow
+      - name: errorf
+      - name: empty-block
+      - name: superfluous-else
+      - name: unused-parameter
+      - name: unreachable-code
+      - name: redefines-builtin-id
+
+  gocritic:
+    enabled-tags:
+      - diagnostic
+      - experimental
+      - opinionated
+      - performance
+      - style
+    disabled-checks:
+      - whyNoLint
+      - unnamedResult
+
+issues:
+  exclude-rules:
+    # Exclude some linters from running on tests files
+    - path: _test\.go
+      linters:
+        - gocyclo
+        - errcheck
+        - dupl
+        - gosec
+        - goconst
+
+    # Exclude specific issues in migration files
+    - path: db/migrations/
+      linters:
+        - goconst
+        - gochecknoglobals
+
+  # Maximum issues count per one linter
+  max-issues-per-linter: 50
+
+  # Maximum count of issues with the same text
+  max-same-issues: 3
+
+  # Show all issues from a linter
+  new: false
+
+  # Fix found issues (if supported by linter)
+  fix: false
