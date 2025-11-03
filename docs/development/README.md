@@ -5,7 +5,7 @@ Complete setup and development workflow for Ryva.
 ## Prerequisites
 
 - **Node.js** 20+ and **pnpm** 9+
-- **Go** 1.25+
+- **Go** 1.22+
 - **Air** (Go hot reload tool)
 - **Docker** & **Docker Compose**
 - **pre-commit** framework

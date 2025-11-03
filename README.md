@@ -7,7 +7,7 @@ Modern SaaS platform built with Next.js 16, React 19, and Go.
 ### Prerequisites
 
 - **Node.js** 20+ & **pnpm** 9+
-- **Go** 1.25+
+- **Go** 1.22+
 - **Air** (Go hot reload tool)
 - **Docker** & **Docker Compose**
 - **pre-commit** framework
@@ -49,7 +49,7 @@ Visit:
 ## Stack
 
 - **Frontend**: Next.js 16 (App Router), React 19, Tailwind CSS v4, TypeScript
-- **Backend**: Go 1.25+ with Chi/Gorilla router, PostgreSQL
+- **Backend**: Go 1.22+ with Chi/Gorilla router, PostgreSQL
 - **Database**: PostgreSQL (Supabase or self-hosted)
 - **Proxy**: Caddy
 - **Monitoring**: Sentry

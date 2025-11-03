@@ -23,7 +23,7 @@ go install github.com/cosmtrek/air@latest
 air
 
 # Or from root
-pnpm run dev:api
+make dev-api
 
 # Without hot reload
 go run cmd/server/main.go
