@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Providers } from '@/lib/providers';
+import { fontSans, fontMono, fontSerif } from '@/lib/fonts';
 import '@/styles/globals.css';
 
 export const metadata: Metadata = {
@@ -11,10 +12,10 @@ export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
-}>): JSX.Element {
+}>) {
   return (
     <html lang="en">
-      <body>
+      <body className={`${fontSans.variable} ${fontMono.variable} ${fontSerif.variable}`}>
         <Providers>{children}</Providers>
       </body>
     </html>

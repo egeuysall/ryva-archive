@@ -1,0 +1,72 @@
+repos:
+  # General file checks
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+        exclude: ^\.github/workflows/
+      - id: check-json
+      - id: check-added-large-files
+        args: ['--maxkb=1000']
+      - id: check-merge-conflict
+      - id: detect-private-key
+
+  # Prettier for formatting
+  - repo: https://github.com/pre-commit/mirrors-prettier
+    rev: v4.0.0-alpha.8
+    hooks:
+      - id: prettier
+        types_or: [javascript, jsx, ts, tsx, json, markdown, yaml]
+        exclude: |
+          (?x)^(
+              pnpm-lock\.yaml|
+              \.next/|
+              dist/|
+              node_modules/
+          )$
+
+  # Go formatting and linting
+  - repo: https://github.com/golangci/golangci-lint
+    rev: v2.6.0
+    hooks:
+      - id: golangci-lint
+        entry: bash -c 'cd apps/api && golangci-lint run --fix'
+        files: \.go$
+        pass_filenames: false
+
+  - repo: local
+    hooks:
+      # Go formatting
+      - id: gofmt
+        name: gofmt
+        entry: bash -c 'cd apps/api && gofmt -w -s .'
+        language: system
+        files: \.go$
+        pass_filenames: false
+
+      # TypeScript type checking (web only)
+      - id: tsc
+        name: TypeScript type check
+        entry: bash -c 'cd apps/web && pnpm exec tsc --noEmit'
+        language: system
+        files: \.(ts|tsx)$
+        pass_filenames: false
+
+      # Go tests
+      - id: go-test
+        name: Go tests
+        entry: bash -c 'cd apps/api && go test ./...'
+        language: system
+        files: \.go$
+        pass_filenames: false
+        stages: [pre-push]
+
+      # ESLint (web only)
+      - id: eslint
+        name: ESLint
+        entry: bash -c 'cd apps/web && pnpm exec eslint .'
+        language: system
+        files: \.(ts|tsx|js|jsx)$
+        pass_filenames: false

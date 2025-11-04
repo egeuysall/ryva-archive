@@ -22,7 +22,7 @@ go install github.com/cosmtrek/air@latest
 pip install pre-commit  # or: brew install pre-commit
 
 # Clone and setup
-git clone <repo-url>
+git clone https://github.com/egeuysall/ryva.git
 cd ryva
 
 # Install dependencies

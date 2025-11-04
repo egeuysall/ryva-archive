@@ -12,6 +12,31 @@ repos:
         args: ['--maxkb=1000']
       - id: check-merge-conflict
       - id: detect-private-key
+      - id: check-case-conflict
+      - id: check-executables-have-shebangs
+      - id: check-shebang-scripts-are-executable
+      - id: mixed-line-ending
+        args: ['--fix=lf']
+
+  # Commit message linting (conventional commits)
+  - repo: https://github.com/compilerla/conventional-pre-commit
+    rev: v3.0.0
+    hooks:
+      - id: conventional-pre-commit
+        stages: [commit-msg]
+
+  # Secret scanning (more comprehensive)
+  - repo: https://github.com/Yelp/detect-secrets
+    rev: v1.4.0
+    hooks:
+      - id: detect-secrets
+        args: ['--baseline', '.secrets.baseline']
+        exclude: |
+          (?x)^(
+              pnpm-lock\.yaml|
+              package-lock\.json|
+              \.secrets\.baseline
+          )$
 
   # Prettier for formatting
   - repo: https://github.com/pre-commit/mirrors-prettier
@@ -24,17 +49,28 @@ repos:
               pnpm-lock\.yaml|
               \.next/|
               dist/|
-              node_modules/
+              node_modules/|
+              \.secrets\.baseline
           )$
 
   # Go formatting and linting
   - repo: https://github.com/golangci/golangci-lint
-    rev: v1.55.2
+    rev: v1.61.0
     hooks:
       - id: golangci-lint
         entry: bash -c 'cd apps/api && golangci-lint run --fix'
         files: \.go$
         pass_filenames: false
+
+  # Go security checks
+  - repo: https://github.com/securego/gosec
+    rev: v2.18.2
+    hooks:
+      - id: gosec
+        entry: bash -c 'cd apps/api && gosec ./...'
+        files: \.go$
+        pass_filenames: false
+        args: ['-exclude-generated', '-fmt=text']
 
   - repo: local
     hooks:
@@ -44,6 +80,14 @@ repos:
         entry: bash -c 'cd apps/api && gofmt -w -s .'
         language: system
         files: \.go$
+        pass_filenames: false
+
+      # Go mod tidy
+      - id: go-mod-tidy
+        name: go mod tidy
+        entry: bash -c 'cd apps/api && go mod tidy'
+        language: system
+        files: (\.go$|go\.mod|go\.sum)
         pass_filenames: false
 
       # TypeScript type checking (web only)
@@ -66,7 +110,25 @@ repos:
       # ESLint (web only)
       - id: eslint
         name: ESLint
-        entry: bash -c 'cd apps/web && pnpm exec eslint .'
+        entry: bash -c 'cd apps/web && pnpm exec eslint . --fix'
         language: system
         files: \.(ts|tsx|js|jsx)$
         pass_filenames: false
+
+      # pnpm audit (dependency vulnerabilities)
+      - id: pnpm-audit
+        name: pnpm audit
+        entry: bash -c 'cd apps/web && pnpm audit --audit-level=high'
+        language: system
+        files: (package\.json|pnpm-lock\.yaml)
+        pass_filenames: false
+        stages: [pre-push]
+
+      # Go vulnerability check
+      - id: go-vulncheck
+        name: Go vulnerability check
+        entry: bash -c 'cd apps/api && go run golang.org/x/vuln/cmd/govulncheck@latest ./...'
+        language: system
+        files: (\.go$|go\.mod|go\.sum)
+        pass_filenames: false
+        stages: [pre-push]

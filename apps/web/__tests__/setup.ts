@@ -26,8 +26,10 @@ vi.mock('next/navigation', () => ({
 
 // Mock Next.js image
 vi.mock('next/image', () => ({
-  default: ({ src, alt, ...props }: any) => React.createElement('img', { src, alt, ...props }),
+  default: ({ src, alt, ...props }: Record<string, unknown>) =>
+    React.createElement('img', { src, alt, ...props }),
 }));
 
 // Setup environment variables for tests
+// @ts-expect-error - NODE_ENV is read-only in type definitions but can be set in tests
 process.env.NODE_ENV = 'test';

@@ -30,7 +30,7 @@ pip install pre-commit  # or: brew install pre-commit
 
 ```bash
 # Clone repository
-git clone <repo-url>
+git clone https://github.com/egeuysall/ryva.git
 cd ryva
 
 # Install dependencies

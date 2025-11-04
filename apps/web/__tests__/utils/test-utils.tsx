@@ -5,8 +5,19 @@ import { render, RenderOptions } from '@testing-library/react';
  * Custom render function that wraps components with common providers
  * Add your providers here (ThemeProvider, QueryClientProvider, etc.)
  */
-interface CustomRenderOptions extends Omit<RenderOptions, 'wrapper'> {
-  // Add custom options here if needed
+type CustomRenderOptions = Omit<RenderOptions, 'wrapper'>;
+
+interface MockRouter {
+  push: ReturnType<typeof vi.fn>;
+  replace: ReturnType<typeof vi.fn>;
+  prefetch: ReturnType<typeof vi.fn>;
+  back: ReturnType<typeof vi.fn>;
+  forward: ReturnType<typeof vi.fn>;
+  refresh: ReturnType<typeof vi.fn>;
+  pathname: string;
+  query: Record<string, string | string[]>;
+  asPath: string;
+  route: string;
 }
 
 function customRender(ui: ReactElement, options?: CustomRenderOptions) {
@@ -65,7 +76,7 @@ export function waitFor(ms: number): Promise<void> {
 /**
  * Create mock router params
  */
-export function createMockRouter(overrides?: Partial<any>) {
+export function createMockRouter(overrides?: Partial<MockRouter>) {
   return {
     push: vi.fn(),
     replace: vi.fn(),
@@ -150,11 +161,11 @@ export function mockIntersectionObserver() {
     constructor() {}
     disconnect() {}
     observe() {}
-    takeRecords() {
+    takeRecords(): IntersectionObserverEntry[] {
       return [];
     }
     unobserve() {}
-  } as any;
+  } as unknown as typeof global.IntersectionObserver;
 }
 
 /**
@@ -166,7 +177,7 @@ export function mockResizeObserver() {
     disconnect() {}
     observe() {}
     unobserve() {}
-  } as any;
+  } as unknown as typeof global.ResizeObserver;
 }
 
 /**
@@ -188,10 +199,17 @@ export function mockMatchMedia(matches: boolean = true) {
   });
 }
 
+interface TestUser {
+  id: string;
+  name: string;
+  email: string;
+  createdAt: string;
+}
+
 /**
  * Create test user object
  */
-export function createTestUser(overrides?: Partial<any>) {
+export function createTestUser(overrides?: Partial<TestUser>) {
   return {
     id: 'test-user-id',
     name: 'Test User',

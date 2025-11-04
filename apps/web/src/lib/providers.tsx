@@ -8,7 +8,7 @@ import type { ReactNode } from 'react';
 interface ProvidersProps {
   children: ReactNode;
 }
-export function Providers({ children }: ProvidersProps): JSX.Element {
+export function Providers({ children }: ProvidersProps) {
   // Get or create the QueryClient instance
   const queryClient = getQueryClient();
 
