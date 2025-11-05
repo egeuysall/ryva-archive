@@ -14,6 +14,35 @@ Modern SaaS platform built with Next.js 16, React 19, and Go.
 
 ### Setup
 
+#### Automated Setup (Recommended)
+
+```bash
+# Clone the repository
+git clone https://github.com/egeuysall/ryva.git
+cd ryva
+
+# Run the automated setup script
+make setup-dev
+make setup-dev-auto
+```
+
+The setup script will:
+
+- ✅ Verify all prerequisites (Node.js, Go, pnpm, Docker, etc.)
+- ✅ Check project structure integrity
+- ✅ Create .env files from examples (auto-creates in `--auto` mode)
+- ✅ Install dependencies (frontend + backend)
+- ✅ Set up git hooks (pre-commit, pre-push, commit-msg)
+- ✅ Optionally run build verification tests (skipped in `--auto` mode)
+- ✅ Provide a summary and quick reference guide
+
+**Options:**
+
+- `--auto` or `-a`: Run in automatic mode without prompts (useful for CI/CD)
+- `--help` or `-h`: Show help message
+
+#### Manual Setup
+
 ```bash
 # Install Air for Go hot reloads
 go install github.com/cosmtrek/air@latest
@@ -28,7 +57,7 @@ cd ryva
 # Install dependencies
 make install
 
-# Set up git hooks
+# Set up git hooks (includes commit message validation)
 make pre-commit-install
 
 # Set up environment variables
@@ -130,7 +159,7 @@ ryva/
 - ✅ **Makefile-based build system** - Cross-language orchestration
 - ✅ **Hot reload** - Both frontend (Next.js) and backend (Air)
 - ✅ **Automatic migrations** - Run on API startup
-- ✅ **Pre-commit hooks** - Code quality + commit message validation (commitlint)
+- ✅ **Pre-commit hooks** - Code quality + Conventional Commits enforcement
 - ✅ **Type-safe** - Strict TypeScript, explicit Go types
 - ✅ **Modular architecture** - Clean separation of concerns
 - ✅ **Docker ready** - Production deployment setup
@@ -264,6 +293,8 @@ feat(auth): add JWT token validation
 fix(api): resolve race condition in user service
 docs(readme): update installation steps
 ```
+
+**Note:** Commit messages are automatically validated by pre-commit hooks. Invalid messages (e.g., "Debug project") will be rejected. The `commit-msg` hook ensures all commits follow [Conventional Commits](https://www.conventionalcommits.org/) format.
 
 ### Daily Workflow
 

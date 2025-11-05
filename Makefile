@@ -1,10 +1,17 @@
-.PHONY: help install dev build test lint format clean docker-build docker-up docker-down migrate-up migrate-down
+.PHONY: help setup-dev setup-dev-auto install dev build test lint format clean docker-build docker-up docker-down migrate-up migrate-down
 
 help: ## Show this help message
 	@echo 'Usage: make [target]'
 	@echo ''
 	@echo 'Available targets:'
 	@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z_-]+:.*?## / {printf "  %-20s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+
+# Setup
+setup-dev: ## Run development environment setup script (interactive)
+	@./scripts/setup-dev.sh
+
+setup-dev-auto: ## Run development environment setup script (automatic, no prompts)
+	@./scripts/setup-dev.sh --auto
 
 install: ## Install dependencies
 	cd apps/web && pnpm install
@@ -47,7 +54,7 @@ clean: ## Clean build artifacts and dependencies
 
 # Pre-commit
 pre-commit-install: ## Install pre-commit hooks
-	pre-commit install && pre-commit install --hook-type pre-push
+	pre-commit install && pre-commit install --hook-type pre-push && pre-commit install --hook-type commit-msg
 
 pre-commit-run: ## Run pre-commit hooks manually
 	pre-commit run --all-files
