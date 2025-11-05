@@ -6,8 +6,8 @@ Modern SaaS platform built with Next.js 16, React 19, and Go.
 
 ### Prerequisites
 
-- **Node.js** 20+ & **pnpm** 9+
-- **Go** 1.25+
+- **Node.js** 25.1.0+ & **pnpm** 10.20.0+
+- **Go** 1.25.3+
 - **Air** (Go hot reload tool)
 - **Docker** & **Docker Compose**
 - **pre-commit** framework
@@ -49,7 +49,7 @@ Visit:
 ## Stack
 
 - **Frontend**: Next.js 16 (App Router), React 19, Tailwind CSS v4, TypeScript
-- **Backend**: Go 1.25+ with Chi/Gorilla router, PostgreSQL
+- **Backend**: Go 1.25.3 with Chi/Gorilla router, PostgreSQL
 - **Database**: PostgreSQL (Supabase or self-hosted)
 - **Proxy**: Caddy
 - **Monitoring**: Sentry
@@ -130,13 +130,13 @@ ryva/
 - ✅ **Makefile-based build system** - Cross-language orchestration
 - ✅ **Hot reload** - Both frontend (Next.js) and backend (Air)
 - ✅ **Automatic migrations** - Run on API startup
-- ✅ **Pre-commit hooks** - Code quality enforcement
+- ✅ **Pre-commit hooks** - Code quality + commit message validation (commitlint)
 - ✅ **Type-safe** - Strict TypeScript, explicit Go types
 - ✅ **Modular architecture** - Clean separation of concerns
 - ✅ **Docker ready** - Production deployment setup
-- ✅ **CI/CD** - GitHub Actions workflows
+- ✅ **CI/CD** - Production-grade GitHub Actions workflows with 80% coverage
 - ✅ **State Management** - TanStack Query + Zustand
-- ✅ **Comprehensive Testing** - Vitest, Playwright, Go testing
+- ✅ **Comprehensive Testing** - Vitest, Playwright, Go testing with 80% coverage
 
 ## Architecture Principles
 
@@ -163,21 +163,9 @@ ryva/
 - Type-safe stores and hooks
 - DevTools integration for debugging
 
-## Database Migrations
-
-Migrations run **automatically** when the API starts.
-
-### Create New Migration
-
-```bash
-make db-create-migration name=add_users_table
-```
-
-This creates timestamped `.up.sql` and `.down.sql` files in `apps/api/db/migrations/`.
-
 ## Testing
 
-Comprehensive testing infrastructure with Vitest, React Testing Library, Playwright, and Go testing.
+Comprehensive testing infrastructure with 80% coverage enforcement in CI.
 
 ### Quick Commands
 
@@ -202,32 +190,228 @@ make test-e2e          # E2E tests only
 make test-coverage     # With coverage report
 ```
 
-### Test Structure
-
-```
-apps/
-├── web/__tests__/
-│   ├── unit/          # Component & function tests
-│   ├── integration/   # Feature integration tests
-│   └── e2e/           # End-to-end tests (Playwright)
-└── api/tests/
-    ├── unit/          # Unit tests with mocks
-    ├── integration/   # HTTP handler tests
-    └── e2e/           # Complete API flow tests
-```
-
-### Documentation
-
-- **[Testing Guide](./docs/TESTING.md)** - Comprehensive guide with examples
-- **[Quick Reference](./docs/TESTING_QUICK_REFERENCE.md)** - Commands and patterns
-- **[Setup Summary](./docs/TESTING_SETUP_SUMMARY.md)** - What's configured
-
 ### Testing Stack
 
 - **Frontend**: Vitest + React Testing Library + Playwright
 - **Backend**: Go testing + testify + httptest
-- **CI/CD**: GitHub Actions with parallel test execution
-- **Coverage**: Automated reports for both frontend and backend
+- **CI/CD**: GitHub Actions with parallel execution and coverage enforcement (80%)
+- **Coverage**: Automated threshold checking and reporting
+
+## CI/CD Pipeline
+
+Production-grade continuous integration and deployment with GitHub Actions.
+
+### Automated Checks
+
+Every PR and push triggers:
+
+**API (Go):**
+
+- ✅ Linting (golangci-lint v2.3.0)
+- ✅ Unit & integration tests
+- ✅ 80% coverage enforcement
+- ✅ Security scanning (Gosec + govulncheck)
+- ✅ Binary build verification
+
+**Web (Next.js):**
+
+- ✅ ESLint & Prettier checks
+- ✅ TypeScript type checking
+- ✅ Unit tests with 80% coverage
+- ✅ E2E tests (Playwright)
+- ✅ Production build verification
+- ✅ Security audits (pnpm audit)
+
+**Commit Validation:**
+
+- ✅ Conventional Commits enforcement
+- ✅ PR title validation
+
+### Branch Protection
+
+- **`master`**: Production-ready code only (requires PR + 1 approval + all checks)
+- **`develop`**: Integration branch (requires PR + 1 approval + all checks)
+- All commits must follow [Conventional Commits](https://www.conventionalcommits.org/)
+
+## Development Workflow
+
+We use **Git Flow** with Conventional Commits.
+
+### Branch Naming
+
+Format: `<type>/<ticket-number>-<short-description>`
+
+Types: `feature/`, `fix/`, `hotfix/`, `release/`, `refactor/`, `docs/`, `test/`, `chore/`
+
+**Examples:**
+
+```bash
+feature/RYVA-123-user-authentication
+fix/RYVA-456-login-validation
+hotfix/RYVA-789-security-patch
+```
+
+### Commit Messages
+
+Format: `<type>(<scope>): <subject>`
+
+**Types:** `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`
+
+**Examples:**
+
+```bash
+feat(auth): add JWT token validation
+fix(api): resolve race condition in user service
+docs(readme): update installation steps
+```
+
+### Daily Workflow
+
+```bash
+# 1. Update develop
+git checkout develop
+git pull origin develop
+
+# 2. Create feature branch
+git checkout -b feature/RYVA-123-my-feature
+
+# 3. Make changes and test
+# ... code changes ...
+make test && make lint
+
+# 4. Commit with conventional format
+git add .
+git commit -m "feat(api): add user endpoint"
+
+# 5. Push and create PR
+git push origin feature/RYVA-123-my-feature
+# Create PR on GitHub targeting develop
+```
+
+### Pull Request Requirements
+
+Before merge:
+
+- ✅ At least 1 approval from code owner
+- ✅ All CI/CD checks pass (lint, test, build, security)
+- ✅ 80% test coverage maintained
+- ✅ No merge conflicts
+- ✅ All conversations resolved
+- ✅ Commit messages follow convention
+
+## Release Process
+
+We follow [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`
+
+- **MAJOR**: Breaking changes
+- **MINOR**: New features (backwards compatible)
+- **PATCH**: Bug fixes (backwards compatible)
+
+### Creating a Release
+
+```bash
+# 1. Create release branch from develop
+git checkout develop
+git pull origin develop
+git checkout -b release/v1.2.0
+
+# 2. Update version numbers
+# - Update package.json versions
+# - Update API version constants
+# - Update CHANGELOG.md
+
+# 3. Final testing
+cd apps/api && make test-all
+cd apps/web && pnpm test && pnpm test:e2e
+
+# 4. Commit version bump
+git add .
+git commit -m "chore(release): bump version to 1.2.0"
+
+# 5. Push and create PR to master
+git push origin release/v1.2.0
+# Create PR with title: "Release v1.2.0"
+# Requires 2 approvals for release branches
+
+# 6. After merge, tag the release
+git checkout master
+git pull origin master
+git tag -a v1.2.0 -m "Release version 1.2.0"
+git push origin v1.2.0
+
+# 7. Merge back to develop
+git checkout develop
+git merge master
+git push origin develop
+
+# 8. Cleanup
+git branch -d release/v1.2.0
+git push origin --delete release/v1.2.0
+```
+
+### Release Checklist
+
+- [ ] All features merged to develop
+- [ ] All tests passing with 80%+ coverage
+- [ ] Documentation updated
+- [ ] CHANGELOG.md updated
+- [ ] Version numbers bumped
+- [ ] Release notes prepared
+- [ ] Database migrations tested
+- [ ] Environment variables documented
+- [ ] Deployment plan ready
+- [ ] Rollback plan documented
+
+### Hotfix Process
+
+For urgent production fixes:
+
+```bash
+# 1. Create hotfix branch from master
+git checkout master
+git pull origin master
+git checkout -b hotfix/RYVA-999-critical-fix
+
+# 2. Make the fix and test thoroughly
+# ... fix the issue ...
+make test-all
+
+# 3. Commit and push
+git add .
+git commit -m "fix(api): patch critical security vulnerability"
+git push origin hotfix/RYVA-999-critical-fix
+
+# 4. Create PR to master (fast-track review)
+# 5. After merge, tag with patch version
+git checkout master
+git pull
+git tag -a v1.2.1 -m "Hotfix version 1.2.1"
+git push origin v1.2.1
+
+# 6. Merge back to develop
+git checkout develop
+git merge master
+git push origin develop
+```
+
+**Hotfix Criteria:**
+
+- 🔥 Security vulnerabilities
+- 🐛 Critical bugs affecting all users
+- 💥 Production outages
+- 📉 Data integrity issues
+
+## Database Migrations
+
+Migrations run **automatically** when the API starts.
+
+### Create New Migration
+
+```bash
+make db-create-migration name=add_users_table
+```
+
+This creates timestamped `.up.sql` and `.down.sql` files in `apps/api/db/migrations/`.
 
 ## Docker
 
@@ -240,16 +424,35 @@ make docker-logs      # View logs
 
 ## Documentation
 
-- [Development Guide](./docs/development/README.md) - Complete setup and workflow
-- [State Management Guide](./docs/STATE_MANAGEMENT.md) - TanStack Query + Zustand
-- [Testing Guide](./docs/TESTING.md) - Comprehensive testing documentation
-- [Testing Quick Reference](./docs/TESTING_QUICK_REFERENCE.md) - Quick commands and patterns
-- [Documentation Index](./docs/README.md) - All documentation
+- **[Contributing Guide](./.github/CONTRIBUTING.md)** - Detailed contribution guidelines
+- **[Development Workflow](./.github/WORKFLOW.md)** - Complete workflow documentation
+- **[GitHub Rulesets](./.github/RULESETS.md)** - Repository governance setup
+- **[Setup Guide](./.github/SETUP.md)** - GitHub configuration walkthrough
+- **[State Management](./docs/STATE_MANAGEMENT.md)** - TanStack Query + Zustand
+- **[Testing Guide](./docs/TESTING.md)** - Comprehensive testing documentation
 
 ## Contributing
 
-See [CONTRIBUTING.md](./.github/CONTRIBUTING.md) for guidelines.
+We welcome contributions! Please read our [Contributing Guide](./.github/CONTRIBUTING.md) for:
+
+- Branch naming conventions
+- Commit message standards
+- Pull request process
+- Code style guidelines
+- Development workflow
+
+Quick tips:
+
+1. Always branch from `develop`
+2. Use conventional commit messages
+3. Ensure 80% test coverage
+4. Run tests and linters before pushing
+5. Create descriptive PRs with the template
 
 ## License
 
 See [LICENSE](./LICENSE)
+
+---
+
+**Built with ❤️ using Next.js, React, and Go**

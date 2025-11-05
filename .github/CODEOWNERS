@@ -1,0 +1,56 @@
+# CODEOWNERS
+#
+# This file defines individuals or teams that are responsible for code in this repository.
+# Code owners are automatically requested for review when someone opens a pull request
+# that modifies code that they own.
+#
+# Learn more: https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+
+# Global owners - own everything unless a later match takes precedence
+* @egeuysal
+
+# API / Backend
+/apps/api/** @egeuysal
+
+# Web / Frontend
+/apps/web/** @egeuysal
+
+# Infrastructure & DevOps
+/.github/** @egeuysal
+/docker/** @egeuysal
+/.dockerignore @egeuysal
+/docker-compose.yml @egeuysal
+
+# Database
+/apps/api/db/** @egeuysal
+/apps/api/sqlc.yml @egeuysal
+
+# Configuration files
+*.yml @egeuysal
+*.yaml @egeuysal
+*.toml @egeuysal
+*.json @egeuysal
+
+# Documentation
+*.md @egeuysal
+/docs/** @egeuysal
+
+# Security
+/SECURITY.md @egeuysal
+/.github/dependabot.yml @egeuysal
+
+# Build & Dependencies
+/package.json @egeuysal
+/pnpm-lock.yaml @egeuysal
+/apps/api/go.mod @egeuysal
+/apps/api/go.sum @egeuysal
+/apps/web/package.json @egeuysal
+
+# CI/CD Workflows
+/.github/workflows/** @egeuysal
+
+# Linting & Formatting
+/.eslintrc* @egeuysal
+/.prettierrc* @egeuysal
+/.golangci.yml @egeuysal
+/.commitlintrc.json @egeuysal
