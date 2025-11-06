@@ -28,16 +28,12 @@ jobs:
 
       - name: Deploy with Docker Compose
         run: |
-          rsync -avz -e "ssh -i ~/.ssh/deploy_key -p 2222" \
-            --exclude 'node_modules' \
-            --exclude '.git' \
-            --exclude 'apps/web' \
-            . "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/opt/ryva/"
-
           ssh -i ~/.ssh/deploy_key -p 2222 "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" << 'ENDSSH'
             set -e
-            cd /opt/ryva
-            docker compose up --build -d
+            cd ~/ryva
+            git pull origin master
+            docker compose build
+            docker compose up -d
             sleep 5
             docker compose ps
           ENDSSH
