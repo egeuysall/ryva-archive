@@ -158,14 +158,7 @@ jobs:
       - name: Run Gosec Security Scanner
         uses: securego/gosec@master
         with:
-          args: '-no-fail -fmt sarif -out results.sarif ./apps/api/...'
-
-      - name: Upload SARIF file
-        uses: github/codeql-action/upload-sarif@v3
-        if: always()
-        with:
-          sarif_file: results.sarif
-          category: gosec
+          args: '-no-fail ./apps/api/...'
 
       - name: Check for vulnerabilities
         run: |
