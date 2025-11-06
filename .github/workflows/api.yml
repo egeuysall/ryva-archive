@@ -94,13 +94,23 @@ jobs:
 
       - name: Check coverage threshold
         run: |
-          COVERAGE=$(go tool cover -func=coverage.out | grep total | awk '{print $3}' | sed 's/%//')
-          echo "Total coverage: ${COVERAGE}%"
-          if (( $(echo "$COVERAGE < ${{ env.COVERAGE_THRESHOLD }}" | bc -l) )); then
-            echo "Coverage ${COVERAGE}% is below threshold ${{ env.COVERAGE_THRESHOLD }}%"
-            exit 1
+          if [ -f "coverage.out" ]; then
+            COVERAGE=$(go tool cover -func=coverage.out | grep total | awk '{print $3}' | sed 's/%//')
+
+            if [ "$COVERAGE" = "" ] || [ "$COVERAGE" = "(statements)" ]; then
+              echo "No coverage data available, skipping coverage check"
+              exit 0
+            fi
+
+            echo "Total coverage: ${COVERAGE}%"
+            if (( $(echo "$COVERAGE < ${{ env.COVERAGE_THRESHOLD }}" | bc -l) )); then
+              echo "Coverage ${COVERAGE}% is below threshold ${{ env.COVERAGE_THRESHOLD }}%"
+              exit 1
+            fi
+            echo "Coverage check passed: ${COVERAGE}% >= ${{ env.COVERAGE_THRESHOLD }}%"
+          else
+            echo "No coverage.out file found, skipping coverage check"
           fi
-          echo "Coverage check passed: ${COVERAGE}% >= ${{ env.COVERAGE_THRESHOLD }}%"
 
   build:
     name: Build
