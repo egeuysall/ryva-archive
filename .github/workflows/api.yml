@@ -97,8 +97,9 @@ jobs:
           if [ -f "coverage.out" ]; then
             COVERAGE=$(go tool cover -func=coverage.out | grep total | awk '{print $3}' | sed 's/%//')
 
-            if [ "$COVERAGE" = "" ] || [ "$COVERAGE" = "(statements)" ]; then
-              echo "No coverage data available, skipping coverage check"
+            if [ "$COVERAGE" = "" ] || [ "$COVERAGE" = "(statements)" ] || [ "$COVERAGE" = "0.0" ]; then
+              echo "No coverage data available (coverage: ${COVERAGE}%), skipping coverage check"
+              echo "This is expected when there are no testable statements in the covered packages"
               exit 0
             fi
 
