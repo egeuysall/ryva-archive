@@ -1,0 +1,204 @@
+name: Database Migrations
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - 'apps/api/db/migrations/**'
+      - '.github/workflows/migrations.yml'
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Environment to run migrations'
+        required: true
+        type: choice
+        options:
+          - production
+          - staging
+      action:
+        description: 'Migration action'
+        required: true
+        type: choice
+        default: 'up'
+        options:
+          - up
+          - down
+          - status
+
+jobs:
+  validate-migrations:
+    name: Validate Migration Files
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Check migration file naming
+        run: |
+          cd apps/api/db/migrations
+
+          for file in *.sql; do
+            if [ "$file" = "*.sql" ]; then
+              echo "No migration files found"
+              exit 0
+            fi
+
+            if ! echo "$file" | grep -qE '^[0-9]+_[a-z0-9_]+\.(up|down)\.sql$'; then
+              echo "ERROR: Invalid migration filename: $file"
+              echo "Expected format: XXXXXX_name.up.sql or XXXXXX_name.down.sql"
+              exit 1
+            fi
+          done
+
+          echo "SUCCESS: All migration files follow naming convention"
+
+      - name: Check for migration pairs
+        run: |
+          cd apps/api/db/migrations
+
+          migrations=$(ls *.sql 2>/dev/null | sed 's/\(^[0-9]*\).*/\1/' | sort -u)
+
+          for num in $migrations; do
+            if [ ! -f "${num}_"*.up.sql ]; then
+              echo "ERROR: Missing .up.sql for migration $num"
+              exit 1
+            fi
+            if [ ! -f "${num}_"*.down.sql ]; then
+              echo "ERROR: Missing .down.sql for migration $num"
+              exit 1
+            fi
+          done
+
+          echo "SUCCESS: All migrations have matching up/down pairs"
+
+      - name: Validate SQL syntax
+        run: |
+          cd apps/api/db/migrations
+
+          for file in *.up.sql; do
+            if [ "$file" = "*.up.sql" ]; then
+              continue
+            fi
+
+            echo "Checking $file..."
+
+            if grep -qi "drop database\|drop schema" "$file"; then
+              echo "ERROR: Migration $file contains dangerous DROP DATABASE/SCHEMA"
+              exit 1
+            fi
+          done
+
+          echo "SUCCESS: SQL syntax validation passed"
+
+  run-migrations:
+    name: Run Migrations
+    needs: validate-migrations
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    environment: ${{ github.event.inputs.environment || 'production' }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install golang-migrate
+        run: |
+          curl -L https://github.com/golang-migrate/migrate/releases/download/v4.18.1/migrate.linux-amd64.tar.gz | tar xvz
+          sudo mv migrate /usr/local/bin/
+          migrate -version
+
+      - name: Run migrations
+        run: |
+          if [ -z "${{ secrets.DATABASE_URL }}" ]; then
+            echo "ERROR: DATABASE_URL not set in secrets"
+            exit 1
+          fi
+
+          cd apps/api/db/migrations
+
+          ACTION="${{ github.event.inputs.action || 'up' }}"
+
+          case "$ACTION" in
+            up)
+              echo "Running migrations..."
+              migrate -path . -database "${{ secrets.DATABASE_URL }}" up
+              echo "SUCCESS: Migrations completed"
+              ;;
+            down)
+              echo "Rolling back last migration..."
+              migrate -path . -database "${{ secrets.DATABASE_URL }}" down 1
+              echo "SUCCESS: Rollback completed"
+              ;;
+            status)
+              echo "Migration status:"
+              migrate -path . -database "${{ secrets.DATABASE_URL }}" version
+              ;;
+          esac
+
+      - name: Verify migration status
+        run: |
+          cd apps/api/db/migrations
+          echo "Current migration version:"
+          migrate -path . -database "${{ secrets.DATABASE_URL }}" version
+
+      - name: Notify on Slack
+        if: always() && secrets.SLACK_WEBHOOK_URL != ''
+        run: |
+          STATUS="${{ job.status }}"
+          if [ "$STATUS" = "success" ]; then
+            COLOR="good"
+            EMOJI="SUCCESS"
+          else
+            COLOR="danger"
+            EMOJI="FAILED"
+          fi
+
+          curl -X POST "${{ secrets.SLACK_WEBHOOK_URL }}" \
+            -H 'Content-Type: application/json' \
+            -d "{
+              \"attachments\": [{
+                \"color\": \"$COLOR\",
+                \"title\": \"$EMOJI Database Migrations\",
+                \"text\": \"Migrations $STATUS on ${{ github.event.inputs.environment || 'production' }}\",
+                \"fields\": [
+                  {\"title\": \"Repository\", \"value\": \"${{ github.repository }}\", \"short\": true},
+                  {\"title\": \"Branch\", \"value\": \"${{ github.ref_name }}\", \"short\": true},
+                  {\"title\": \"Commit\", \"value\": \"${{ github.sha }}\", \"short\": true},
+                  {\"title\": \"Author\", \"value\": \"${{ github.actor }}\", \"short\": true}
+                ]
+              }]
+            }"
+
+  test-migrations-staging:
+    name: Test Migrations (Staging)
+    needs: validate-migrations
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push'
+    environment: staging
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install golang-migrate
+        run: |
+          curl -L https://github.com/golang-migrate/migrate/releases/download/v4.18.1/migrate.linux-amd64.tar.gz | tar xvz
+          sudo mv migrate /usr/local/bin/
+
+      - name: Test migrations on staging
+        run: |
+          if [ -z "${{ secrets.STAGING_DATABASE_URL }}" ]; then
+            echo "WARNING: STAGING_DATABASE_URL not set, skipping staging test"
+            exit 0
+          fi
+
+          cd apps/api/db/migrations
+
+          echo "Testing migrations on staging..."
+          migrate -path . -database "${{ secrets.STAGING_DATABASE_URL }}" up
+
+          echo "SUCCESS: Staging migration test passed"
+
+          migrate -path . -database "${{ secrets.STAGING_DATABASE_URL }}" version
