@@ -30,7 +30,7 @@ jobs:
         run: |
           ssh -i ~/.ssh/deploy_key -p 2222 "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" << 'ENDSSH'
             set -e
-            cd ${{ secrets.VPS_PROJECT_PATH || '~/ryva' }}
+            cd ~/ryva
             git pull origin master
             docker compose build
             docker compose up -d
