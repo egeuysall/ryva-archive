@@ -1,0 +1,53 @@
+name: Deploy Backend to VPS
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - 'apps/api/**'
+      - 'docker-compose.yml'
+      - '.github/workflows/deploy-backend.yml'
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    name: Deploy to VPS with Docker
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Configure SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -p 2222 -H "${{ secrets.VPS_HOST }}" >> ~/.ssh/known_hosts
+
+      - name: Deploy with Docker Compose
+        run: |
+          rsync -avz -e "ssh -i ~/.ssh/deploy_key -p 2222" \
+            --exclude 'node_modules' \
+            --exclude '.git' \
+            --exclude 'apps/web' \
+            . "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/opt/ryva/"
+
+          ssh -i ~/.ssh/deploy_key -p 2222 "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" << 'ENDSSH'
+            set -e
+            cd /opt/ryva
+            docker compose up --build -d
+            sleep 5
+            docker compose ps
+          ENDSSH
+
+      - name: Health check
+        run: |
+          sleep 5
+          curl -f "http://${{ secrets.VPS_HOST }}:8080/health" || exit 1
+
+      - name: Cleanup
+        if: always()
+        run: |
+          rm -f ~/.ssh/deploy_key
