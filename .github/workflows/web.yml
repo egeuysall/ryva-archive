@@ -173,7 +173,12 @@ jobs:
         working-directory: apps/web
 
       - name: Run E2E tests
-        run: pnpm test:e2e
+        run: |
+          if [ -d "__tests__/e2e" ] && [ -n "$(find __tests__/e2e -name '*.spec.ts' -o -name '*.test.ts' 2>/dev/null)" ]; then
+            pnpm test:e2e
+          else
+            echo "No E2E tests found, skipping"
+          fi
         working-directory: apps/web
         env:
           CI: true
