@@ -26,12 +26,22 @@ jobs:
           chmod 600 ~/.ssh/deploy_key
           ssh-keyscan -p 2222 -H "${{ secrets.VPS_HOST }}" >> ~/.ssh/known_hosts
 
+      - name: Sync files to VPS
+        run: |
+          rsync -avz -e "ssh -i ~/.ssh/deploy_key -p 2222" \
+            --exclude='.git' \
+            --exclude='node_modules' \
+            --exclude='.next' \
+            --exclude='apps/api/tmp' \
+            --exclude='apps/api/bin' \
+            --exclude='.env' \
+            ./ "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:~/ryva/"
+
       - name: Deploy with Docker Compose
         run: |
           ssh -i ~/.ssh/deploy_key -p 2222 "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" << 'ENDSSH'
             set -e
             cd ~/ryva
-            git pull origin master
             docker compose build
             docker compose up -d
             sleep 5
