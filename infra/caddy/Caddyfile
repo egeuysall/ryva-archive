@@ -5,7 +5,7 @@
 }
 
 # Your API domain
-server.egeuysal.com {
+api.ryva.dev {
     # Reverse proxy to Go API
     reverse_proxy backend:8080 {
         # Health check - Caddy will stop sending traffic if backend is down
