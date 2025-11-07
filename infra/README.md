@@ -72,17 +72,31 @@ The workflow:
 
 1. Syncs files to VPS via rsync
 2. Builds Docker images
-3. Starts containers with zero downtime
-4. Runs health checks
+3. Performs rolling update (zero downtime)
+4. Scales to 2 instances by default
+5. Runs health checks via Caddy
+6. Verifies all instances are healthy
+
+**Manual scaling:** Use workflow_dispatch to deploy with custom scale:
+
+- Go to GitHub Actions → Deploy Backend to VPS → Run workflow
+- Choose number of instances (1, 2, 3, or 5)
 
 ### Manual Deployment
 
 ```bash
 # On VPS
 cd ~/ryva
-docker compose build
-docker compose up -d
-docker compose ps  # Check status
+
+# Deploy with default scale (2 instances)
+docker compose build backend
+docker compose up -d --scale backend=2
+
+# Deploy with custom scale
+docker compose up -d --scale backend=3
+
+# Check status
+docker compose ps
 ```
 
 ## Configuration
@@ -155,10 +169,15 @@ docker compose exec caddy tail -f /var/log/caddy/api-access.log
 
 ```bash
 cd ~/ryva
-docker compose down
-docker compose pull  # If using image tags
-docker compose build
-docker compose up -d
+
+# Rolling update (zero downtime)
+docker compose build backend
+docker compose up -d --scale backend=2 --no-recreate backend
+
+# Or with downtime (simpler)
+docker compose down backend
+docker compose build backend
+docker compose up -d --scale backend=2 backend
 ```
 
 ### Restart Services
@@ -246,16 +265,29 @@ All services communicate via the `app_net` bridge network:
 
 ### Backend Deployment
 
-**Trigger**: Push to `master` with changes to `apps/api/**`
+**Trigger**:
+
+- Push to `master` with changes to `apps/api/**`
+- Manual workflow_dispatch with scale parameter
+
+**Default scale**: 2 instances
 
 **Steps**:
 
-1. Validate code
-2. Run tests
-3. Sync files via rsync
-4. Build Docker image
-5. Deploy with zero downtime
-6. Health check
+1. Sync files via rsync
+2. Detect current scale
+3. Build new Docker image
+4. Rolling update (scale up, then remove old)
+5. Wait for health checks
+6. Verify scaling
+7. Health check via Caddy (HTTPS)
+
+**Features**:
+
+- Zero downtime deployment
+- Automatic rollback on health check failure
+- Configurable scaling (1, 2, 3, or 5 instances)
+- Deployment summary with rollback instructions
 
 ### Migrations
 
@@ -277,16 +309,26 @@ All services communicate via the `app_net` bridge network:
 
 ### Horizontal Scaling
 
-The setup is configured to support horizontal scaling out of the box:
+The deployment automatically scales to **2 instances by default** for high availability.
 
-**To run multiple backend instances:**
+**Automatic scaling via GitHub Actions:**
+
+1. Go to Actions → "Deploy Backend to VPS"
+2. Click "Run workflow"
+3. Select number of instances (1, 2, 3, or 5)
+4. Click "Run workflow"
+
+**Manual scaling on VPS:**
 
 ```bash
-# Run 3 backend containers
+# Scale to 3 instances
 docker compose up -d --scale backend=3
 
-# Check all are running
-docker compose ps
+# Scale down to 1 instance
+docker compose up -d --scale backend=1
+
+# Check current scale
+docker compose ps backend
 ```
 
 **How it works:**
@@ -295,14 +337,20 @@ docker compose ps
 - All containers connect to the internal `app_net` network
 - Caddy distributes traffic using round-robin load balancing
 - Caddy health-checks all instances (stops sending traffic to unhealthy ones)
+- Rolling updates ensure zero downtime
 
 **When to scale:**
 
-- High CPU usage (>70% consistently)
-- Response times increasing
-- During traffic spikes
+- **1 instance**: Development, testing, low traffic (<50 req/s)
+- **2 instances** (default): Production, high availability, <200 req/s
+- **3 instances**: High traffic, 200-500 req/s
+- **5 instances**: Very high traffic, >500 req/s
 
-**Note:** Each container uses 0.5 CPU and 512MB RAM, so 3 instances = 1.5 CPU and 1.5GB RAM total.
+**Resource usage:** Each container uses 0.5 CPU and 512MB RAM
+
+- 2 instances = 1.0 CPU and 1.0GB RAM
+- 3 instances = 1.5 CPU and 1.5GB RAM
+- 5 instances = 2.5 CPU and 2.5GB RAM
 
 ## Backup
 
