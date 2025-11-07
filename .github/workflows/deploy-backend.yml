@@ -32,11 +32,11 @@ jobs:
             --exclude 'node_modules' \
             --exclude '.git' \
             --exclude 'apps/web' \
-            . "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/opt/ryva/"
+            . "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:~/ryva/"
 
           ssh -i ~/.ssh/deploy_key -p 2222 "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" << 'ENDSSH'
             set -e
-            cd /opt/ryva
+            cd ~/ryva
             docker compose up --build -d
             sleep 5
             docker compose ps
