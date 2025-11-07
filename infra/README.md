@@ -1,0 +1,302 @@
+# Infrastructure Documentation
+
+This directory contains infrastructure configuration for deploying Ryva.
+
+## Directory Structure
+
+```
+infra/
+├── caddy/
+│   └── Caddyfile      # Reverse proxy and SSL configuration
+└── README.md          # This file
+```
+
+## Docker Compose Stack
+
+The `docker-compose.yml` in the root directory orchestrates:
+
+- **Backend API** (Go service on port 8080)
+- **Caddy** (Reverse proxy with automatic HTTPS)
+
+## Services
+
+### Backend API
+
+- **Container**: `ryva-backend`
+- **Port**: 8080 (internal)
+- **Build**: `apps/api/Dockerfile`
+- **Health Check**: `GET /health` every 30s
+- **Resources**: 0.5 CPU, 512MB RAM
+- **Env**: `apps/api/.env`
+
+### Caddy
+
+- **Container**: `ryva-caddy`
+- **Ports**: 80, 443 (HTTP/HTTPS)
+- **Config**: `infra/caddy/Caddyfile`
+- **Features**:
+  - Automatic HTTPS with Let's Encrypt
+  - Health checks to backend
+  - Security headers (HSTS, CSP, etc.)
+  - Gzip compression
+  - JSON access logs
+  - 10MB request limit
+
+## Deployment
+
+### Prerequisites
+
+1. VPS with Docker and Docker Compose installed
+2. Domain pointing to VPS IP (e.g., `server.egeuysal.com`)
+3. Environment variables configured in `apps/api/.env`
+
+### Initial Setup
+
+```bash
+# On VPS
+cd ~/ryva
+make setup-vps  # Creates .env from .env.example
+nano ~/ryva/apps/api/.env  # Add your credentials
+```
+
+### Deploy
+
+Deployment is automatic via GitHub Actions when pushing to `master`:
+
+```bash
+git push origin master
+```
+
+The workflow:
+
+1. Syncs files to VPS via rsync
+2. Builds Docker images
+3. Starts containers with zero downtime
+4. Runs health checks
+
+### Manual Deployment
+
+```bash
+# On VPS
+cd ~/ryva
+docker compose build
+docker compose up -d
+docker compose ps  # Check status
+```
+
+## Configuration
+
+### Caddy Configuration
+
+Edit `infra/caddy/Caddyfile`:
+
+```caddyfile
+server.egeuysal.com {
+    reverse_proxy backend:8080
+    # ... security headers, logging, etc.
+}
+```
+
+After changes:
+
+```bash
+docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile
+# Or: make caddy-reload
+```
+
+### Environment Variables
+
+Required in `apps/api/.env`:
+
+```env
+GO_ENV=production
+PORT=8080
+SUPABASE_URL=https://xxx.supabase.co
+SUPABASE_ANON_KEY=xxx
+SUPABASE_SERVICE_ROLE_KEY=xxx
+DATABASE_URL=postgresql://xxx
+JWT_SECRET=xxx
+JWT_EXPIRY=24h
+```
+
+## Monitoring
+
+### Container Status
+
+```bash
+docker compose ps
+docker compose logs -f
+docker compose logs backend -f
+docker compose logs caddy -f
+```
+
+### Health Checks
+
+```bash
+# Direct API health check
+curl http://localhost:8080/health
+
+# Via Caddy (HTTPS)
+curl https://server.egeuysal.com/health
+```
+
+### Logs
+
+Caddy logs are stored in the `caddy_logs` volume:
+
+```bash
+docker compose exec caddy tail -f /var/log/caddy/api-access.log
+```
+
+## Maintenance
+
+### Update Deployment
+
+```bash
+cd ~/ryva
+docker compose down
+docker compose pull  # If using image tags
+docker compose build
+docker compose up -d
+```
+
+### Restart Services
+
+```bash
+docker compose restart backend
+docker compose restart caddy
+```
+
+### Stop Everything
+
+```bash
+docker compose down
+```
+
+### Remove Everything (including volumes)
+
+```bash
+docker compose down -v
+```
+
+## Troubleshooting
+
+### Backend won't start
+
+```bash
+docker compose logs backend
+# Check .env file exists and has valid values
+# Check PORT is set to 8080
+# Check DATABASE_URL is valid
+```
+
+### Caddy SSL issues
+
+```bash
+docker compose logs caddy
+# Ensure domain DNS is pointing to VPS
+# Check port 443 is open in firewall
+# Verify email in Caddyfile is valid
+```
+
+### Health checks failing
+
+```bash
+# Check backend is responding
+docker compose exec backend wget -qO- http://localhost:8080/health
+
+# Check Caddy can reach backend
+docker compose exec caddy wget -qO- http://backend:8080/health
+```
+
+### Permission issues
+
+```bash
+# The API runs as non-root user 'appuser'
+# Ensure mounted volumes have correct permissions
+```
+
+## Security
+
+- API runs as non-root user
+- Caddy auto-renews SSL certificates
+- Security headers enabled (HSTS, CSP, X-Frame-Options)
+- Request body limited to 10MB
+- Container resource limits enforced
+- Secrets via environment variables (never in code)
+
+## Volumes
+
+- `caddy_data`: SSL certificates and Caddy data
+- `caddy_config`: Caddy configuration state
+- `caddy_logs`: Access logs
+
+Volumes persist across container restarts.
+
+## Network
+
+All services communicate via the `app_net` bridge network:
+
+- Caddy → Backend: `http://backend:8080`
+- External → Caddy: `https://server.egeuysal.com`
+
+## CI/CD Workflows
+
+### Backend Deployment
+
+**Trigger**: Push to `master` with changes to `apps/api/**`
+
+**Steps**:
+
+1. Validate code
+2. Run tests
+3. Sync files via rsync
+4. Build Docker image
+5. Deploy with zero downtime
+6. Health check
+
+### Migrations
+
+**Trigger**: Push to `master` with changes to `apps/api/db/migrations/**`
+
+**Steps**:
+
+1. Validate migration files
+2. Test on staging (optional)
+3. Run migrations on production
+4. Verify status
+
+## Performance
+
+### Resource Limits
+
+- Backend: 0.5 CPU, 512MB RAM
+- Adjust in `docker-compose.yml` based on load
+
+### Scaling
+
+To scale backend (requires load balancer config in Caddy):
+
+```bash
+docker compose up -d --scale backend=3
+```
+
+Update Caddyfile to enable load balancing (already configured for round-robin).
+
+## Backup
+
+### Database
+
+Backup handled by Supabase (managed PostgreSQL).
+
+### Volumes
+
+```bash
+# Backup Caddy data (SSL certs)
+docker run --rm -v ryva_caddy_data:/data -v $(pwd):/backup alpine tar czf /backup/caddy-backup.tar.gz /data
+```
+
+## Support
+
+- GitHub Issues: https://github.com/egeuysall/ryva/issues
+- Documentation: https://github.com/egeuysall/ryva
