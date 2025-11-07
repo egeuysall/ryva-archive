@@ -265,14 +265,14 @@ All services communicate via the `app_net` bridge network:
 
 ### Backend Deployment
 
-**Trigger**:
+Trigger:
 
 - Push to `master` with changes to `apps/api/**`
 - Manual workflow_dispatch with scale parameter
 
 **Default scale**: 2 instances
 
-**Steps**:
+Steps:
 
 1. Sync files via rsync
 2. Detect current scale
@@ -282,11 +282,11 @@ All services communicate via the `app_net` bridge network:
 6. Verify scaling
 7. Health check via Caddy (HTTPS)
 
-**Features**:
+Features:
 
 - Zero downtime deployment
 - Automatic rollback on health check failure
-- Configurable scaling (1, 2, 3, or 5 instances)
+- Scales to 2 instances by default
 - Deployment summary with rollback instructions
 
 ### Migrations
@@ -311,14 +311,12 @@ All services communicate via the `app_net` bridge network:
 
 The deployment automatically scales to **2 instances by default** for high availability.
 
-**Automatic scaling via GitHub Actions:**
+Automatic scaling:
 
-1. Go to Actions → "Deploy Backend to VPS"
-2. Click "Run workflow"
-3. Select number of instances (1, 2, 3, or 5)
-4. Click "Run workflow"
+- Pushes to master automatically deploy with 2 instances
+- For manual scaling, SSH into VPS and use docker compose commands
 
-**Manual scaling on VPS:**
+Manual scaling on VPS:
 
 ```bash
 # Scale to 3 instances
@@ -331,7 +329,7 @@ docker compose up -d --scale backend=1
 docker compose ps backend
 ```
 
-**How it works:**
+How it works:
 
 - Docker automatically names containers: `ryva-backend-1`, `ryva-backend-2`, `ryva-backend-3`
 - All containers connect to the internal `app_net` network
@@ -339,14 +337,14 @@ docker compose ps backend
 - Caddy health-checks all instances (stops sending traffic to unhealthy ones)
 - Rolling updates ensure zero downtime
 
-**When to scale:**
+When to scale:
 
-- **1 instance**: Development, testing, low traffic (<50 req/s)
-- **2 instances** (default): Production, high availability, <200 req/s
-- **3 instances**: High traffic, 200-500 req/s
-- **5 instances**: Very high traffic, >500 req/s
+- 1 instance: Development, testing, low traffic (<50 req/s)
+- 2 instances (default): Production, high availability, <200 req/s
+- 3 instances: High traffic, 200-500 req/s
+- 5 instances: Very high traffic, >500 req/s
 
-**Resource usage:** Each container uses 0.5 CPU and 512MB RAM
+Resource usage: Each container uses 0.5 CPU and 512MB RAM
 
 - 2 instances = 1.0 CPU and 1.0GB RAM
 - 3 instances = 1.5 CPU and 1.5GB RAM
