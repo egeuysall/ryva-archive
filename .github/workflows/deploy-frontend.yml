@@ -24,8 +24,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Wait for backend if triggered by push
-        if: github.event_name == 'push'
+      - name: Wait for backend deployment
         run: |
           echo "Checking if backend deployment is running..."
           sleep 10
