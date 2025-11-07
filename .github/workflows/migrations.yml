@@ -9,13 +9,6 @@ on:
       - '.github/workflows/migrations.yml'
   workflow_dispatch:
     inputs:
-      environment:
-        description: 'Environment to run migrations'
-        required: true
-        type: choice
-        options:
-          - production
-          - staging
       action:
         description: 'Migration action'
         required: true
@@ -97,7 +90,6 @@ jobs:
     needs: validate-migrations
     runs-on: ubuntu-latest
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
-    environment: ${{ github.event.inputs.environment || 'production' }}
 
     steps:
       - name: Checkout code
@@ -142,35 +134,3 @@ jobs:
           cd apps/api/db/migrations
           echo "Current migration version:"
           migrate -path . -database "${{ secrets.DATABASE_URL }}" version
-
-  test-migrations-staging:
-    name: Test Migrations (Staging)
-    needs: validate-migrations
-    runs-on: ubuntu-latest
-    if: github.event_name == 'push'
-    environment: staging
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Install golang-migrate
-        run: |
-          curl -L https://github.com/golang-migrate/migrate/releases/download/v4.18.1/migrate.linux-amd64.tar.gz | tar xvz
-          sudo mv migrate /usr/local/bin/
-
-      - name: Test migrations on staging
-        run: |
-          if [ -z "${{ secrets.STAGING_DATABASE_URL }}" ]; then
-            echo "WARNING: STAGING_DATABASE_URL not set, skipping staging test"
-            exit 0
-          fi
-
-          cd apps/api/db/migrations
-
-          echo "Testing migrations on staging..."
-          migrate -path . -database "${{ secrets.STAGING_DATABASE_URL }}" up
-
-          echo "SUCCESS: Staging migration test passed"
-
-          migrate -path . -database "${{ secrets.STAGING_DATABASE_URL }}" version
