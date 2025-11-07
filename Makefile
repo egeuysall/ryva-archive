@@ -1,4 +1,4 @@
-.PHONY: help setup-dev setup-dev-auto install dev build test lint format clean docker-build docker-up docker-down migrate-up migrate-down
+.PHONY: help setup-dev setup-dev-auto install dev build test lint format clean docker-build docker-up docker-down migrate-up migrate-down setup-vps
 
 help: ## Show this help message
 	@echo 'Usage: make [target]'
@@ -101,3 +101,40 @@ go-lint: ## Run Go linter
 
 go-format: ## Format Go code
 	cd apps/api && make format
+
+# VPS Setup
+setup-vps: ## Setup VPS directory structure and env template (run on VPS)
+	@echo "Setting up VPS directory structure..."
+	@mkdir -p /opt/ryva/apps/api
+	@if [ ! -f /opt/ryva/apps/api/.env ]; then \
+		echo "Creating .env template..."; \
+		echo "# Application" > /opt/ryva/apps/api/.env; \
+		echo "GO_ENV=production" >> /opt/ryva/apps/api/.env; \
+		echo "PORT=8080" >> /opt/ryva/apps/api/.env; \
+		echo "" >> /opt/ryva/apps/api/.env; \
+		echo "# Supabase" >> /opt/ryva/apps/api/.env; \
+		echo "SUPABASE_URL=" >> /opt/ryva/apps/api/.env; \
+		echo "SUPABASE_ANON_KEY=" >> /opt/ryva/apps/api/.env; \
+		echo "SUPABASE_SERVICE_ROLE_KEY=" >> /opt/ryva/apps/api/.env; \
+		echo "DATABASE_URL=" >> /opt/ryva/apps/api/.env; \
+		echo "" >> /opt/ryva/apps/api/.env; \
+		echo "# JWT" >> /opt/ryva/apps/api/.env; \
+		echo "JWT_SECRET=" >> /opt/ryva/apps/api/.env; \
+		echo "JWT_EXPIRY=24h" >> /opt/ryva/apps/api/.env; \
+		echo "" >> /opt/ryva/apps/api/.env; \
+		echo "# Sentry (optional)" >> /opt/ryva/apps/api/.env; \
+		echo "SENTRY_DSN=" >> /opt/ryva/apps/api/.env; \
+		echo "SENTRY_ENVIRONMENT=production" >> /opt/ryva/apps/api/.env; \
+		echo ""; \
+		echo "Created .env template at /opt/ryva/apps/api/.env"; \
+		echo "IMPORTANT: Edit the file and add your actual credentials:"; \
+		echo "   nano /opt/ryva/apps/api/.env"; \
+	else \
+		echo ".env file already exists at /opt/ryva/apps/api/.env"; \
+	fi
+	@echo "VPS setup complete!"
+	@echo ""
+	@echo "Next steps:"
+	@echo "  1. Edit .env file: nano /opt/ryva/apps/api/.env"
+	@echo "  2. Add your Supabase credentials"
+	@echo "  3. Push to master branch to trigger deployment"
