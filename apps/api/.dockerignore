@@ -1,0 +1,47 @@
+# Git
+.git
+.gitignore
+
+# Development
+.air.toml
+tmp/
+*.log
+build-errors.log
+
+# Testing
+*_test.go
+tests/
+coverage.out
+*.test
+
+# Build artifacts
+bin/
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Documentation
+README.md
+*.md
+
+# CI/CD
+.github/
+
+# Makefiles
+Makefile
+
+# Go specific
+vendor/

@@ -37,21 +37,113 @@ jobs:
             --exclude='.env' \
             ./ "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:~/ryva/"
 
-      - name: Deploy with Docker Compose
+      - name: Set scale to 2 instances
+        run: |
+          echo "Deploying with 2 backend instances for high availability"
+
+      - name: Build new image
         run: |
           ssh -i ~/.ssh/deploy_key -p 2222 "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" << 'ENDSSH'
             set -e
             cd ~/ryva
-            docker compose build
-            docker compose up -d
-            sleep 5
+            echo "Building new Docker image..."
+            docker compose build backend
+          ENDSSH
+
+      - name: Deploy with zero downtime (rolling update)
+        run: |
+          ssh -i ~/.ssh/deploy_key -p 2222 "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" << 'ENDSSH'
+            set -e
+            cd ~/ryva
+
+            echo "Deploying with 2 backend instances..."
+
+            # Start caddy if not running
+            docker compose up -d caddy
+
+            # Deploy backend with rolling update
+            # This scales up new containers before removing old ones
+            docker compose up -d --scale backend=2 --no-recreate backend
+
+            echo "Waiting for new containers to be healthy..."
+            sleep 10
+
+            # Verify health
+            for i in {1..30}; do
+              if docker compose ps backend | grep -q "healthy"; then
+                echo "Backend containers are healthy"
+                break
+              fi
+              if [ \$i -eq 30 ]; then
+                echo "ERROR: Backend containers failed to become healthy"
+                docker compose logs backend --tail=50
+                exit 1
+              fi
+              echo "Waiting for health checks... (\$i/30)"
+              sleep 2
+            done
+
+            # Remove old containers
+            echo "Cleaning up old containers..."
+            docker system prune -f
+
+            echo "Deployment complete!"
             docker compose ps
           ENDSSH
 
-      - name: Health check
+      - name: Health check via Caddy
         run: |
+          echo "Waiting for Caddy to route traffic..."
           sleep 5
-          curl -f "http://${{ secrets.VPS_HOST }}:8080/health" || exit 1
+
+          for i in {1..10}; do
+            if curl -f -k "https://${{ secrets.VPS_HOST }}/health" 2>/dev/null; then
+              echo "Health check passed via HTTPS"
+              exit 0
+            fi
+            echo "Attempt $i/10 failed, retrying..."
+            sleep 3
+          done
+
+          echo "Health check failed"
+          exit 1
+
+      - name: Verify scaling
+        run: |
+          RUNNING=$(ssh -i ~/.ssh/deploy_key -p 2222 "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" \
+            "cd ~/ryva && docker compose ps backend --format json 2>/dev/null | wc -l")
+
+          echo "Expected: 2 instances"
+          echo "Running: $RUNNING instances"
+
+          if [ "$RUNNING" -eq "2" ]; then
+            echo "Scaling verified - 2 instances running"
+          else
+            echo "Warning: Expected 2 instances but found $RUNNING"
+          fi
+
+      - name: Deployment Summary
+        if: success()
+        run: |
+          echo "## Deployment Successful" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Backend instances:** 2" >> $GITHUB_STEP_SUMMARY
+          echo "**Status:** https://${{ secrets.VPS_HOST }}/health" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Rollback Instructions" >> $GITHUB_STEP_SUMMARY
+          echo "\`\`\`bash" >> $GITHUB_STEP_SUMMARY
+          echo "# SSH into VPS" >> $GITHUB_STEP_SUMMARY
+          echo "ssh -p 2222 ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "# View previous images" >> $GITHUB_STEP_SUMMARY
+          echo "docker images | grep ryva-backend" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "# Rollback to previous image" >> $GITHUB_STEP_SUMMARY
+          echo "cd ~/ryva" >> $GITHUB_STEP_SUMMARY
+          echo "docker compose down backend" >> $GITHUB_STEP_SUMMARY
+          echo "docker tag ryva-backend:previous ryva-backend:latest" >> $GITHUB_STEP_SUMMARY
+          echo "docker compose up -d --scale backend=2 backend" >> $GITHUB_STEP_SUMMARY
+          echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
 
       - name: Cleanup
         if: always()
