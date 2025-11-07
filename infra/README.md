@@ -22,12 +22,13 @@ The `docker-compose.yml` in the root directory orchestrates:
 
 ### Backend API
 
-- **Container**: `ryva-backend`
-- **Port**: 8080 (internal)
+- **Containers**: `ryva-backend-1`, `ryva-backend-2`, etc. (when scaled)
+- **Port**: 8080 (internal only, not exposed to host)
 - **Build**: `apps/api/Dockerfile`
 - **Health Check**: `GET /health` every 30s
-- **Resources**: 0.5 CPU, 512MB RAM
+- **Resources**: 0.5 CPU, 512MB RAM per container
 - **Env**: `apps/api/.env`
+- **Access**: Only accessible via Caddy reverse proxy
 
 ### Caddy
 
@@ -237,8 +238,9 @@ Volumes persist across container restarts.
 
 All services communicate via the `app_net` bridge network:
 
-- Caddy → Backend: `http://backend:8080`
-- External → Caddy: `https://server.egeuysal.com`
+- Caddy → Backend: `http://backend:8080` (internal DNS resolution to all backend instances)
+- External → Caddy: `https://server.egeuysal.com` (HTTPS only)
+- Backend is **not** exposed to host ports (only accessible via Caddy)
 
 ## CI/CD Workflows
 
@@ -270,18 +272,37 @@ All services communicate via the `app_net` bridge network:
 
 ### Resource Limits
 
-- Backend: 0.5 CPU, 512MB RAM
+- Backend: 0.5 CPU, 512MB RAM per container
 - Adjust in `docker-compose.yml` based on load
 
-### Scaling
+### Horizontal Scaling
 
-To scale backend (requires load balancer config in Caddy):
+The setup is configured to support horizontal scaling out of the box:
+
+**To run multiple backend instances:**
 
 ```bash
+# Run 3 backend containers
 docker compose up -d --scale backend=3
+
+# Check all are running
+docker compose ps
 ```
 
-Update Caddyfile to enable load balancing (already configured for round-robin).
+**How it works:**
+
+- Docker automatically names containers: `ryva-backend-1`, `ryva-backend-2`, `ryva-backend-3`
+- All containers connect to the internal `app_net` network
+- Caddy distributes traffic using round-robin load balancing
+- Caddy health-checks all instances (stops sending traffic to unhealthy ones)
+
+**When to scale:**
+
+- High CPU usage (>70% consistently)
+- Response times increasing
+- During traffic spikes
+
+**Note:** Each container uses 0.5 CPU and 512MB RAM, so 3 instances = 1.5 CPU and 1.5GB RAM total.
 
 ## Backup
 

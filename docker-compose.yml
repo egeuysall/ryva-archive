@@ -3,10 +3,7 @@ services:
     build:
       context: ./apps/api
       dockerfile: Dockerfile
-    container_name: ryva-backend
     restart: always
-    ports:
-      - '8080:8080'
     env_file:
       - ./apps/api/.env
     environment:
