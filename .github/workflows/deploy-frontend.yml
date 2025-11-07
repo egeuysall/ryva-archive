@@ -7,15 +7,43 @@ on:
     paths:
       - 'apps/web/**'
       - '.github/workflows/deploy-frontend.yml'
+  workflow_run:
+    workflows: ['Deploy Backend to VPS']
+    types:
+      - completed
 
 jobs:
   deploy:
     name: Deploy to Vercel
     runs-on: ubuntu-latest
+    if: |
+      github.event_name == 'push' ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+
+      - name: Wait for backend if triggered by push
+        if: github.event_name == 'push'
+        run: |
+          echo "Checking if backend deployment is running..."
+          sleep 10
+
+          # Wait up to 5 minutes for backend deployment to complete
+          for i in {1..30}; do
+            BACKEND_STATUS=$(gh run list --workflow=deploy-backend.yml --branch=master --limit=1 --json status --jq '.[0].status')
+
+            if [ "$BACKEND_STATUS" = "completed" ] || [ "$BACKEND_STATUS" = "" ]; then
+              echo "Backend deployment complete or not running"
+              break
+            fi
+
+            echo "Backend deployment in progress... waiting ($i/30)"
+            sleep 10
+          done
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - name: Deploy to Vercel
         uses: amondnet/vercel-action@v25

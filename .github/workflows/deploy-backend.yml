@@ -94,16 +94,28 @@ jobs:
       - name: Health check via Caddy
         run: |
           echo "Waiting for Caddy to route traffic..."
-          sleep 5
+          sleep 10
 
-          for i in {1..10}; do
-            if curl -f -k "https://${{ secrets.VPS_HOST }}/health" 2>/dev/null; then
+          # Try HTTPS first (for subsequent deployments)
+          for i in {1..5}; do
+            if curl -f -k "https://api.ryva.dev/health" 2>/dev/null; then
               echo "Health check passed via HTTPS"
               exit 0
             fi
-            echo "Attempt $i/10 failed, retrying..."
-            sleep 3
+            echo "HTTPS attempt $i/5 failed, continuing..."
+            sleep 2
           done
+
+          # Fallback to internal health check (for first deployment or SSL issues)
+          echo "HTTPS not available yet, checking internal health..."
+          HEALTH_CHECK=$(ssh -i ~/.ssh/deploy_key -p 2222 "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" \
+            "docker compose -f ~/ryva/docker-compose.yml exec -T backend wget -qO- http://localhost:8080/health || echo 'FAILED'")
+
+          if [ "$HEALTH_CHECK" != "FAILED" ] && [ -n "$HEALTH_CHECK" ]; then
+            echo "Health check passed internally"
+            echo "Note: HTTPS may take a few minutes to provision SSL certificate"
+            exit 0
+          fi
 
           echo "Health check failed"
           exit 1
@@ -128,7 +140,8 @@ jobs:
           echo "## Deployment Successful" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "**Backend instances:** 2" >> $GITHUB_STEP_SUMMARY
-          echo "**Status:** https://${{ secrets.VPS_HOST }}/health" >> $GITHUB_STEP_SUMMARY
+          echo "**API URL:** https://api.ryva.dev" >> $GITHUB_STEP_SUMMARY
+          echo "**Health Check:** https://api.ryva.dev/health" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "### Rollback Instructions" >> $GITHUB_STEP_SUMMARY
           echo "\`\`\`bash" >> $GITHUB_STEP_SUMMARY
