@@ -1,4 +1,4 @@
-.PHONY: help setup-dev setup-dev-auto install dev build test lint format clean docker-build docker-up docker-down migrate-up migrate-down
+.PHONY: help setup-dev setup-dev-auto install dev build test lint format clean docker-build docker-up docker-down migrate-up migrate-down setup-vps
 
 help: ## Show this help message
 	@echo 'Usage: make [target]'
@@ -75,7 +75,6 @@ docker-down: ## Stop Docker containers
 docker-logs: ## View Docker logs
 	docker-compose logs -f
 
-# Database (migrations run automatically on API startup)
 db-create-migration: ## Create new migration file (usage: make db-create-migration name=add_users_table)
 	@cd apps/api/db/migrations && \
 	timestamp=$$(date +%Y%m%d%H%M%S) && \
@@ -101,3 +100,20 @@ go-lint: ## Run Go linter
 
 go-format: ## Format Go code
 	cd apps/api && make format
+
+# VPS Setup
+setup-vps: ## Setup VPS environment file (run on VPS)
+	@if [ ! -f ~/ryva/apps/api/.env ]; then \
+		echo "Copying .env.example to .env..."; \
+		cp ~/ryva/apps/api/.env.example ~/ryva/apps/api/.env; \
+		echo "Created .env file at ~/ryva/apps/api/.env"; \
+		echo "IMPORTANT: Edit the file and add your actual credentials:"; \
+		echo "   nano ~/ryva/apps/api/.env"; \
+	else \
+		echo ".env file already exists at ~/ryva/apps/api/.env"; \
+	fi
+	@echo ""
+	@echo "Next steps:"
+	@echo "  1. Edit .env file: nano ~/ryva/apps/api/.env"
+	@echo "  2. Add your Supabase credentials"
+	@echo "  3. Push to master branch to trigger deployment"

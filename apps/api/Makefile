@@ -1,4 +1,4 @@
-.PHONY: help dev build test test-watch test-cover lint format clean
+.PHONY: help dev build test test-watch test-cover lint format clean migrate-up migrate-down migrate-create migrate-force
 
 help: ## Show this help message
 	@echo 'Usage: make [target]'
@@ -73,3 +73,65 @@ test-all: ## Run all tests with coverage
 	@go test -coverprofile=coverage.out ./...
 	@go tool cover -html=coverage.out -o coverage.html
 	@echo "Coverage report generated at coverage.html"
+
+# Database Migration Commands
+migrate-up: ## Run all pending migrations
+	@if [ -z "$(DATABASE_URL)" ]; then \
+		echo "Error: DATABASE_URL not set. Source your .env file or set it manually."; \
+		exit 1; \
+	fi
+	@echo "Running migrations..."
+	migrate -path db/migrations -database "$(DATABASE_URL)" up
+
+migrate-down: ## Rollback last migration
+	@if [ -z "$(DATABASE_URL)" ]; then \
+		echo "Error: DATABASE_URL not set. Source your .env file or set it manually."; \
+		exit 1; \
+	fi
+	@echo "Rolling back last migration..."
+	migrate -path db/migrations -database "$(DATABASE_URL)" down 1
+
+migrate-down-all: ## Rollback all migrations (WARNING: destructive)
+	@if [ -z "$(DATABASE_URL)" ]; then \
+		echo "Error: DATABASE_URL not set. Source your .env file or set it manually."; \
+		exit 1; \
+	fi
+	@read -p "Are you sure you want to rollback ALL migrations? [y/N] " -n 1 -r; \
+	echo; \
+	if [[ $$REPLY =~ ^[Yy]$$ ]]; then \
+		migrate -path db/migrations -database "$(DATABASE_URL)" down -all; \
+	fi
+
+migrate-create: ## Create a new migration (usage: make migrate-create name=create_users_table)
+	@if [ -z "$(name)" ]; then \
+		echo "Error: name is required. Usage: make migrate-create name=create_users_table"; \
+		exit 1; \
+	fi
+	@echo "Creating migration: $(name)"
+	migrate create -ext sql -dir db/migrations -seq $(name)
+
+migrate-force: ## Force migration version (usage: make migrate-force version=1)
+	@if [ -z "$(DATABASE_URL)" ]; then \
+		echo "Error: DATABASE_URL not set. Source your .env file or set it manually."; \
+		exit 1; \
+	fi
+	@if [ -z "$(version)" ]; then \
+		echo "Error: version is required. Usage: make migrate-force version=1"; \
+		exit 1; \
+	fi
+	migrate -path db/migrations -database "$(DATABASE_URL)" force $(version)
+
+migrate-version: ## Show current migration version
+	@if [ -z "$(DATABASE_URL)" ]; then \
+		echo "Error: DATABASE_URL not set. Source your .env file or set it manually."; \
+		exit 1; \
+	fi
+	migrate -path db/migrations -database "$(DATABASE_URL)" version
+
+migrate-status: ## Show migration status
+	@if [ -z "$(DATABASE_URL)" ]; then \
+		echo "Error: DATABASE_URL not set. Source your .env file or set it manually."; \
+		exit 1; \
+	fi
+	@echo "Current migration version:"
+	@migrate -path db/migrations -database "$(DATABASE_URL)" version || echo "No migrations applied yet"

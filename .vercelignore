@@ -1,0 +1,27 @@
+# Dependencies
+node_modules
+.pnp
+.pnp.js
+
+# Testing
+coverage
+.nyc_output
+
+# Build
+apps/api
+
+# Misc
+.DS_Store
+*.log
+*.log.*
+
+# Local env files
+.env
+.env*.local
+
+# Development
+.vscode
+.idea
+*.swp
+*.swo
+*~
