@@ -32,10 +32,10 @@ export function HomeClient() {
     <div className="relative min-h-screen w-full overflow-hidden flex flex-col">
       {/* Animated light rays background */}
       <LightRays
-        count={8}
-        color="oklch(0.2686 0 0 / 0.4)"
+        count={4}
+        color="oklch(0.2686 0 0 / 0.6)"
         blur={32}
-        speed={10}
+        speed={4}
         length="80vh"
         className="-z-20"
       />
