@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -16,6 +17,10 @@ import (
 	"github.com/egeuysall/ryva/internal/shared/email"
 	"github.com/egeuysall/ryva/internal/shared/middleware"
 	"github.com/getsentry/sentry-go"
+)
+
+const (
+	envDevelopment = "development"
 )
 
 func main() {
@@ -68,7 +73,7 @@ func main() {
 	r := router.New(
 		middleware.Config{
 			AllowedOrigins: getAllowedOrigins(),
-			IsDevelopment:  getEnvironment() == "development",
+			IsDevelopment:  getEnvironment() == envDevelopment,
 		},
 		router.Handlers{
 			Waitlist: waitlistHandler,
@@ -121,16 +126,32 @@ func getPort() string {
 func getEnvironment() string {
 	env := os.Getenv("GO_ENV")
 	if env == "" {
-		env = "development"
+		env = envDevelopment
 	}
 	return env
 }
 
 func getAllowedOrigins() []string {
 	origins := os.Getenv("ALLOWED_ORIGINS")
+
+	// If no origins specified, use defaults based on environment
 	if origins == "" {
-		return []string{"http://localhost:3000", "http://localhost:3001"}
+		env := getEnvironment()
+		if env == envDevelopment {
+			return []string{
+				"http://localhost:3000",
+				"http://localhost:3001",
+			}
+		}
+		// Production defaults - should be overridden via env var
+		return []string{}
 	}
-	// Split by comma for multiple origins
-	return []string{origins}
+
+	// Split by comma and trim whitespace for multiple origins
+	originList := strings.Split(origins, ",")
+	for i, origin := range originList {
+		originList[i] = strings.TrimSpace(origin)
+	}
+
+	return originList
 }
