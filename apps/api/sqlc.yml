@@ -1,12 +1,14 @@
 version: '2'
 sql:
-  - schema: 'db/migrations'
-    queries: 'db/queries'
+  # Waitlist domain - defines common settings as anchor
+  - &common-settings
+    schema: 'db/migrations'
+    queries: 'db/queries/waitlist'
     engine: 'postgresql'
     gen:
       go:
-        package: 'db'
-        out: 'internal/db'
+        package: 'waitlist'
+        out: 'internal/db/waitlist'
         sql_package: 'pgx/v5'
         emit_json_tags: true
         emit_prepared_queries: false
@@ -15,3 +17,12 @@ sql:
         emit_empty_slices: true
         emit_enum_valid_method: true
         emit_all_enum_values: true
+
+  # Add new domains here - copy common settings and override package/queries/out
+  # Example for users domain (just change these 3 lines):
+  # - <<: *common-settings
+  #   queries: 'db/queries/users'
+  #   gen:
+  #     go:
+  #       package: 'users'
+  #       out: 'internal/db/users'

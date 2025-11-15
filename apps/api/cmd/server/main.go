@@ -2,19 +2,28 @@
 package main
 
 import (
-	"fmt"
+	"context"
 	"log"
 	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
+	"github.com/egeuysall/ryva/internal/modules/waitlist"
+	"github.com/egeuysall/ryva/internal/router"
+	"github.com/egeuysall/ryva/internal/shared/database"
+	"github.com/egeuysall/ryva/internal/shared/email"
+	"github.com/egeuysall/ryva/internal/shared/middleware"
 	"github.com/getsentry/sentry-go"
-	sentryhttp "github.com/getsentry/sentry-go/http"
 )
 
 func main() {
+	ctx := context.Background()
+
 	// Initialize Sentry
 	sentryDSN := os.Getenv("SENTRY_DSN")
+	sentryInitialized := false
 	if sentryDSN != "" {
 		err := sentry.Init(sentry.ClientOptions{
 			Dsn:              sentryDSN,
@@ -25,42 +34,80 @@ func main() {
 			log.Printf("Sentry initialization failed: %v\n", err)
 		} else {
 			log.Println("Sentry initialized successfully")
+			sentryInitialized = true
+			defer sentry.Flush(2 * time.Second)
 		}
-	} else {
-		log.Println("SENTRY_DSN not set, skipping Sentry initialization")
 	}
 
-	// Create Sentry HTTP handler
-	sentryHandler := sentryhttp.New(sentryhttp.Options{
-		Repanic: true,
+	// Initialize database connection pool
+	dbPool, err := database.NewPool(ctx, database.Config{})
+	if err != nil {
+		// Flush Sentry before exiting
+		if sentryInitialized {
+			sentry.Flush(2 * time.Second)
+		}
+		log.Fatalf("Failed to connect to database: %v", err) //nolint:gocritic
+	}
+	defer dbPool.Close()
+	log.Println("Database connection pool established")
+
+	// Initialize email client
+	emailClient := email.NewClient(email.Config{
+		APIKey:     os.Getenv("RESEND_API_KEY"),
+		AudienceID: os.Getenv("RESEND_AUDIENCE_ID"),
 	})
+	log.Println("Email client initialized")
 
-	// Routes
-	http.Handle("/", sentryHandler.Handle(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprintf(w, `{"status":"ok","message":"API server is running"}`)
-	})))
+	// Initialize waitlist module
+	waitlistRepo := waitlist.NewRepository(dbPool)
+	waitlistService := waitlist.NewService(waitlistRepo, emailClient)
+	waitlistHandler := waitlist.NewHandler(waitlistService)
+	log.Println("Waitlist module initialized")
 
-	http.Handle("/health", sentryHandler.Handle(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprintf(w, `{"status":"healthy"}`)
-	})))
+	// Create router with all handlers
+	r := router.New(
+		middleware.Config{
+			AllowedOrigins: getAllowedOrigins(),
+			IsDevelopment:  getEnvironment() == "development",
+		},
+		router.Handlers{
+			Waitlist: waitlistHandler,
+		},
+	)
 
+	// Create server
 	port := getPort()
 	server := &http.Server{
 		Addr:           port,
-		Handler:        nil,
+		Handler:        r,
 		ReadTimeout:    10 * time.Second,
 		WriteTimeout:   10 * time.Second,
 		MaxHeaderBytes: 1 << 20,
 	}
 
-	log.Printf("Server starting on port %s", port)
-	if err := server.ListenAndServe(); err != nil {
-		sentry.CaptureException(err)
-		sentry.Flush(2 * time.Second)
-		log.Fatal(err)
+	// Start server in a goroutine
+	go func() {
+		log.Printf("Server starting on port %s", port)
+		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Fatalf("Server failed to start: %v", err)
+		}
+	}()
+
+	// Wait for interrupt signal to gracefully shutdown the server
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+	<-quit
+	log.Println("Shutting down server...")
+
+	// Graceful shutdown with 5 second timeout
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	if err := server.Shutdown(shutdownCtx); err != nil {
+		log.Printf("Server forced to shutdown: %v", err)
 	}
+
+	log.Println("Server exited")
 }
 
 func getPort() string {
@@ -77,4 +124,13 @@ func getEnvironment() string {
 		env = "development"
 	}
 	return env
+}
+
+func getAllowedOrigins() []string {
+	origins := os.Getenv("ALLOWED_ORIGINS")
+	if origins == "" {
+		return []string{"http://localhost:3000", "http://localhost:3001"}
+	}
+	// Split by comma for multiple origins
+	return []string{origins}
 }

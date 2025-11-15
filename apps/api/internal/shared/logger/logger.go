@@ -1,4 +1,105 @@
-// Package logger provides structured logging functionality.
+// Package logger provides structured logging capabilities for the application
 package logger
 
-// TODO: Implement logger
+import (
+	"context"
+	"log"
+	"os"
+
+	"github.com/go-chi/chi/v5/middleware"
+)
+
+// Logger provides structured logging capabilities
+type Logger struct {
+	*log.Logger
+}
+
+// New creates a new logger instance
+func New() *Logger {
+	return &Logger{
+		Logger: log.New(os.Stdout, "", log.LstdFlags),
+	}
+}
+
+// Info logs an informational message
+func (l *Logger) Info(ctx context.Context, message string, fields map[string]interface{}) {
+	l.logWithContext(ctx, "INFO", message, fields)
+}
+
+// Error logs an error message
+func (l *Logger) Error(ctx context.Context, message string, err error, fields map[string]interface{}) {
+	if fields == nil {
+		fields = make(map[string]interface{})
+	}
+	if err != nil {
+		fields["error"] = err.Error()
+	}
+	l.logWithContext(ctx, "ERROR", message, fields)
+}
+
+// Warn logs a warning message
+func (l *Logger) Warn(ctx context.Context, message string, fields map[string]interface{}) {
+	l.logWithContext(ctx, "WARN", message, fields)
+}
+
+// Debug logs a debug message
+func (l *Logger) Debug(ctx context.Context, message string, fields map[string]interface{}) {
+	l.logWithContext(ctx, "DEBUG", message, fields)
+}
+
+// logWithContext logs a message with context information
+func (l *Logger) logWithContext(ctx context.Context, level, message string, fields map[string]interface{}) {
+	requestID := middleware.GetReqID(ctx)
+
+	logMsg := "[" + level + "]"
+	if requestID != "" {
+		logMsg += " [request_id=" + requestID + "]"
+	}
+	logMsg += " " + message
+
+	if len(fields) > 0 {
+		logMsg += " |"
+		for k, v := range fields {
+			logMsg += " " + k + "=" + formatValue(v)
+		}
+	}
+
+	l.Println(logMsg)
+}
+
+// formatValue formats a value for logging
+func formatValue(v interface{}) string {
+	switch val := v.(type) {
+	case string:
+		return val
+	case int, int32, int64:
+		return "%d"
+	case float32, float64:
+		return "%f"
+	default:
+		return "%v"
+	}
+}
+
+// Global logger instance
+var defaultLogger = New()
+
+// Info logs an informational message using the default logger
+func Info(ctx context.Context, message string, fields map[string]interface{}) {
+	defaultLogger.Info(ctx, message, fields)
+}
+
+// Error logs an error message using the default logger
+func Error(ctx context.Context, message string, err error, fields map[string]interface{}) {
+	defaultLogger.Error(ctx, message, err, fields)
+}
+
+// Warn logs a warning message using the default logger
+func Warn(ctx context.Context, message string, fields map[string]interface{}) {
+	defaultLogger.Warn(ctx, message, fields)
+}
+
+// Debug logs a debug message using the default logger
+func Debug(ctx context.Context, message string, fields map[string]interface{}) {
+	defaultLogger.Debug(ctx, message, fields)
+}
