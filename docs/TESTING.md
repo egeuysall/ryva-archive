@@ -31,11 +31,13 @@ The project uses a comprehensive testing strategy with three levels of tests:
 ### Testing Stack
 
 **Frontend:**
+
 - Vitest - Fast unit testing framework
 - React Testing Library - Component testing
 - Playwright - E2E browser testing
 
 **Backend:**
+
 - Go testing library - Native Go testing
 - testify - Assertions and mocking
 - httptest - HTTP handler testing
@@ -80,16 +82,17 @@ describe('Button', () => {
   it('calls onClick when clicked', async () => {
     const handleClick = vi.fn();
     const user = userEvent.setup();
-    
+
     render(<Button onClick={handleClick}>Click me</Button>);
     await user.click(screen.getByText('Click me'));
-    
+
     expect(handleClick).toHaveBeenCalledTimes(1);
   });
 });
 ```
 
 **Key Features:**
+
 - Test components in isolation
 - Mock external dependencies
 - Fast execution
@@ -125,6 +128,7 @@ describe('UserProfile Integration', () => {
 ```
 
 **Key Features:**
+
 - Test component interactions
 - Mock API calls
 - Verify data flow
@@ -143,17 +147,18 @@ import { test, expect } from '@playwright/test';
 
 test('user can login and view dashboard', async ({ page }) => {
   await page.goto('/login');
-  
+
   await page.fill('input[name="email"]', 'user@example.com');
   await page.fill('input[name="password"]', 'password123');
   await page.click('button[type="submit"]');
-  
+
   await expect(page).toHaveURL(/\/dashboard/);
   await expect(page.locator('h1')).toContainText('Dashboard');
 });
 ```
 
 **Key Features:**
+
 - Real browser testing
 - Full user flow testing
 - Visual regression testing
@@ -221,6 +226,7 @@ func TestUserService_GetUser(t *testing.T) {
 ```
 
 **Key Features:**
+
 - Test business logic in isolation
 - Mock all external dependencies
 - Fast execution
@@ -248,20 +254,20 @@ import (
 
 func TestUserHandler_CreateUser(t *testing.T) {
     handler := NewUserHandler(NewInMemoryStore())
-    
+
     user := User{Name: "John", Email: "john@example.com"}
     body, _ := json.Marshal(user)
-    
+
     req := httptest.NewRequest(http.MethodPost, "/users", bytes.NewReader(body))
     w := httptest.NewRecorder()
-    
+
     handler.CreateUser(w, req)
-    
+
     res := w.Result()
     defer res.Body.Close()
-    
+
     assert.Equal(t, http.StatusCreated, res.StatusCode)
-    
+
     var created User
     json.NewDecoder(res.Body).Decode(&created)
     assert.NotEmpty(t, created.ID)
@@ -270,6 +276,7 @@ func TestUserHandler_CreateUser(t *testing.T) {
 ```
 
 **Key Features:**
+
 - Test HTTP handlers with `httptest`
 - Use in-memory stores for isolation
 - Test middleware functionality
@@ -316,6 +323,7 @@ func TestE2ESuite(t *testing.T) {
 ```
 
 **Key Features:**
+
 - Test complete workflows
 - Use test suites for setup/teardown
 - Test concurrent requests
@@ -388,11 +396,13 @@ make test-watch
 ### Environment Variables
 
 **Backend:**
+
 - `SKIP_E2E=true` - Skip E2E tests
 - `TEST_DB_URL` - Database URL for integration tests
 - `TEST_REDIS_URL` - Redis URL for integration tests
 
 **Frontend:**
+
 - `PLAYWRIGHT_BASE_URL` - Base URL for E2E tests (default: http://localhost:3000)
 - `CI=true` - Enables CI-specific test behavior
 
@@ -409,12 +419,12 @@ describe('LoginForm', () => {
     // Arrange - Set up test data and mocks
     const handleSubmit = vi.fn();
     render(<LoginForm onSubmit={handleSubmit} />);
-    
+
     // Act - Perform user actions
     await userEvent.type(screen.getByLabelText('Email'), 'user@example.com');
     await userEvent.type(screen.getByLabelText('Password'), 'password123');
     await userEvent.click(screen.getByRole('button', { name: 'Login' }));
-    
+
     // Assert - Verify expected behavior
     expect(handleSubmit).toHaveBeenCalledWith({
       email: 'user@example.com',
@@ -430,7 +440,7 @@ describe('LoginForm', () => {
 // Use waitFor for async operations
 it('displays user data after loading', async () => {
   render(<UserProfile userId="123" />);
-  
+
   await waitFor(() => {
     expect(screen.getByText('John Doe')).toBeInTheDocument();
   });
@@ -497,7 +507,7 @@ func TestGetUser(t *testing.T) {
     // Or with timeout
     ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
     defer cancel()
-    
+
     user, err := repo.GetByID(ctx, "123")
     // ...
 }
@@ -586,16 +596,16 @@ jobs:
         with:
           node-version: '20'
           cache: 'pnpm'
-      
+
       - name: Install dependencies
         run: pnpm install
-      
+
       - name: Run unit tests
         run: pnpm test --run
-      
+
       - name: Run E2E tests
         run: pnpm test:e2e
-      
+
       - name: Upload coverage
         uses: codecov/codecov-action@v3
 
@@ -606,12 +616,12 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.25'
-      
+
       - name: Run tests
         run: |
           cd apps/api
           make test-all
-      
+
       - name: Upload coverage
         uses: codecov/codecov-action@v3
 ```
@@ -649,6 +659,7 @@ cd ../api && make test-short || exit 1
 ### Debug Tips
 
 **Frontend:**
+
 ```typescript
 // Debug component output
 screen.debug();
@@ -658,6 +669,7 @@ screen.debug(screen.getByRole('button'));
 ```
 
 **Backend:**
+
 ```go
 // Enable verbose output
 go test -v ./...

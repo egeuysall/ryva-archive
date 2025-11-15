@@ -10,6 +10,7 @@ make db-create-migration name=create_users_table
 ```
 
 This creates two files:
+
 - `YYYYMMDDHHMMSS_create_users_table.up.sql` - Applied when migrating forward
 - `YYYYMMDDHHMMSS_create_users_table.down.sql` - Applied when rolling back
 
