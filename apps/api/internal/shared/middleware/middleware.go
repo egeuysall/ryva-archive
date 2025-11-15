@@ -2,6 +2,7 @@
 package middleware
 
 import (
+	"net/http"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -25,12 +26,22 @@ func Apply(r *chi.Mux, config Config) {
 	r.Use(middleware.Timeout(60 * time.Second))
 
 	// CORS middleware
-	r.Use(cors.Handler(cors.Options{
-		AllowedOrigins:   config.AllowedOrigins,
+	corsOptions := cors.Options{
 		AllowedMethods:   []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
-		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type"},
+		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "X-Requested-With"},
 		ExposedHeaders:   []string{"Link"},
 		AllowCredentials: true,
 		MaxAge:           300,
-	}))
+	}
+
+	// In development, allow all origins. In production, use specified origins.
+	if config.IsDevelopment {
+		corsOptions.AllowOriginFunc = func(_ *http.Request, _ string) bool {
+			return true
+		}
+	} else {
+		corsOptions.AllowedOrigins = config.AllowedOrigins
+	}
+
+	r.Use(cors.Handler(corsOptions))
 }

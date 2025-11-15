@@ -15,21 +15,23 @@ export function WaitlistSuccess({ position, email, hasJoined, onReset }: Waitlis
     <Card>
       <CardContent className="pt-6 text-center space-y-6">
         <div className="space-y-2">
-          <h3 className="text-2xl font-bold">You&apos;re on the list!</h3>
+          <h3 className="text-2xl font-bold">You&apos;re in!</h3>
           <p className="text-muted-foreground">
             {position && (
               <>
-                You&apos;re <span className="text-foreground">#{position}</span> in line.{' '}
+                You&apos;re spot <span className="text-foreground font-semibold">#{position}</span>{' '}
+                in line.{' '}
               </>
             )}
-            We&apos;ll notify <span className="text-foreground">{email}</span> when we&apos;re
-            ready!
+            We&apos;ll send exclusive updates to{' '}
+            <span className="text-foreground font-medium">{email}</span> as we build something
+            incredible.
           </p>
         </div>
 
         {hasJoined && (
           <Button onClick={onReset} variant="outline" className="w-full" size="lg">
-            Join with a different email
+            Use a different email
           </Button>
         )}
       </CardContent>

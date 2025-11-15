@@ -3,7 +3,7 @@
  * Used across the application for consistent blur-to-clear transitions
  */
 
-import type { Transition } from 'framer-motion';
+import type { Transition } from 'motion/react';
 
 /**
  * Standard fade in with blur effect from below

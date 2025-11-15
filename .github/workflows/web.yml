@@ -146,7 +146,7 @@ jobs:
   e2e:
     name: E2E Tests
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
 
     steps:
       - name: Checkout code
@@ -168,36 +168,36 @@ jobs:
         run: pnpm install --frozen-lockfile
         working-directory: apps/web
 
+      - name: Get Playwright version
+        id: playwright-version
+        run: echo "version=$(pnpm list @playwright/test --depth=0 --json | jq -r '.[0].devDependencies["@playwright/test"].version')" >> $GITHUB_OUTPUT
+        working-directory: apps/web
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
+
       - name: Install Playwright browsers
-        run: pnpm exec playwright install --with-deps chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install chromium
         working-directory: apps/web
 
       - name: Run E2E tests
-        run: |
-          if [ -d "__tests__/e2e" ] && [ -n "$(find __tests__/e2e -name '*.spec.ts' -o -name '*.test.ts' 2>/dev/null)" ]; then
-            pnpm test:e2e
-          else
-            echo "No E2E tests found, skipping"
-          fi
+        run: pnpm test:e2e
         working-directory: apps/web
         env:
           CI: true
 
-      - name: Upload Playwright report
-        uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: playwright-report-${{ github.sha }}
-          path: apps/web/playwright-report/
-          retention-days: 7
-
       - name: Upload test results
         uses: actions/upload-artifact@v4
-        if: always()
+        if: failure()
         with:
-          name: playwright-results-${{ github.sha }}
+          name: playwright-results
           path: apps/web/test-results/
-          retention-days: 7
+          retention-days: 3
 
   security:
     name: Security Scan
