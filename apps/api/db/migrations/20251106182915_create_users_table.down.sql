@@ -1,0 +1,3 @@
+-- This migration was removed but exists in some databases
+-- Keeping stub file to prevent migration tool errors
+-- No action needed
