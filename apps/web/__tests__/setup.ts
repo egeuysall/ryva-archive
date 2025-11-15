@@ -1,7 +1,32 @@
 import '@testing-library/jest-dom';
 import { cleanup } from '@testing-library/react';
-import { afterEach } from 'vitest';
+import { afterEach, beforeEach } from 'vitest';
 import React from 'react';
+
+// Mock localStorage
+const localStorageMock = (() => {
+  let store: Record<string, string> = {};
+
+  return {
+    getItem: (key: string) => store[key] || null,
+    setItem: (key: string, value: string) => {
+      store[key] = value.toString();
+    },
+    removeItem: (key: string) => {
+      delete store[key];
+    },
+    clear: () => {
+      store = {};
+    },
+  };
+})();
+
+global.localStorage = localStorageMock as Storage;
+
+// Clear localStorage before each test
+beforeEach(() => {
+  localStorage.clear();
+});
 
 // Cleanup after each test
 afterEach(() => {
@@ -27,6 +52,12 @@ vi.mock('next/navigation', () => ({
 // Mock Next.js image
 vi.mock('next/image', () => ({
   default: ({ src, alt, ...props }: Record<string, unknown>) =>
+    React.createElement('img', { src, alt, ...props }),
+}));
+
+// Mock OptimizedImage component
+vi.mock('@/components/ui/optimized-image', () => ({
+  OptimizedImage: ({ src, alt, ...props }: Record<string, unknown>) =>
     React.createElement('img', { src, alt, ...props }),
 }));
 

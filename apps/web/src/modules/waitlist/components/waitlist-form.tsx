@@ -5,11 +5,22 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Form, FormControl, FormField, FormItem, FormMessage } from '@/components/ui/form';
+import { Spinner } from '@/components/ui/spinner';
+import { Card, CardContent } from '@/components/ui/card';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
+import { toast } from 'sonner';
+import { useEffect } from 'react';
 
 const waitlistSchema = z.object({
-  email: z.string().email('Please enter a valid email address'),
-  name: z.string().optional(),
+  email: z.email('Please enter a valid email address'),
+  name: z.string().min(1, 'Please enter your name'),
 });
 
 type WaitlistFormValues = z.infer<typeof waitlistSchema>;
@@ -29,57 +40,76 @@ export function WaitlistForm({ onSubmit, isPending, error }: WaitlistFormProps) 
     },
   });
 
+  // Show error toast when error changes
+  useEffect(() => {
+    if (error) {
+      toast.error('Failed to join waitlist', {
+        description: error.message,
+      });
+    }
+  }, [error]);
+
   return (
-    <div>
-      <h2>Join the Waitlist</h2>
+    <Card>
+      <CardContent className="pt-6">
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <FormField
+              control={form.control}
+              name="name"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Name</FormLabel>
+                  <FormControl>
+                    <Input
+                      type="text"
+                      placeholder="Your name"
+                      disabled={isPending}
+                      autoFocus
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
-      <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)}>
-          <FormField
-            control={form.control}
-            name="email"
-            render={({ field }) => (
-              <FormItem>
-                <FormControl>
-                  <Input
-                    type="email"
-                    placeholder="Enter your email"
-                    disabled={isPending}
-                    {...field}
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+            <FormField
+              control={form.control}
+              name="email"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Email</FormLabel>
+                  <FormControl>
+                    <Input
+                      type="email"
+                      placeholder="you@example.com"
+                      disabled={isPending}
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
-          <FormField
-            control={form.control}
-            name="name"
-            render={({ field }) => (
-              <FormItem>
-                <FormControl>
-                  <Input
-                    type="text"
-                    placeholder="Your name (optional)"
-                    disabled={isPending}
-                    {...field}
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          {error && <div>{error.message}</div>}
-
-          <Button type="submit" disabled={isPending || !form.formState.isValid}>
-            {isPending ? 'Joining...' : 'Join Waitlist'}
-          </Button>
-
-          <p>Be among the first 500 to get early access</p>
-        </form>
-      </Form>
-    </div>
+            <Button
+              type="submit"
+              disabled={isPending || !form.formState.isValid}
+              className="w-full"
+              size="lg"
+            >
+              {isPending ? (
+                <>
+                  <Spinner className="mr-2" /> Joining...
+                </>
+              ) : (
+                'Join the Waitlist'
+              )}
+            </Button>
+          </form>
+        </Form>
+      </CardContent>
+    </Card>
   );
 }

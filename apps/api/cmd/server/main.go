@@ -16,9 +16,18 @@ import (
 	"github.com/egeuysall/ryva/internal/shared/email"
 	"github.com/egeuysall/ryva/internal/shared/middleware"
 	"github.com/getsentry/sentry-go"
+	"github.com/joho/godotenv"
+)
+
+const (
+	envDevelopment = "development"
 )
 
 func main() {
+	if err := godotenv.Load(); err != nil {
+		log.Printf("Warning: Error loading .env file: %v", err)
+	}
+
 	ctx := context.Background()
 
 	// Initialize Sentry
@@ -68,7 +77,7 @@ func main() {
 	r := router.New(
 		middleware.Config{
 			AllowedOrigins: getAllowedOrigins(),
-			IsDevelopment:  getEnvironment() == "development",
+			IsDevelopment:  getEnvironment() == envDevelopment,
 		},
 		router.Handlers{
 			Waitlist: waitlistHandler,
@@ -121,15 +130,20 @@ func getPort() string {
 func getEnvironment() string {
 	env := os.Getenv("GO_ENV")
 	if env == "" {
-		env = "development"
+		env = envDevelopment
 	}
 	return env
 }
 
 func getAllowedOrigins() []string {
+	// In development, always allow localhost
+	if getEnvironment() == envDevelopment {
+		return []string{"http://localhost:3000"}
+	}
+
 	origins := os.Getenv("ALLOWED_ORIGINS")
 	if origins == "" {
-		return []string{"http://localhost:3000", "http://localhost:3001"}
+		return []string{"http://localhost:3000"}
 	}
 	// Split by comma for multiple origins
 	return []string{origins}

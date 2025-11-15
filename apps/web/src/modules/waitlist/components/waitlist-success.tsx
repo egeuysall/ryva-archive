@@ -1,34 +1,38 @@
 'use client';
 
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+
 interface WaitlistSuccessProps {
-  message?: string;
   position?: number | null;
   email: string;
   hasJoined: boolean;
   onReset: () => void;
 }
 
-export function WaitlistSuccess({
-  message,
-  position,
-  email,
-  hasJoined,
-  onReset,
-}: WaitlistSuccessProps) {
+export function WaitlistSuccess({ position, email, hasJoined, onReset }: WaitlistSuccessProps) {
   return (
-    <div>
-      <h3>You&apos;re on the list!</h3>
-      <p>{message || 'Successfully joined the waitlist!'}</p>
-      {position && (
-        <div>
-          <p>Your position:</p>
-          <p>#{position}</p>
+    <Card>
+      <CardContent className="pt-6 text-center space-y-6">
+        <div className="space-y-2">
+          <h3 className="text-2xl font-bold">You&apos;re on the list!</h3>
+          <p className="text-muted-foreground">
+            {position && (
+              <>
+                You&apos;re <span className="text-foreground">#{position}</span> in line.{' '}
+              </>
+            )}
+            We&apos;ll notify <span className="text-foreground">{email}</span> when we&apos;re
+            ready!
+          </p>
         </div>
-      )}
-      <p>
-        We&apos;ll notify you at <span>{email}</span> when we&apos;re ready!
-      </p>
-      {hasJoined && <button onClick={onReset}>Join with a different email</button>}
-    </div>
+
+        {hasJoined && (
+          <Button onClick={onReset} variant="outline" className="w-full" size="lg">
+            Join with a different email
+          </Button>
+        )}
+      </CardContent>
+    </Card>
   );
 }
