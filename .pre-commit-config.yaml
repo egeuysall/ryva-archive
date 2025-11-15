@@ -48,7 +48,7 @@ repos:
 
   # Go formatting and linting
   - repo: https://github.com/golangci/golangci-lint
-    rev: v2.6.0
+    rev: v1.64.8
     hooks:
       - id: golangci-lint
         entry: bash -c 'cd apps/api && golangci-lint run --fix'
