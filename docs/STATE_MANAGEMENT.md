@@ -149,7 +149,7 @@ function CreateUserForm() {
   const handleSubmit = (formData: { name: string; email: string }) => {
     createUser.mutate(formData, {
       onSuccess: () => console.log('User created!'),
-      onError: (error) => console.error('Error:', error),
+      onError: error => console.error('Error:', error),
     });
   };
 
@@ -168,7 +168,7 @@ function CreateUserForm() {
 ```tsx
 const updateUser = useMutation({
   mutationFn: updateUserApi,
-  onMutate: async (newUser) => {
+  onMutate: async newUser => {
     // Cancel outgoing refetches
     await queryClient.cancelQueries({ queryKey: queryKeys.users.detail(newUser.id) });
 
@@ -183,12 +183,9 @@ const updateUser = useMutation({
   },
   onError: (err, newUser, context) => {
     // Rollback on error
-    queryClient.setQueryData(
-      queryKeys.users.detail(newUser.id),
-      context?.previousUser
-    );
+    queryClient.setQueryData(queryKeys.users.detail(newUser.id), context?.previousUser);
   },
-  onSettled: (data) => {
+  onSettled: data => {
     // Refetch after error or success
     queryClient.invalidateQueries({ queryKey: queryKeys.users.detail(data.id) });
   },
@@ -198,42 +195,46 @@ const updateUser = useMutation({
 ### Best Practices
 
 1. **Use Query Keys Factory**
+
    ```tsx
    // ✅ Good - centralized, consistent
-   queryKey: queryKeys.users.detail(userId)
-   
+   queryKey: queryKeys.users.detail(userId);
+
    // ❌ Bad - magic strings, prone to typos
-   queryKey: ['users', 'detail', userId]
+   queryKey: ['users', 'detail', userId];
    ```
 
 2. **Handle All States**
+
    ```tsx
    // ✅ Good - handles all states
    if (isLoading) return <Spinner />;
    if (error) return <ErrorMessage error={error} />;
    if (!data) return <EmptyState />;
    return <DataDisplay data={data} />;
-   
+
    // ❌ Bad - doesn't handle error or empty states
    return data ? <DataDisplay data={data} /> : <Spinner />;
    ```
 
 3. **Invalidate Related Queries**
+
    ```tsx
    // ✅ Good - invalidates related queries
    onSuccess: () => {
      queryClient.invalidateQueries({ queryKey: queryKeys.users.lists() });
      queryClient.invalidateQueries({ queryKey: queryKeys.users.detail(userId) });
-   }
+   };
    ```
 
 4. **Don't Over-Fetch**
+
    ```tsx
    // ✅ Good - conditional fetching
-   enabled: !!userId && isAuthenticated
-   
+   enabled: !!userId && isAuthenticated;
+
    // ❌ Bad - fetches even when not needed
-   enabled: true
+   enabled: true;
    ```
 
 ## Zustand
@@ -259,10 +260,10 @@ interface CounterState {
   reset: () => void;
 }
 
-export const useCounterStore = create<CounterState>((set) => ({
+export const useCounterStore = create<CounterState>(set => ({
   count: 0,
-  increment: () => set((state) => ({ count: state.count + 1 })),
-  decrement: () => set((state) => ({ count: state.count - 1 })),
+  increment: () => set(state => ({ count: state.count + 1 })),
+  decrement: () => set(state => ({ count: state.count - 1 })),
   reset: () => set({ count: 0 }),
 }));
 ```
@@ -283,12 +284,12 @@ interface ThemeState {
 export const useThemeStore = create<ThemeState>()(
   devtools(
     persist(
-      (set) => ({
+      set => ({
         theme: 'light',
-        setTheme: (theme) => set({ theme }, false, 'setTheme'),
+        setTheme: theme => set({ theme }, false, 'setTheme'),
         toggleTheme: () =>
           set(
-            (state) => ({ theme: state.theme === 'light' ? 'dark' : 'light' }),
+            state => ({ theme: state.theme === 'light' ? 'dark' : 'light' }),
             false,
             'toggleTheme'
           ),
@@ -325,12 +326,10 @@ interface CartState {
   clearCart: () => void;
 }
 
-export const useCartStore = create<CartState>((set) => ({
+export const useCartStore = create<CartState>(set => ({
   items: [],
-  addItem: (item) =>
-    set((state) => ({ items: [...state.items, item] })),
-  removeItem: (id) =>
-    set((state) => ({ items: state.items.filter((i) => i.id !== id) })),
+  addItem: item => set(state => ({ items: [...state.items, item] })),
+  removeItem: id => set(state => ({ items: state.items.filter(i => i.id !== id) })),
   clearCart: () => set({ items: [] }),
 }));
 
@@ -348,9 +347,9 @@ export const selectCartCount = (state: CartState) =>
 
 ```tsx
 function Counter() {
-  const count = useCounterStore((state) => state.count);
-  const increment = useCounterStore((state) => state.increment);
-  const decrement = useCounterStore((state) => state.decrement);
+  const count = useCounterStore(state => state.count);
+  const increment = useCounterStore(state => state.increment);
+  const decrement = useCounterStore(state => state.decrement);
 
   return (
     <div>
@@ -367,7 +366,7 @@ function Counter() {
 ```tsx
 // ✅ Good - only re-renders when count changes
 function CountDisplay() {
-  const count = useCounterStore((state) => state.count);
+  const count = useCounterStore(state => state.count);
   return <div>{count}</div>;
 }
 
@@ -405,8 +404,8 @@ useCounterStore.setState({ count: 10 });
 
 // Subscribe to changes
 const unsubscribe = useCounterStore.subscribe(
-  (state) => state.count,
-  (count) => console.log('Count changed:', count)
+  state => state.count,
+  count => console.log('Count changed:', count)
 );
 
 // Cleanup
@@ -416,35 +415,38 @@ unsubscribe();
 ### Zustand Best Practices
 
 1. **Split Large Stores**
+
    ```tsx
    // ✅ Good - focused stores
-   useUserStore()
-   useCartStore()
-   useThemeStore()
-   
+   useUserStore();
+   useCartStore();
+   useThemeStore();
+
    // ❌ Bad - one giant store
-   useAppStore() // contains everything
+   useAppStore(); // contains everything
    ```
 
 2. **Use Selectors for Performance**
+
    ```tsx
    // ✅ Good - fine-grained subscriptions
-   const name = useUserStore((state) => state.user?.name);
-   
+   const name = useUserStore(state => state.user?.name);
+
    // ❌ Bad - subscribes to entire store
    const { user } = useUserStore();
    const name = user?.name;
    ```
 
 3. **Keep Actions Simple**
+
    ```tsx
    // ✅ Good - simple, focused actions
-   increment: () => set((state) => ({ count: state.count + 1 }))
-   
+   increment: () => set(state => ({ count: state.count + 1 }));
+
    // ❌ Bad - complex logic in actions
    doComplexThing: () => {
      // 50 lines of complex logic
-   }
+   };
    ```
 
 4. **Use Middleware Appropriately**
@@ -465,6 +467,7 @@ unsubscribe();
 - ✅ Data that can become stale
 
 **Examples:**
+
 - User profiles
 - Product lists
 - Blog posts
@@ -481,6 +484,7 @@ unsubscribe();
 - ✅ Global UI state
 
 **Examples:**
+
 - Theme (light/dark mode)
 - Navigation state
 - Modal open/closed
@@ -516,7 +520,7 @@ export function useUser(id: string) {
 
 export function useUpdateUser() {
   const queryClient = useQueryClient();
-  
+
   return useMutation({
     mutationFn: async ({ id, data }: { id: string; data: Partial<User> }) => {
       const res = await fetch(`/api/users/${id}`, {
@@ -527,7 +531,7 @@ export function useUpdateUser() {
       if (!res.ok) throw new Error('Failed to update user');
       return res.json();
     },
-    onSuccess: (data) => {
+    onSuccess: data => {
       queryClient.setQueryData(queryKeys.users.detail(data.id), data);
       queryClient.invalidateQueries({ queryKey: queryKeys.users.lists() });
     },
@@ -547,10 +551,10 @@ interface UserState {
 
 export const useUserStore = create<UserState>()(
   persist(
-    (set) => ({
+    set => ({
       user: null,
       isAuthenticated: false,
-      setUser: (user) => set({ user, isAuthenticated: true }),
+      setUser: user => set({ user, isAuthenticated: true }),
       clearUser: () => set({ user: null, isAuthenticated: false }),
     }),
     { name: 'user-storage' }
@@ -562,15 +566,15 @@ function UserProfile({ userId }: { userId: string }) {
   // TanStack Query for server data
   const { data: user, isLoading } = useUser(userId);
   const updateUser = useUpdateUser();
-  
+
   // Zustand for local auth state
-  const setCurrentUser = useUserStore((state) => state.setUser);
+  const setCurrentUser = useUserStore(state => state.setUser);
 
   const handleUpdate = (updates: Partial<User>) => {
     updateUser.mutate(
       { id: userId, data: updates },
       {
-        onSuccess: (updatedUser) => {
+        onSuccess: updatedUser => {
           setCurrentUser(updatedUser);
         },
       }
@@ -582,9 +586,7 @@ function UserProfile({ userId }: { userId: string }) {
   return (
     <div>
       <h1>{user.name}</h1>
-      <button onClick={() => handleUpdate({ name: 'New Name' })}>
-        Update Name
-      </button>
+      <button onClick={() => handleUpdate({ name: 'New Name' })}>Update Name</button>
     </div>
   );
 }
@@ -614,31 +616,27 @@ interface CartState {
 
 export const useCartStore = create<CartState>()(
   persist(
-    (set) => ({
+    set => ({
       items: [],
-      addItem: (item) =>
-        set((state) => {
-          const existing = state.items.find((i) => i.id === item.id);
+      addItem: item =>
+        set(state => {
+          const existing = state.items.find(i => i.id === item.id);
           if (existing) {
             return {
-              items: state.items.map((i) =>
-                i.id === item.id
-                  ? { ...i, quantity: i.quantity + item.quantity }
-                  : i
+              items: state.items.map(i =>
+                i.id === item.id ? { ...i, quantity: i.quantity + item.quantity } : i
               ),
             };
           }
           return { items: [...state.items, item] };
         }),
-      removeItem: (id) =>
-        set((state) => ({
-          items: state.items.filter((i) => i.id !== id),
+      removeItem: id =>
+        set(state => ({
+          items: state.items.filter(i => i.id !== id),
         })),
       updateQuantity: (id, quantity) =>
-        set((state) => ({
-          items: state.items.map((i) =>
-            i.id === id ? { ...i, quantity } : i
-          ),
+        set(state => ({
+          items: state.items.map(i => (i.id === id ? { ...i, quantity } : i)),
         })),
       clearCart: () => set({ items: [] }),
     }),
@@ -655,15 +653,15 @@ export const selectCartCount = (state: CartState) =>
 
 // Component
 function ShoppingCart() {
-  const items = useCartStore((state) => state.items);
-  const removeItem = useCartStore((state) => state.removeItem);
+  const items = useCartStore(state => state.items);
+  const removeItem = useCartStore(state => state.removeItem);
   const total = useCartStore(selectCartTotal);
   const count = useCartStore(selectCartCount);
 
   return (
     <div>
       <h2>Cart ({count} items)</h2>
-      {items.map((item) => (
+      {items.map(item => (
         <div key={item.id}>
           <span>{item.name}</span>
           <span>{item.quantity}</span>

@@ -1,3 +1,4 @@
+// Package db provides database access and transaction management
 package db
 
 import (

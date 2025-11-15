@@ -1,3 +1,4 @@
+// Package waitlist provides data transfer objects for the waitlist module
 package waitlist
 
 // JoinWaitlistRequest represents the request to join the waitlist
