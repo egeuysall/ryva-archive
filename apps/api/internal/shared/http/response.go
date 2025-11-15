@@ -1,3 +1,4 @@
+// Package http provides HTTP response utilities and error handling
 package http
 
 import (
