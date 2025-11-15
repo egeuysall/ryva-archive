@@ -63,7 +63,7 @@ export function WaitlistForm({ onSubmit, isPending, error }: WaitlistFormProps) 
                   <FormControl>
                     <Input
                       type="text"
-                      placeholder="Your name"
+                      placeholder="John Doe"
                       disabled={isPending}
                       autoFocus
                       {...field}
@@ -83,7 +83,7 @@ export function WaitlistForm({ onSubmit, isPending, error }: WaitlistFormProps) 
                   <FormControl>
                     <Input
                       type="email"
-                      placeholder="you@example.com"
+                      placeholder="john@example.com"
                       disabled={isPending}
                       {...field}
                     />
@@ -101,10 +101,10 @@ export function WaitlistForm({ onSubmit, isPending, error }: WaitlistFormProps) 
             >
               {isPending ? (
                 <>
-                  <Spinner className="mr-2" /> Joining...
+                  <Spinner className="mr-2" /> Securing your spot...
                 </>
               ) : (
-                'Join the Waitlist'
+                'Get Early Access'
               )}
             </Button>
           </form>
