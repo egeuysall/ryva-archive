@@ -17,6 +17,7 @@ import (
 	"github.com/egeuysall/ryva/internal/shared/email"
 	"github.com/egeuysall/ryva/internal/shared/middleware"
 	"github.com/getsentry/sentry-go"
+	"github.com/joho/godotenv"
 )
 
 const (
@@ -24,6 +25,10 @@ const (
 )
 
 func main() {
+	if err := godotenv.Load(); err != nil {
+		log.Printf("Warning: Error loading .env file: %v", err)
+	}
+
 	ctx := context.Background()
 
 	// Initialize Sentry
