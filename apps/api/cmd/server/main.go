@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -136,15 +137,26 @@ func getEnvironment() string {
 }
 
 func getAllowedOrigins() []string {
-	// In development, always allow localhost
-	if getEnvironment() == envDevelopment {
-		return []string{"http://localhost:3000"}
+	origins := os.Getenv("ALLOWED_ORIGINS")
+
+	// If no origins specified, use defaults based on environment
+	if origins == "" {
+		env := getEnvironment()
+		if env == envDevelopment {
+			return []string{
+				"http://localhost:3000",
+				"http://localhost:3001",
+			}
+		}
+		// Production defaults - should be overridden via env var
+		return []string{}
 	}
 
-	origins := os.Getenv("ALLOWED_ORIGINS")
-	if origins == "" {
-		return []string{"http://localhost:3000"}
+	// Split by comma and trim whitespace for multiple origins
+	originList := strings.Split(origins, ",")
+	for i, origin := range originList {
+		originList[i] = strings.TrimSpace(origin)
 	}
-	// Split by comma for multiple origins
-	return []string{origins}
+
+	return originList
 }
