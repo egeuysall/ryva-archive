@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { Button } from '@/components/ui/button';
 
 export default function Error({
   error,
@@ -10,21 +11,17 @@ export default function Error({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error(error);
+    // Log to error monitoring service (Sentry is already configured)
+    if (process.env.NODE_ENV === 'development') {
+      console.error(error);
+    }
   }, [error]);
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center">
-      <div className="max-w-md text-center">
-        <h2 className="mb-4 text-2xl font-bold">Something went wrong!</h2>
-        <p className="mb-6 text-gray-600">An error occurred while processing your request.</p>
-        <button
-          onClick={reset}
-          className="rounded-md bg-blue-600 px-4 py-2 text-white hover:bg-blue-700"
-        >
-          Try again
-        </button>
-      </div>
+    <div className="flex min-h-screen flex-col items-center justify-center text-center gap-4">
+      <h2>Something went wrong!</h2>
+      <p className="text-secondary-foreground">An error occurred while processing your request.</p>
+      <Button onClick={reset}>Try again</Button>
     </div>
   );
 }

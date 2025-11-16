@@ -1,39 +1,32 @@
-'use client';
+import type { Metadata } from 'next';
+import { HomeClient } from './home-client';
 
-import { useJoinWaitlist } from '@/modules/waitlist';
-import { useWaitlistStore } from '@/stores/waitlist';
-import { WaitlistForm, WaitlistSuccess } from '@/modules/waitlist/components';
+export const metadata: Metadata = {
+  title: 'Join the Waitlist',
+  description:
+    'Stop Losing Focus. Start Building Faster. All your projects in one intelligent workspace. No tab chaos, no context switching. Join 500+ developers already waiting.',
+  openGraph: {
+    title: 'Join the Waitlist - Ryva',
+    description:
+      'Stop Losing Focus. Start Building Faster. All your projects in one intelligent workspace.',
+    type: 'website',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Join the Waitlist - Ryva',
+    description:
+      'Stop Losing Focus. Start Building Faster. All your projects in one intelligent workspace.',
+  },
+  keywords: [
+    'productivity',
+    'developer tools',
+    'workspace',
+    'project management',
+    'focus',
+    'development environment',
+  ],
+};
 
 export default function HomePage() {
-  const { mutate, isPending, isSuccess, error, data } = useJoinWaitlist();
-  const { hasJoined, email: savedEmail, position: savedPosition, reset } = useWaitlistStore();
-
-  const showSuccess = isSuccess || hasJoined;
-  const displayPosition = data?.position || savedPosition;
-  const displayEmail = savedEmail || '';
-
-  const handleSubmit = (formData: { email: string; name?: string }) => {
-    mutate({ email: formData.email, name: formData.name });
-  };
-
-  return (
-    <main>
-      <div>
-        <h1>Welcome to Ryva</h1>
-        <p>The modern SaaS platform built for speed, security, and scale</p>
-
-        {!showSuccess ? (
-          <WaitlistForm onSubmit={handleSubmit} isPending={isPending} error={error} />
-        ) : (
-          <WaitlistSuccess
-            message={data?.message}
-            position={displayPosition}
-            email={displayEmail}
-            hasJoined={hasJoined}
-            onReset={reset}
-          />
-        )}
-      </div>
-    </main>
-  );
+  return <HomeClient />;
 }

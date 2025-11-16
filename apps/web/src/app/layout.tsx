@@ -1,11 +1,77 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Providers } from '@/lib/providers';
 import { fontSans, fontMono, fontSerif } from '@/lib/fonts';
+import { Toaster } from '@/components/ui/sonner';
+import { siteConfig } from '@/lib/config';
 import '@/styles/globals.css';
 
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 5,
+  themeColor: '#0a0a0a',
+};
+
 export const metadata: Metadata = {
-  title: 'Ryva',
-  description: 'Modern SaaS platform',
+  metadataBase: new URL(siteConfig.url),
+  title: {
+    default: `${siteConfig.name}: All Your Projects in One Intelligent Workspace`,
+    template: `%s | ${siteConfig.name}`,
+  },
+  description: siteConfig.description,
+  keywords: [
+    'productivity',
+    'developer tools',
+    'workspace',
+    'project management',
+    'focus',
+    'development environment',
+    'developer productivity',
+    'coding workspace',
+  ],
+  authors: [{ name: siteConfig.name }],
+  creator: siteConfig.name,
+  publisher: siteConfig.name,
+  formatDetection: {
+    email: false,
+    address: false,
+    telephone: false,
+  },
+  openGraph: {
+    type: 'website',
+    locale: 'en_US',
+    url: siteConfig.url,
+    title: `${siteConfig.name}: All Your Projects in One Intelligent Workspace`,
+    description: siteConfig.description,
+    siteName: siteConfig.name,
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: `${siteConfig.name}: All Your Projects in One Intelligent Workspace`,
+    description: siteConfig.description,
+    creator: siteConfig.creator,
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      'max-video-preview': -1,
+      'max-image-preview': 'large',
+      'max-snippet': -1,
+    },
+  },
+  verification: {
+    // Add your verification tokens here when available
+    // google: 'your-google-verification-token',
+    // yandex: 'your-yandex-verification-token',
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'black-translucent',
+    title: siteConfig.name,
+  },
 };
 
 export default function RootLayout({
@@ -17,6 +83,7 @@ export default function RootLayout({
     <html lang="en">
       <body className={`${fontSans.variable} ${fontMono.variable} ${fontSerif.variable}`}>
         <Providers>{children}</Providers>
+        <Toaster />
       </body>
     </html>
   );
