@@ -1,4 +1,6 @@
 import type { Metadata, Viewport } from 'next';
+import { Analytics } from '@vercel/analytics/next';
+import { SpeedInsights } from '@vercel/speed-insights/next';
 import { Providers } from '@/lib/providers';
 import { fontSans, fontMono, fontSerif } from '@/lib/fonts';
 import { Toaster } from '@/components/ui/sonner';
@@ -84,6 +86,8 @@ export default function RootLayout({
       <body className={`${fontSans.variable} ${fontMono.variable} ${fontSerif.variable}`}>
         <Providers>{children}</Providers>
         <Toaster />
+        <Analytics />
+        <SpeedInsights />
       </body>
     </html>
   );
