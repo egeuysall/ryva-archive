@@ -25,6 +25,8 @@
     "@radix-ui/react-slot": "^1.2.4",
     "@sentry/nextjs": "^10.25.0",
     "@tanstack/react-query": "^5.90.9",
+    "@vercel/analytics": "^1.5.0",
+    "@vercel/speed-insights": "^1.2.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "import-in-the-middle": "2.0.0",
