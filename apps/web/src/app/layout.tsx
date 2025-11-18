@@ -39,6 +39,21 @@ export const metadata: Metadata = {
     address: false,
     telephone: false,
   },
+  icons: {
+    icon: [
+      { url: '/icon.png', type: 'image/png', sizes: '192x192' },
+      { url: '/favicon.ico', sizes: '48x48' },
+    ],
+    apple: [{ url: '/apple-icon.png', type: 'image/png', sizes: '180x180' }],
+    other: [
+      {
+        rel: 'icon',
+        type: 'image/png',
+        sizes: '192x192',
+        url: '/icon.png',
+      },
+    ],
+  },
   openGraph: {
     type: 'website',
     locale: 'en_US',
@@ -63,11 +78,6 @@ export const metadata: Metadata = {
       'max-image-preview': 'large',
       'max-snippet': -1,
     },
-  },
-  verification: {
-    // Add your verification tokens here when available
-    // google: 'your-google-verification-token',
-    // yandex: 'your-yandex-verification-token',
   },
   appleWebApp: {
     capable: true,
