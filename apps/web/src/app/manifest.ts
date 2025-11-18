@@ -12,10 +12,10 @@ export default function manifest(): MetadataRoute.Manifest {
     theme_color: '#0a0a0a',
     icons: [
       {
-        src: '/images/brand/logo.png',
+        src: '/icon.png',
         sizes: '192x192',
         type: 'image/png',
-        purpose: 'maskable',
+        purpose: 'any',
       },
       {
         src: '/images/brand/logo.png',
@@ -24,8 +24,8 @@ export default function manifest(): MetadataRoute.Manifest {
         purpose: 'maskable',
       },
       {
-        src: '/images/brand/logo.png',
-        sizes: 'any',
+        src: '/apple-icon.png',
+        sizes: '180x180',
         type: 'image/png',
         purpose: 'any',
       },
