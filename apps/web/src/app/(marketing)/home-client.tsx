@@ -32,7 +32,7 @@ export function HomeClient() {
     <div className="relative min-h-screen w-full overflow-hidden flex flex-col">
       {/* Animated light rays background */}
       <LightRays
-        count={4}
+        count={8}
         color="oklch(0.2686 0 0 / 0.6)"
         blur={32}
         speed={4}
@@ -44,7 +44,7 @@ export function HomeClient() {
       <GridPattern
         width={40}
         height={40}
-        className="absolute inset-0 -z-10 stroke-muted/60 fill-muted/40 mask-[radial-gradient(500px_circle_at_center,white,transparent)]"
+        className="absolute inset-0 -z-10 stroke-muted fill-muted mask-[radial-gradient(350px_circle_at_center,white,transparent)] md:mask-[radial-gradient(450px_circle_at_center,white,transparent)] lg:mask-[radial-gradient(550px_circle_at_center,white,transparent)]"
       />
 
       <div className="relative w-full mx-auto max-w-md px-4 py-12 sm:py-16 md:py-20 flex-1 flex items-center">
