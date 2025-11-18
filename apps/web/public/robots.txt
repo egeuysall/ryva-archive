@@ -1,0 +1,12 @@
+# https://www.robotstxt.org/robotstxt.html
+User-agent: *
+Allow: /
+
+# Sitemaps
+Sitemap: https://ryva.app/sitemap.xml
+
+# Allow all assets including favicons and images
+Allow: /icon.png
+Allow: /apple-icon.png
+Allow: /favicon.ico
+Allow: /images/
