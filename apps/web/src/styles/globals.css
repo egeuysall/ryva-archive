@@ -127,6 +127,12 @@
   * {
     @apply border-border outline-ring/50;
   }
+
+  /* Responsive base font size */
+  html {
+    @apply text-[87.5%] sm:text-[93.75%] md:text-[100%];
+  }
+
   body {
     @apply bg-background text-foreground;
     letter-spacing: var(--tracking-normal);
