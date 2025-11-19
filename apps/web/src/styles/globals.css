@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@plugin '@tailwindcss/typography';
 
 @custom-variant dark (&:is(.dark *));
 
@@ -144,7 +145,7 @@
   }
 
   h2 {
-    @apply mt-10 scroll-m-20 border-b pb-2 text-3xl font-semibold tracking-tight transition-colors first:mt-0;
+    @apply mt-10 scroll-m-20 pb-2 text-3xl font-semibold tracking-tight transition-colors first:mt-0;
   }
 
   h3 {
@@ -196,6 +197,63 @@
   }
 
   a {
-    @apply text-primary font-medium underline underline-offset-4;
+    @apply text-primary font-medium underline underline-offset-4 transition-colors duration-200;
+  }
+
+  /* Prose/Blog content styles */
+  .prose {
+    @apply text-foreground;
+  }
+
+  .prose :where(a):not(:where([class~='not-prose'] *)) {
+    @apply text-primary no-underline hover:underline transition-colors duration-200;
+  }
+
+  .prose :where(strong):not(:where([class~='not-prose'] *)) {
+    @apply text-foreground font-semibold;
+  }
+
+  .prose :where(code):not(:where([class~='not-prose'] *)) {
+    @apply bg-muted text-foreground px-1.5 py-0.5 rounded text-sm;
+  }
+
+  .prose :where(pre):not(:where([class~='not-prose'] *)) {
+    @apply bg-muted text-foreground rounded-lg p-4;
+  }
+
+  .prose :where(pre code):not(:where([class~='not-prose'] *)) {
+    @apply bg-transparent p-0;
+  }
+
+  .prose :where(blockquote):not(:where([class~='not-prose'] *)) {
+    @apply border-l-primary text-muted-foreground;
+  }
+
+  .prose :where(h1):not(:where([class~='not-prose'] *)) {
+    @apply text-foreground;
+  }
+
+  .prose :where(h2):not(:where([class~='not-prose'] *)) {
+    @apply text-foreground;
+  }
+
+  .prose :where(h3):not(:where([class~='not-prose'] *)) {
+    @apply text-foreground;
+  }
+
+  .prose :where(h4):not(:where([class~='not-prose'] *)) {
+    @apply text-foreground;
+  }
+
+  .prose :where(thead):not(:where([class~='not-prose'] *)) {
+    @apply border-border;
+  }
+
+  .prose :where(tbody tr):not(:where([class~='not-prose'] *)) {
+    @apply border-border;
+  }
+
+  .prose :where(img):not(:where([class~='not-prose'] *)) {
+    @apply rounded-lg;
   }
 }

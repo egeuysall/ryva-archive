@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useJoinWaitlist } from '@/modules/waitlist';
 import { useWaitlistStore } from '@/stores/waitlist';
 import { WaitlistForm, WaitlistSuccess } from '@/modules/waitlist/components';
@@ -10,7 +11,6 @@ import { LightRays } from '@/components/ui/light-rays';
 import { GridPattern } from '@/components/ui/grid-pattern';
 import { motion } from 'motion/react';
 import { fadeInUpBlur, withDelay } from '@/lib/animations';
-
 export function HomeClient() {
   const { mutate, isPending, isSuccess, error, data, reset: resetMutation } = useJoinWaitlist();
   const { hasJoined, email: savedEmail, position: savedPosition, reset } = useWaitlistStore();
@@ -100,8 +100,13 @@ export function HomeClient() {
         </motion.main>
       </div>
 
-      <motion.footer className="pb-6" {...withDelay(fadeInUpBlur, 0.6)}>
-        <p className="text-center text-xs text-muted-foreground">
+      <motion.footer className="pb-6 space-y-2" {...withDelay(fadeInUpBlur, 0.6)}>
+        <p className="text-center text-sm text-muted-foreground">
+          <Link href="/blog" className="text-primary hover:text-primary/80 transition-colors">
+            Blog
+          </Link>
+        </p>
+        <p className="text-center text-sm text-muted-foreground">
           &copy; {new Date().getFullYear()} Ryva. All rights reserved.
         </p>
       </motion.footer>

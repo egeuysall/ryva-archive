@@ -1,6 +1,11 @@
+'use client';
+
 import { siteConfig } from '@/lib/config';
+import { usePathname } from 'next/navigation';
 
 export default function MarketingLayout({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const isHomePage = pathname === '/';
   const jsonLd = {
     '@context': 'https://schema.org',
     '@graph': [
@@ -65,6 +70,13 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
       <div className="flex-1 flex items-center justify-center">{children}</div>
+      {!isHomePage && (
+        <footer className="pb-6">
+          <p className="text-center text-sm text-muted-foreground">
+            &copy; {new Date().getFullYear()} Ryva. All rights reserved.
+          </p>
+        </footer>
+      )}
     </div>
   );
 }
