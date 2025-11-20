@@ -16,7 +16,7 @@ import {
 } from '@/components/ui/pagination';
 
 export const metadata: Metadata = {
-  title: 'Blog - Ryva',
+  title: 'Blog',
   description: 'Latest insights, updates, and resources from the Ryva team.',
 };
 

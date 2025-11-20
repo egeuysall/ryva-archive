@@ -65,7 +65,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   }
 
   return {
-    title: `${post.title} - Ryva Blog`,
+    title: `${post.title}`,
     description: post.excerpt || `Read ${post.title} on the Ryva blog`,
     openGraph: {
       title: post.title,
