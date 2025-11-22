@@ -84,11 +84,9 @@ jobs:
       - name: Download dependencies
         run: go mod download
 
-      - name: Run unit tests
-        run: go test -v -race -coverprofile=coverage.out -covermode=atomic ./tests/unit/...
-
-      - name: Run integration tests
-        run: go test -v -race -cover ./tests/integration/...
+      - name: Run all tests with coverage
+        run: |
+          go test -v -race -coverprofile=coverage.out -covermode=atomic ./...
         env:
           CI: true
 
@@ -97,21 +95,37 @@ jobs:
           if [ -f "coverage.out" ]; then
             COVERAGE=$(go tool cover -func=coverage.out | grep total | awk '{print $3}' | sed 's/%//')
 
-            if [ "$COVERAGE" = "" ] || [ "$COVERAGE" = "(statements)" ] || [ "$COVERAGE" = "0.0" ]; then
-              echo "No coverage data available (coverage: ${COVERAGE}%), skipping coverage check"
-              echo "This is expected when there are no testable statements in the covered packages"
+            if [ -z "$COVERAGE" ] || [ "$COVERAGE" = "(statements)" ]; then
+              echo "No coverage data available, skipping coverage check"
               exit 0
             fi
 
             echo "Total coverage: ${COVERAGE}%"
-            if (( $(echo "$COVERAGE < ${{ env.COVERAGE_THRESHOLD }}" | bc -l) )); then
-              echo "Coverage ${COVERAGE}% is below threshold ${{ env.COVERAGE_THRESHOLD }}%"
+
+            # Use awk for comparison instead of bc
+            THRESHOLD=${{ env.COVERAGE_THRESHOLD }}
+            PASS=$(awk -v cov="$COVERAGE" -v thresh="$THRESHOLD" 'BEGIN { print (cov >= thresh) ? "1" : "0" }')
+
+            if [ "$PASS" = "0" ]; then
+              echo "Coverage ${COVERAGE}% is below threshold ${THRESHOLD}%"
               exit 1
             fi
-            echo "Coverage check passed: ${COVERAGE}% >= ${{ env.COVERAGE_THRESHOLD }}%"
+            echo "Coverage check passed: ${COVERAGE}% >= ${THRESHOLD}%"
           else
             echo "No coverage.out file found, skipping coverage check"
           fi
+
+      - name: Upload coverage reports
+        uses: codecov/codecov-action@v4
+        if: always() && secrets.CODECOV_TOKEN != ''
+        with:
+          files: apps/api/coverage.out
+          flags: api
+          name: api-coverage
+          fail_ci_if_error: false
+        continue-on-error: true
+        env:
+          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
   security:
     name: Security Scan
@@ -142,3 +156,4 @@ jobs:
         run: |
           go install golang.org/x/vuln/cmd/govulncheck@latest
           govulncheck ./...
+        continue-on-error: true

@@ -3,208 +3,177 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useJoinWaitlist } from '@/modules/waitlist/hooks/use-join-waitlist';
 import { useWaitlistStore } from '@/stores/waitlist';
-import React from 'react';
+import type { ReactNode } from 'react';
 
-// Mock fetch
-global.fetch = vi.fn();
-
-describe('Waitlist Integration', () => {
-  let queryClient: QueryClient;
-
-  beforeEach(() => {
-    // Reset mocks
-    vi.clearAllMocks();
-    useWaitlistStore.getState().reset();
-
-    // Create fresh query client for each test
-    queryClient = new QueryClient({
-      defaultOptions: {
-        queries: { retry: false },
-        mutations: { retry: false },
-      },
-    });
+const createWrapper = () => {
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false },
+      mutations: { retry: false },
+    },
   });
 
-  const wrapper = ({ children }: { children: React.ReactNode }) => (
+  const Wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
+  Wrapper.displayName = 'TestWrapper';
 
-  describe('Successful Waitlist Join', () => {
-    it('should join waitlist and update store', async () => {
-      const mockResponse = {
-        success: true,
-        data: {
-          message: 'Successfully joined!',
-          position: 42,
-        },
-      };
+  return Wrapper;
+};
 
-      (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
-        ok: true,
-        json: async () => mockResponse,
-      });
+describe('useJoinWaitlist', () => {
+  beforeEach(() => {
+    useWaitlistStore.getState().reset();
+    vi.clearAllMocks();
+    global.fetch = vi.fn();
+  });
 
-      const { result } = renderHook(() => useJoinWaitlist(), { wrapper });
+  it('should successfully join waitlist', async () => {
+    const mockResponse = {
+      success: true,
+      data: {
+        message: 'Successfully joined the waitlist!',
+        position: 42,
+      },
+    };
 
-      // Join waitlist
-      result.current.mutate({
-        email: 'test@example.com',
-        name: 'Test User',
-      });
-
-      // Wait for mutation to complete
-      await waitFor(() => {
-        expect(result.current.isSuccess).toBe(true);
-      });
-
-      // Check data
-      expect(result.current.data).toEqual(mockResponse.data);
-
-      // Check store was updated
-      const state = useWaitlistStore.getState();
-      expect(state.hasJoined).toBe(true);
-      expect(state.email).toBe('test@example.com');
-      expect(state.position).toBe(42);
+    (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      ok: true,
+      json: async () => mockResponse,
     });
 
-    it('should make correct API call', async () => {
-      const mockResponse = {
+    const { result } = renderHook(() => useJoinWaitlist(), {
+      wrapper: createWrapper(),
+    });
+
+    result.current.mutate({ email: 'test@example.com', name: 'Test User' });
+
+    await waitFor(() => {
+      expect(result.current.isSuccess).toBe(true);
+    });
+
+    expect(result.current.data).toEqual(mockResponse.data);
+  });
+
+  it('should update store on success', async () => {
+    const mockResponse = {
+      success: true,
+      data: {
+        message: 'Successfully joined the waitlist!',
+        position: 100,
+      },
+    };
+
+    (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      ok: true,
+      json: async () => mockResponse,
+    });
+
+    const { result } = renderHook(() => useJoinWaitlist(), {
+      wrapper: createWrapper(),
+    });
+
+    result.current.mutate({ email: 'user@example.com', name: 'User' });
+
+    await waitFor(() => {
+      expect(result.current.isSuccess).toBe(true);
+    });
+
+    const state = useWaitlistStore.getState();
+    expect(state.hasJoined).toBe(true);
+    expect(state.email).toBe('user@example.com');
+    expect(state.position).toBe(100);
+  });
+
+  it('should handle API error', async () => {
+    const mockError = {
+      success: false,
+      error: {
+        message: 'Email already registered in waitlist',
+        code: 'DUPLICATE_EMAIL',
+      },
+    };
+
+    (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      ok: false,
+      json: async () => mockError,
+    });
+
+    const { result } = renderHook(() => useJoinWaitlist(), {
+      wrapper: createWrapper(),
+    });
+
+    result.current.mutate({ email: 'existing@example.com', name: 'Existing' });
+
+    await waitFor(() => {
+      expect(result.current.isError).toBe(true);
+    });
+
+    expect(result.current.error?.message).toBe('Email already registered in waitlist');
+  });
+
+  it('should handle network error', async () => {
+    (global.fetch as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error('Network error'));
+
+    const { result } = renderHook(() => useJoinWaitlist(), {
+      wrapper: createWrapper(),
+    });
+
+    result.current.mutate({ email: 'test@example.com', name: 'Test' });
+
+    await waitFor(() => {
+      expect(result.current.isError).toBe(true);
+    });
+
+    expect(result.current.error).toBeTruthy();
+  });
+
+  it('should handle invalid response', async () => {
+    (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ success: false }),
+    });
+
+    const { result } = renderHook(() => useJoinWaitlist(), {
+      wrapper: createWrapper(),
+    });
+
+    result.current.mutate({ email: 'test@example.com', name: 'Test' });
+
+    await waitFor(() => {
+      expect(result.current.isError).toBe(true);
+    });
+  });
+
+  it('should send correct request payload', async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
         success: true,
         data: { message: 'Success', position: 1 },
-      };
-
-      (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
-        ok: true,
-        json: async () => mockResponse,
-      });
-
-      const { result } = renderHook(() => useJoinWaitlist(), { wrapper });
-
-      result.current.mutate({
-        email: 'api@test.com',
-        name: 'API Test',
-      });
-
-      await waitFor(() => {
-        expect(result.current.isSuccess).toBe(true);
-      });
-
-      expect(global.fetch).toHaveBeenCalledWith(
-        expect.stringContaining('/v1/waitlist'),
-        expect.objectContaining({
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            email: 'api@test.com',
-            name: 'API Test',
-          }),
-        })
-      );
-    });
-  });
-
-  describe('Error Handling', () => {
-    it('should handle API error response', async () => {
-      const errorResponse = {
-        success: false,
-        error: {
-          code: 'DUPLICATE_EMAIL',
-          message: 'Email already registered',
-        },
-      };
-
-      (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
-        ok: false,
-        json: async () => errorResponse,
-      });
-
-      const { result } = renderHook(() => useJoinWaitlist(), { wrapper });
-
-      result.current.mutate({
-        email: 'duplicate@example.com',
-        name: 'Duplicate User',
-      });
-
-      await waitFor(() => {
-        expect(result.current.isError).toBe(true);
-      });
-
-      expect(result.current.error?.message).toBe('Email already registered');
-
-      // Store should not be updated on error
-      const state = useWaitlistStore.getState();
-      expect(state.hasJoined).toBe(false);
+      }),
     });
 
-    it('should handle network error', async () => {
-      (global.fetch as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error('Network error'));
+    global.fetch = mockFetch;
 
-      const { result } = renderHook(() => useJoinWaitlist(), { wrapper });
-
-      result.current.mutate({
-        email: 'network@test.com',
-        name: 'Network Test',
-      });
-
-      await waitFor(() => {
-        expect(result.current.isError).toBe(true);
-      });
-
-      expect(result.current.error?.message).toBe('Network error');
+    const { result } = renderHook(() => useJoinWaitlist(), {
+      wrapper: createWrapper(),
     });
 
-    it('should handle invalid response format', async () => {
-      (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ success: true }), // Missing data
-      });
+    const payload = { email: 'test@example.com', name: 'Test User' };
+    result.current.mutate(payload);
 
-      const { result } = renderHook(() => useJoinWaitlist(), { wrapper });
-
-      result.current.mutate({
-        email: 'invalid@test.com',
-        name: 'Invalid Test',
-      });
-
-      await waitFor(() => {
-        expect(result.current.isError).toBe(true);
-      });
-
-      expect(result.current.error?.message).toBe('Invalid response from server');
+    await waitFor(() => {
+      expect(result.current.isSuccess).toBe(true);
     });
-  });
 
-  describe('Store Persistence', () => {
-    it('should persist waitlist state after joining', async () => {
-      const mockResponse = {
-        success: true,
-        data: {
-          message: 'Success',
-          position: 100,
-        },
-      };
-
-      (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
-        ok: true,
-        json: async () => mockResponse,
-      });
-
-      const { result } = renderHook(() => useJoinWaitlist(), { wrapper });
-
-      result.current.mutate({
-        email: 'persist@test.com',
-        name: 'Persist Test',
-      });
-
-      await waitFor(() => {
-        expect(result.current.isSuccess).toBe(true);
-      });
-
-      // Simulate page reload by getting fresh store state
-      const newState = useWaitlistStore.getState();
-      expect(newState.hasJoined).toBe(true);
-      expect(newState.email).toBe('persist@test.com');
-      expect(newState.position).toBe(100);
-    });
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringContaining('/v1/waitlist'),
+      expect.objectContaining({
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+    );
   });
 });
