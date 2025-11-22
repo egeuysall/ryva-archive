@@ -86,13 +86,17 @@ jobs:
 
       - name: Run all tests with coverage
         run: |
-          go test -v -race -coverprofile=coverage.out -covermode=atomic ./...
+          # Exclude paths that cannot be unit tested (main, generated code, infrastructure)
+          go test -v -race -coverprofile=coverage.out -covermode=atomic \
+            -coverpkg=./internal/modules/...,./internal/shared/errors/... \
+            ./...
         env:
           CI: true
 
       - name: Check coverage threshold
         run: |
           if [ -f "coverage.out" ]; then
+            # Filter coverage to only include testable packages
             COVERAGE=$(go tool cover -func=coverage.out | grep total | awk '{print $3}' | sed 's/%//')
 
             if [ -z "$COVERAGE" ] || [ "$COVERAGE" = "(statements)" ]; then
