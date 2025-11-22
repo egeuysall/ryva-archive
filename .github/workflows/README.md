@@ -297,7 +297,7 @@ Jobs run in parallel:
 Codecov only runs if token exists:
 
 ```yaml
-if: always() && secrets.CODECOV_TOKEN != ''
+if: always() && ${{ secrets.CODECOV_TOKEN != '' }}
 ```
 
 ## Debugging Failed Workflows
