@@ -86,9 +86,9 @@ jobs:
 
       - name: Run all tests with coverage
         run: |
-          # Exclude paths that cannot be unit tested (main, generated code, infrastructure)
+          # Only measure coverage for unit-testable packages (excludes DB-dependent repository/service code)
           go test -v -race -coverprofile=coverage.out -covermode=atomic \
-            -coverpkg=./internal/modules/...,./internal/shared/errors/... \
+            -coverpkg=./internal/shared/errors/...,./internal/shared/http/... \
             ./...
         env:
           CI: true
