@@ -5,37 +5,49 @@ describe('Waitlist Store', () => {
   beforeEach(() => {
     // Reset store before each test
     useWaitlistStore.getState().reset();
+    localStorage.clear();
   });
 
-  describe('Initial State', () => {
-    it('should have correct initial state', () => {
+  describe('Initial state', () => {
+    it('should have correct initial values', () => {
       const state = useWaitlistStore.getState();
+
       expect(state.hasJoined).toBe(false);
-      expect(state.email).toBeNull();
-      expect(state.position).toBeNull();
+      expect(state.email).toBe(null);
+      expect(state.position).toBe(null);
     });
   });
 
   describe('setJoined', () => {
     it('should update state when user joins waitlist', () => {
       const { setJoined } = useWaitlistStore.getState();
-      const testEmail = 'test@example.com';
-      const testPosition = 42;
 
-      setJoined(testEmail, testPosition);
+      setJoined('test@example.com', 42);
 
       const state = useWaitlistStore.getState();
       expect(state.hasJoined).toBe(true);
-      expect(state.email).toBe(testEmail);
-      expect(state.position).toBe(testPosition);
+      expect(state.email).toBe('test@example.com');
+      expect(state.position).toBe(42);
     });
 
-    it('should handle position 0', () => {
+    it('should handle position zero', () => {
       const { setJoined } = useWaitlistStore.getState();
+
       setJoined('test@example.com', 0);
 
       const state = useWaitlistStore.getState();
       expect(state.position).toBe(0);
+    });
+
+    it('should overwrite previous values', () => {
+      const { setJoined } = useWaitlistStore.getState();
+
+      setJoined('first@example.com', 1);
+      setJoined('second@example.com', 2);
+
+      const state = useWaitlistStore.getState();
+      expect(state.email).toBe('second@example.com');
+      expect(state.position).toBe(2);
     });
   });
 
@@ -43,33 +55,31 @@ describe('Waitlist Store', () => {
     it('should reset state to initial values', () => {
       const { setJoined, reset } = useWaitlistStore.getState();
 
-      // First join
       setJoined('test@example.com', 42);
-      expect(useWaitlistStore.getState().hasJoined).toBe(true);
-
-      // Then reset
       reset();
 
       const state = useWaitlistStore.getState();
       expect(state.hasJoined).toBe(false);
-      expect(state.email).toBeNull();
-      expect(state.position).toBeNull();
+      expect(state.email).toBe(null);
+      expect(state.position).toBe(null);
     });
   });
 
   describe('Persistence', () => {
-    it('should persist data across instances', () => {
+    it('should persist state to localStorage', () => {
       const { setJoined } = useWaitlistStore.getState();
-      const testEmail = 'persist@example.com';
-      const testPosition = 100;
 
-      setJoined(testEmail, testPosition);
+      setJoined('test@example.com', 42);
 
-      // Create new store instance (simulates page reload)
-      const newState = useWaitlistStore.getState();
-      expect(newState.email).toBe(testEmail);
-      expect(newState.position).toBe(testPosition);
-      expect(newState.hasJoined).toBe(true);
+      const stored = localStorage.getItem('ryva-waitlist');
+      expect(stored).toBeTruthy();
+
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        expect(parsed.state.hasJoined).toBe(true);
+        expect(parsed.state.email).toBe('test@example.com');
+        expect(parsed.state.position).toBe(42);
+      }
     });
   });
 });
