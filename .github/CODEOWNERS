@@ -7,50 +7,50 @@
 # Learn more: https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
 
 # Global owners - own everything unless a later match takes precedence
-* @egeuysal
+* @egeuysall
 
 # API / Backend
-/apps/api/** @egeuysal
+/apps/api/** @egeuysall
 
 # Web / Frontend
-/apps/web/** @egeuysal
+/apps/web/** @egeuysall
 
 # Infrastructure & DevOps
-/.github/** @egeuysal
-/docker/** @egeuysal
-/.dockerignore @egeuysal
-/docker-compose.yml @egeuysal
+/.github/** @egeuysall
+/docker/** @egeuysall
+/.dockerignore @egeuysall
+/docker-compose.yml @egeuysall
 
 # Database
-/apps/api/db/** @egeuysal
-/apps/api/sqlc.yml @egeuysal
+/apps/api/db/** @egeuysall
+/apps/api/sqlc.yml @egeuysall
 
 # Configuration files
-*.yml @egeuysal
-*.yaml @egeuysal
-*.toml @egeuysal
-*.json @egeuysal
+*.yml @egeuysall
+*.yaml @egeuysall
+*.toml @egeuysall
+*.json @egeuysall
 
 # Documentation
-*.md @egeuysal
-/docs/** @egeuysal
+*.md @egeuysall
+/docs/** @egeuysall
 
 # Security
-/SECURITY.md @egeuysal
-/.github/dependabot.yml @egeuysal
+/SECURITY.md @egeuysall
+/.github/dependabot.yml @egeuysall
 
 # Build & Dependencies
-/package.json @egeuysal
-/pnpm-lock.yaml @egeuysal
-/apps/api/go.mod @egeuysal
-/apps/api/go.sum @egeuysal
-/apps/web/package.json @egeuysal
+/package.json @egeuysall
+/pnpm-lock.yaml @egeuysall
+/apps/api/go.mod @egeuysall
+/apps/api/go.sum @egeuysall
+/apps/web/package.json @egeuysall
 
 # CI/CD Workflows
-/.github/workflows/** @egeuysal
+/.github/workflows/** @egeuysall
 
 # Linting & Formatting
-/.eslintrc* @egeuysal
-/.prettierrc* @egeuysal
-/.golangci.yml @egeuysal
-/.commitlintrc.json @egeuysal
+/.eslintrc* @egeuysall
+/.prettierrc* @egeuysall
+/.golangci.yml @egeuysall
+/.commitlintrc.json @egeuysall

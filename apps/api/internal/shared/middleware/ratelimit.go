@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -12,8 +13,8 @@ import (
 type RateLimiter struct {
 	visitors map[string]*visitor
 	mu       sync.RWMutex
-	rate     int           // requests per window
-	window   time.Duration // time window
+	rate     int
+	window   time.Duration
 }
 
 type visitor struct {
@@ -103,7 +104,8 @@ func getIP(r *http.Request) string {
 	// Check X-Forwarded-For header first (for proxies/load balancers)
 	forwarded := r.Header.Get("X-Forwarded-For")
 	if forwarded != "" {
-		return forwarded
+		ips := strings.Split(forwarded, ",")
+		return strings.TrimSpace(ips[0])
 	}
 
 	// Check X-Real-IP header
