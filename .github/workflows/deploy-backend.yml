@@ -83,7 +83,7 @@ jobs:
               HEALTHY=$(docker compose ps backend | grep -c "healthy" || echo "0")
 
               if [ "$HEALTHY" -eq "3" ]; then
-                echo "✓ All 3 backend instances are healthy"
+                echo "All 3 backend instances are healthy"
                 break
               fi
 
@@ -105,7 +105,7 @@ jobs:
             docker system prune -f --volumes=false
 
             echo ""
-            echo "✓ Deployment complete!"
+            echo "Deployment complete!"
             echo ""
             docker compose ps backend
           ENDSSH
@@ -118,7 +118,7 @@ jobs:
           # Try HTTPS health check
           for i in {1..10}; do
             if curl -f -k "https://api.ryva.dev/health" 2>/dev/null; then
-              echo "✓ Health check passed via HTTPS"
+              echo "Health check passed via HTTPS"
               curl -s -k "https://api.ryva.dev/health" | head -n 5
               exit 0
             fi
@@ -132,14 +132,14 @@ jobs:
             "cd ~/ryva && docker compose exec -T backend wget -qO- http://localhost:8080/health 2>/dev/null || echo 'FAILED'")
 
           if [ "$HEALTH_CHECK" != "FAILED" ] && [ -n "$HEALTH_CHECK" ]; then
-            echo "✓ Health check passed internally"
+            echo "Health check passed internally"
             echo "$HEALTH_CHECK"
             echo ""
             echo "Note: HTTPS may take a few minutes to provision SSL certificate"
             exit 0
           fi
 
-          echo "✗ Health check failed"
+          echo "Health check failed"
           exit 1
 
       - name: Verify scaling and deployment
@@ -160,9 +160,9 @@ jobs:
             echo ""
 
             if [ "$RUNNING" -ge "3" ] && [ "$HEALTHY" -ge "3" ]; then
-              echo "✓ Scaling verification passed - 3 instances running and healthy"
+              echo "Scaling verification passed - 3 instances running and healthy"
             else
-              echo "⚠ Warning: Expected 3 instances, found $RUNNING running and $HEALTHY healthy"
+              echo "Warning: Expected 3 instances, found $RUNNING running and $HEALTHY healthy"
             fi
 
             echo ""
@@ -180,22 +180,22 @@ jobs:
 
           # Test root endpoint
           if curl -f -k -s "https://api.ryva.dev/" | grep -q "Ryva API"; then
-            echo "✓ Root endpoint responding"
+            echo "Root endpoint responding"
           else
-            echo "⚠ Root endpoint check failed"
+            echo "Root endpoint check failed"
           fi
 
           # Test health endpoint
           if curl -f -k -s "https://api.ryva.dev/health" | grep -q "healthy"; then
-            echo "✓ Health endpoint responding"
+            echo "Health endpoint responding"
           else
-            echo "⚠ Health endpoint check failed"
+            echo "Health endpoint check failed"
           fi
 
       - name: Deployment Summary
         if: success()
         run: |
-          echo "## ✓ Deployment Successful" >> $GITHUB_STEP_SUMMARY
+          echo "## Deployment Successful" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "**Deployment Details:**" >> $GITHUB_STEP_SUMMARY
           echo "- Backend instances: 3 (load balanced)" >> $GITHUB_STEP_SUMMARY
@@ -230,7 +230,7 @@ jobs:
       - name: Deployment Failed
         if: failure()
         run: |
-          echo "## ✗ Deployment Failed" >> $GITHUB_STEP_SUMMARY
+          echo "## Deployment Failed" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "Check the logs above for details." >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
