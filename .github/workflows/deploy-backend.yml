@@ -62,10 +62,10 @@ jobs:
             echo "Starting Caddy reverse proxy..."
             docker compose up -d caddy
 
-            echo "Deploying backend with 2 instances for high availability..."
+            echo "Deploying backend with 3 instances for high availability..."
 
-            # Scale up to 2 instances (rolling update)
-            docker compose up -d --scale backend=2 --no-recreate backend
+            # Scale up to 3 instances (rolling update)
+            docker compose up -d --scale backend=3 --no-recreate backend
 
             echo "Waiting for containers to start..."
             sleep 5
@@ -75,8 +75,8 @@ jobs:
             for i in {1..30}; do
               HEALTHY=$(docker compose ps backend | grep -c "healthy" || echo "0")
 
-              if [ "$HEALTHY" -eq "2" ]; then
-                echo "✓ All 2 backend instances are healthy"
+              if [ "$HEALTHY" -eq "3" ]; then
+                echo "✓ All 3 backend instances are healthy"
                 break
               fi
 
@@ -90,7 +90,7 @@ jobs:
                 exit 1
               fi
 
-              echo "Health check attempt $i/30 - $HEALTHY/2 containers healthy"
+              echo "Health check attempt $i/30 - $HEALTHY/3 containers healthy"
               sleep 2
             done
 
@@ -152,10 +152,10 @@ jobs:
             echo "  Healthy: $HEALTHY"
             echo ""
 
-            if [ "$RUNNING" -ge "2" ] && [ "$HEALTHY" -ge "2" ]; then
-              echo "✓ Scaling verification passed - 2+ instances running and healthy"
+            if [ "$RUNNING" -ge "3" ] && [ "$HEALTHY" -ge "3" ]; then
+              echo "✓ Scaling verification passed - 3 instances running and healthy"
             else
-              echo "⚠ Warning: Expected 2 instances, found $RUNNING running and $HEALTHY healthy"
+              echo "⚠ Warning: Expected 3 instances, found $RUNNING running and $HEALTHY healthy"
             fi
 
             echo ""
@@ -191,7 +191,7 @@ jobs:
           echo "## ✓ Deployment Successful" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "**Deployment Details:**" >> $GITHUB_STEP_SUMMARY
-          echo "- Backend instances: 2 (load balanced)" >> $GITHUB_STEP_SUMMARY
+          echo "- Backend instances: 3 (load balanced)" >> $GITHUB_STEP_SUMMARY
           echo "- API URL: https://api.ryva.dev" >> $GITHUB_STEP_SUMMARY
           echo "- Health Check: https://api.ryva.dev/health" >> $GITHUB_STEP_SUMMARY
           echo "- Commit: \`${{ github.sha }}\`" >> $GITHUB_STEP_SUMMARY
@@ -217,7 +217,7 @@ jobs:
           echo "# Rollback to previous image" >> $GITHUB_STEP_SUMMARY
           echo "docker compose down backend" >> $GITHUB_STEP_SUMMARY
           echo "docker tag ryva-backend:previous ryva-backend:latest" >> $GITHUB_STEP_SUMMARY
-          echo "docker compose up -d --scale backend=2 backend" >> $GITHUB_STEP_SUMMARY
+          echo "docker compose up -d --scale backend=3 backend" >> $GITHUB_STEP_SUMMARY
           echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
 
       - name: Deployment Failed
