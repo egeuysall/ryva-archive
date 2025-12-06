@@ -3,7 +3,6 @@ package router
 
 import (
 	"net/http"
-	"time"
 
 	httputil "github.com/egeuysall/ryva/internal/shared/http"
 	"github.com/egeuysall/ryva/internal/shared/middleware"
@@ -50,14 +49,11 @@ func New(config middleware.Config, handlers Handlers) *chi.Mux {
 
 // registerAPIRoutes registers all versioned API routes
 func registerAPIRoutes(r *chi.Mux, handlers Handlers) {
-	// Rate limiter: 10 requests per minute per IP
-	rateLimiter := middleware.NewRateLimiter(10, time.Minute)
-
 	// API v1 routes
 	r.Route("/v1", func(r chi.Router) {
-		// Waitlist endpoints (with rate limiting)
+		// Waitlist endpoints
 		r.Route("/waitlist", func(r chi.Router) {
-			r.With(rateLimiter.Middleware).Post("/", handlers.Waitlist.Join)
+			r.Post("/", handlers.Waitlist.Join)
 		})
 	})
 }

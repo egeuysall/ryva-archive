@@ -9,6 +9,30 @@
 
 # Your API domain
 api.ryva.dev {
+    rate_limit {
+        distributed {
+            read_interval  5s
+            write_interval 5s
+        }
+        zone api_waitlist {
+            match {
+                path /v1/waitlist*
+            }
+            key    {remote_host}
+            events 5
+            window 1m
+        }
+        zone api_general {
+            match {
+                not path /v1/waitlist*
+            }
+            key    {remote_host}
+            events 100
+            window 1m
+        }
+        jitter 0.1
+    }
+
     # Reverse proxy to Go API with load balancing
     reverse_proxy backend:8080 {
         # Health check - Caddy will stop sending traffic if backend is down
