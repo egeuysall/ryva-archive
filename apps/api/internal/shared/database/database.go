@@ -29,12 +29,12 @@ func NewPool(ctx context.Context, config Config) (*pgxpool.Pool, error) {
 		return nil, fmt.Errorf("DATABASE_URL is required")
 	}
 
-	// Set defaults
+	// Set defaults - conservative values for managed databases with 3 replicas
 	if config.MaxConns == 0 {
-		config.MaxConns = 25
+		config.MaxConns = 5
 	}
 	if config.MinConns == 0 {
-		config.MinConns = 5
+		config.MinConns = 2
 	}
 	if config.MaxConnLifetime == 0 {
 		config.MaxConnLifetime = 1 * time.Hour
