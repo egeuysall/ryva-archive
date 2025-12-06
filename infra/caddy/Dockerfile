@@ -18,4 +18,4 @@ FROM caddy:2.8.4
 COPY --from=builder /usr/bin/caddy /usr/bin/caddy
 
 # Verify the build includes the rate limiting plugin
-RUN caddy list-modules | grep -i rate
+RUN caddy list-modules | grep -q rate || (echo "Rate limiting module not found" && exit 1)
