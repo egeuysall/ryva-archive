@@ -14,17 +14,20 @@ api.ryva.dev {
             read_interval  5s
             write_interval 5s
         }
-        zone api_general {
-            key    {remote_host}
-            events 100
-            window 1m
-        }
         zone api_waitlist {
             match {
                 path /v1/waitlist*
             }
             key    {remote_host}
             events 5
+            window 1m
+        }
+        zone api_general {
+            match {
+                not path /v1/waitlist*
+            }
+            key    {remote_host}
+            events 100
             window 1m
         }
         jitter 0.1
