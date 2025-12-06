@@ -9,6 +9,17 @@
 
 # Your API domain
 api.ryva.dev {
+    # Rate limiting: 10 requests per minute per IP address
+    # This is enforced at the Caddy level, before load balancing to backend instances
+    # Ensures consistent rate limiting across all backend instances
+    rate_limit {
+        zone api_zone {
+            key {remote_host}
+            events 10
+            window 1m
+        }
+    }
+
     # Reverse proxy to Go API with load balancing
     reverse_proxy backend:8080 {
         # Health check - Caddy will stop sending traffic if backend is down

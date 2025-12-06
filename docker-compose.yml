@@ -29,7 +29,9 @@ services:
         max-file: '3'
 
   caddy:
-    image: caddy:2.8.4
+    build:
+      context: ./infra/caddy
+      dockerfile: Dockerfile
     container_name: ryva-caddy
     restart: always
     ports:
