@@ -14,7 +14,7 @@ api.ryva.dev {
     # Ensures consistent rate limiting across all backend instances
     rate_limit {
         zone api_zone {
-            key {remote_host}
+            key    {remote_host}
             events 10
             window 1m
         }
