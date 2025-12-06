@@ -32,7 +32,7 @@ jobs:
           mkdir -p ~/.ssh
           echo "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          ssh-keyscan -H "${{ secrets.VPS_TAILSCALE_IP }}" >> ~/.ssh/known_hosts
+          ssh-keyscan -H "${{ secrets.VPS_HOST }}" >> ~/.ssh/known_hosts
 
       - name: Sync files to VPS
         run: |
@@ -45,11 +45,11 @@ jobs:
             --exclude='apps/api/server' \
             --exclude='apps/api/coverage.out' \
             --exclude='.env' \
-            ./ "${{ secrets.VPS_USER }}@${{ secrets.VPS_TAILSCALE_IP }}:~/ryva/"
+            ./ "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:~/ryva/"
 
       - name: Build new image
         run: |
-          ssh -i ~/.ssh/deploy_key "${{ secrets.VPS_USER }}@${{ secrets.VPS_TAILSCALE_IP }}" << 'ENDSSH'
+          ssh -i ~/.ssh/deploy_key "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" << 'ENDSSH'
             set -e
             cd ~/ryva
 
@@ -62,7 +62,7 @@ jobs:
 
       - name: Deploy with zero downtime (rolling update)
         run: |
-          ssh -i ~/.ssh/deploy_key "${{ secrets.VPS_USER }}@${{ secrets.VPS_TAILSCALE_IP }}" << 'ENDSSH'
+          ssh -i ~/.ssh/deploy_key "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" << 'ENDSSH'
             set -e
             cd ~/ryva
 
@@ -128,7 +128,7 @@ jobs:
 
           # Fallback to internal health check
           echo "HTTPS not available yet, checking internal health..."
-          HEALTH_CHECK=$(ssh -i ~/.ssh/deploy_key "${{ secrets.VPS_USER }}@${{ secrets.VPS_TAILSCALE_IP }}" \
+          HEALTH_CHECK=$(ssh -i ~/.ssh/deploy_key "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" \
             "cd ~/ryva && docker compose exec -T backend wget -qO- http://localhost:8080/health 2>/dev/null || echo 'FAILED'")
 
           if [ "$HEALTH_CHECK" != "FAILED" ] && [ -n "$HEALTH_CHECK" ]; then
@@ -144,7 +144,7 @@ jobs:
 
       - name: Verify scaling and deployment
         run: |
-          ssh -i ~/.ssh/deploy_key "${{ secrets.VPS_USER }}@${{ secrets.VPS_TAILSCALE_IP }}" << 'ENDSSH'
+          ssh -i ~/.ssh/deploy_key "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" << 'ENDSSH'
             cd ~/ryva
 
             echo "=== Deployment Status ==="
@@ -210,7 +210,7 @@ jobs:
           echo "### Rollback Instructions" >> $GITHUB_STEP_SUMMARY
           echo "\`\`\`bash" >> $GITHUB_STEP_SUMMARY
           echo "# SSH into VPS (via Tailscale)" >> $GITHUB_STEP_SUMMARY
-          echo "ssh ${{ secrets.VPS_USER }}@${{ secrets.VPS_TAILSCALE_IP }}" >> $GITHUB_STEP_SUMMARY
+          echo "ssh ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "# Navigate to project" >> $GITHUB_STEP_SUMMARY
           echo "cd ~/ryva" >> $GITHUB_STEP_SUMMARY
@@ -236,7 +236,7 @@ jobs:
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "### Quick Debug Commands" >> $GITHUB_STEP_SUMMARY
           echo "\`\`\`bash" >> $GITHUB_STEP_SUMMARY
-          echo "ssh ${{ secrets.VPS_USER }}@${{ secrets.VPS_TAILSCALE_IP }}" >> $GITHUB_STEP_SUMMARY
+          echo "ssh ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" >> $GITHUB_STEP_SUMMARY
           echo "cd ~/ryva" >> $GITHUB_STEP_SUMMARY
           echo "docker compose logs backend --tail=100" >> $GITHUB_STEP_SUMMARY
           echo "docker compose ps backend" >> $GITHUB_STEP_SUMMARY
