@@ -1,14 +1,5 @@
 package middleware
 
-// DEPRECATED: This in-memory rate limiter has been deprecated and is no longer used.
-//
-// Rate limiting is now handled at the Caddy reverse proxy level to ensure
-// consistent rate limiting across multiple backend instances in production.
-//
-// See docs/RATE_LIMITING.md for more information.
-//
-// This file is kept for reference but should not be used in new code.
-
 import (
 	"net/http"
 	"sync"

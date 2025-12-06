@@ -9,15 +9,25 @@
 
 # Your API domain
 api.ryva.dev {
-    # Rate limiting: 10 requests per minute per IP address
-    # This is enforced at the Caddy level, before load balancing to backend instances
-    # Ensures consistent rate limiting across all backend instances
     rate_limit {
-        zone api_zone {
+        distributed {
+            read_interval  5s
+            write_interval 5s
+        }
+        zone api_general {
             key    {remote_host}
-            events 10
+            events 100
             window 1m
         }
+        zone api_waitlist {
+            match {
+                path /v1/waitlist*
+            }
+            key    {remote_host}
+            events 5
+            window 1m
+        }
+        jitter 0.1
     }
 
     # Reverse proxy to Go API with load balancing

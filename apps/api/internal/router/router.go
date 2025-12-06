@@ -52,7 +52,6 @@ func registerAPIRoutes(r *chi.Mux, handlers Handlers) {
 	// API v1 routes
 	r.Route("/v1", func(r chi.Router) {
 		// Waitlist endpoints
-		// Note: Rate limiting is handled by Caddy reverse proxy
 		r.Route("/waitlist", func(r chi.Router) {
 			r.Post("/", handlers.Waitlist.Join)
 		})

@@ -461,7 +461,6 @@ make docker-logs      # View logs
 - **[Setup Guide](./.github/SETUP.md)** - GitHub configuration walkthrough
 - **[State Management](./docs/STATE_MANAGEMENT.md)** - TanStack Query + Zustand
 - **[Testing Guide](./docs/TESTING.md)** - Comprehensive testing documentation
-- **[Rate Limiting](./docs/RATE_LIMITING.md)** - Rate limiting implementation and migration
 
 ## Contributing
 
