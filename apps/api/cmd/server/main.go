@@ -52,7 +52,9 @@ func main() {
 	}
 
 	// Initialize database connection pool
-	dbPool, err := database.NewPool(ctx, database.Config{})
+	dbPool, err := database.NewPool(ctx, database.Config{
+		IsDevelopment: getEnvironment() == envDevelopment,
+	})
 	if err != nil {
 		// Flush Sentry before exiting
 		if sentryInitialized {
@@ -61,7 +63,11 @@ func main() {
 		log.Fatalf("Failed to connect to database: %v", err) //nolint:gocritic
 	}
 	defer dbPool.Close()
-	log.Println("Database connection pool established")
+	if getEnvironment() == envDevelopment {
+		log.Println("Database connection pool established (prepared statements disabled for development)")
+	} else {
+		log.Println("Database connection pool established")
+	}
 
 	// Initialize email client
 	emailClient := email.NewClient(email.Config{

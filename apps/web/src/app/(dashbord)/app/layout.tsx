@@ -1,7 +1,9 @@
-import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { siteConfig } from '@/lib/config';
+import { AppSidebar } from '@/components/app-sidebar';
+import { AppBreadcrumb } from '@/components/app-breadcrumb';
+import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
 
 async function checkOnboardingStatus(): Promise<boolean> {
   try {
@@ -48,30 +50,18 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   }
 
   return (
-    <div className="min-h-screen">
-      <header className="border-b">
-        <div className="container flex items-center justify-between py-4">
-          <Link href="/app">
-            <h1 className="text-xl font-semibold">Ryva</h1>
-          </Link>
-          <nav className="flex items-center gap-6">
-            <Link
-              href="/app"
-              className="text-sm text-muted-foreground hover:text-foreground transition-colors"
-            >
-              App
-            </Link>
-            <Link
-              href="/app/settings"
-              className="text-sm text-muted-foreground hover:text-foreground transition-colors"
-            >
-              Settings
-            </Link>
-            <p className="text-sm text-muted-foreground">{user.email}</p>
-          </nav>
-        </div>
-      </header>
-      <main className="container py-8">{children}</main>
-    </div>
+    <SidebarProvider>
+      <AppSidebar />
+      <SidebarInset>
+        <header className="flex h-16 shrink-0 items-center gap-2 border-b transition-[width,height] ease-linear group-has-[[data-collapsible=icon]]/sidebar-wrapper:h-12">
+          <div className="flex items-center gap-2 px-4">
+            <SidebarTrigger className="-ml-1" />
+            <div className="h-4 w-px bg-border" />
+            <AppBreadcrumb />
+          </div>
+        </header>
+        <div className="flex flex-1 flex-col gap-4 p-4 pt-6">{children}</div>
+      </SidebarInset>
+    </SidebarProvider>
   );
 }

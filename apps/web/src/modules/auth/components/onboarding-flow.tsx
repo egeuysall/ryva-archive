@@ -54,68 +54,70 @@ export function OnboardingFlow({ initialName, userEmail }: OnboardingFlowProps) 
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Welcome to Ryva</CardTitle>
-        <CardDescription>Let&apos;s set up your profile to get started</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form
-          onSubmit={e => {
-            e.preventDefault();
-            handleComplete(false);
-          }}
-        >
-          <div className="flex flex-col gap-6">
-            <div className="grid gap-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                value={userEmail || ''}
-                disabled
-                className="bg-muted"
-              />
+    <>
+      <Card>
+        <CardHeader>
+          <CardTitle>Welcome to Ryva</CardTitle>
+          <CardDescription>Let&apos;s set up your profile to get started</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form
+            onSubmit={e => {
+              e.preventDefault();
+              handleComplete(false);
+            }}
+          >
+            <div className="flex flex-col gap-6">
+              <div className="grid gap-2">
+                <Label htmlFor="email">Email</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  value={userEmail || ''}
+                  disabled
+                  className="bg-muted"
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="full_name">Full name</Label>
+                <Input
+                  id="full_name"
+                  type="text"
+                  placeholder="John Doe"
+                  value={fullName}
+                  onChange={e => setFullName(e.target.value)}
+                  disabled={isCompleting}
+                />
+              </div>
+              <div className="flex flex-col gap-3">
+                <Button type="submit" className="w-full" disabled={isCompleting}>
+                  {isCompleting ? 'Setting up...' : 'Complete setup'}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full"
+                  disabled={isCompleting}
+                  onClick={() => handleComplete(true)}
+                >
+                  Skip for now
+                </Button>
+              </div>
             </div>
-            <div className="grid gap-2">
-              <Label htmlFor="full_name">Full name (optional)</Label>
-              <Input
-                id="full_name"
-                type="text"
-                placeholder="John Doe"
-                value={fullName}
-                onChange={e => setFullName(e.target.value)}
-                disabled={isCompleting}
-              />
-            </div>
-            <div className="flex flex-col gap-3">
-              <Button type="submit" className="w-full" disabled={isCompleting}>
-                {isCompleting ? 'Setting up...' : 'Complete setup'}
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                className="w-full"
-                disabled={isCompleting}
-                onClick={() => handleComplete(true)}
-              >
-                Skip for now
-              </Button>
-            </div>
-          </div>
-        </form>
-        <div className="mt-6 text-center text-sm text-muted-foreground">
-          By continuing, you agree to our{' '}
-          <Link href="/terms" className="underline underline-offset-4">
-            Terms of Service
-          </Link>{' '}
-          and{' '}
-          <Link href="/privacy" className="underline underline-offset-4">
-            Privacy Policy
-          </Link>
-          .
-        </div>
-      </CardContent>
-    </Card>
+          </form>
+        </CardContent>
+      </Card>
+      <div className="text-center text-sm text-muted-foreground">
+        By continuing, you agree to our{' '}
+        <Link href="/terms" className="underline underline-offset-4">
+          Terms of Service
+        </Link>{' '}
+        and{' '}
+        <Link href="/privacy" className="underline underline-offset-4">
+          Privacy Policy
+        </Link>
+        .
+      </div>
+    </>
   );
 }

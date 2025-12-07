@@ -168,6 +168,26 @@
     @apply my-6 ml-6 list-disc [&>li]:mt-2;
   }
 
+  /* Remove list styles from sidebar menus */
+  [data-sidebar='menu'],
+  [data-sidebar='menu-sub'] {
+    @apply list-none m-0 ml-0;
+  }
+
+  /* Remove underlines from all sidebar links */
+  [data-sidebar] a {
+    @apply no-underline;
+  }
+
+  /* Override sidebar menu button colors - primary background when active, normal text color */
+  [data-sidebar='menu-button'] {
+    @apply text-sidebar-foreground;
+  }
+
+  [data-sidebar='menu-button'][data-active='true'] {
+    @apply bg-primary text-sidebar-foreground;
+  }
+
   ol {
     @apply my-6 ml-6 list-decimal [&>li]:mt-2;
   }
