@@ -2,6 +2,7 @@
 
 import { siteConfig } from '@/lib/config';
 import { usePathname } from 'next/navigation';
+import Link from 'next/link';
 
 export default function MarketingLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -71,7 +72,16 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
       />
       <div className="flex-1 flex items-center justify-center">{children}</div>
       {!isHomePage && (
-        <footer className="pb-6">
+        <footer className="pb-6 space-y-2">
+          <div className="flex items-center justify-center gap-4 text-center text-sm text-muted-foreground">
+            <Link href="/privacy" className="text-primary hover:text-primary/80 transition-colors">
+              Privacy
+            </Link>
+            <span>&middot;</span>
+            <Link href="/terms" className="text-primary hover:text-primary/80 transition-colors">
+              Terms
+            </Link>
+          </div>
           <p className="text-center text-sm text-muted-foreground">
             &copy; {new Date().getFullYear()} Ryva. All rights reserved.
           </p>
