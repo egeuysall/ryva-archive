@@ -23,7 +23,6 @@ func TestFromDB(t *testing.T) {
 			Email:     "test@example.com",
 			Name:      pgtype.Text{String: name, Valid: true},
 			CreatedAt: pgtype.Timestamptz{Time: now, Valid: true},
-			UpdatedAt: pgtype.Timestamptz{Time: now, Valid: true},
 		}
 
 		entry, err := FromDB(dbEntry)
@@ -32,7 +31,6 @@ func TestFromDB(t *testing.T) {
 		assert.NotNil(t, entry.Name)
 		assert.Equal(t, name, *entry.Name)
 		assert.Equal(t, now.Unix(), entry.CreatedAt.Unix())
-		assert.Equal(t, now.Unix(), entry.UpdatedAt.Unix())
 	})
 
 	t.Run("with nil name", func(t *testing.T) {
@@ -68,13 +66,11 @@ func TestFromDB(t *testing.T) {
 			ID:        pgtype.UUID{Bytes: uuidBytes, Valid: true},
 			Email:     "test@example.com",
 			CreatedAt: pgtype.Timestamptz{Valid: false},
-			UpdatedAt: pgtype.Timestamptz{Valid: false},
 		}
 
 		entry, err := FromDB(dbEntry)
 		require.NoError(t, err)
 		assert.True(t, entry.CreatedAt.IsZero())
-		assert.True(t, entry.UpdatedAt.IsZero())
 	})
 }
 

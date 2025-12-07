@@ -11,7 +11,6 @@ import (
 // Entry represents a waitlist entry with proper Go types
 type Entry struct {
 	CreatedAt time.Time
-	UpdatedAt time.Time
 	Name      *string
 	Email     string
 	ID        uuid.UUID
@@ -40,9 +39,6 @@ func FromDB(dbEntry *waitlist.Waitlist) (*Entry, error) {
 	// Convert timestamps
 	if dbEntry.CreatedAt.Valid {
 		entry.CreatedAt = dbEntry.CreatedAt.Time
-	}
-	if dbEntry.UpdatedAt.Valid {
-		entry.UpdatedAt = dbEntry.UpdatedAt.Time
 	}
 
 	return entry, nil

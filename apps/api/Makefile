@@ -62,6 +62,14 @@ tidy: ## Tidy dependencies
 vet: ## Run go vet
 	go vet ./...
 
+seed: ## Seed the database with initial data
+	@if [ ! -f .env ]; then \
+		echo "Error: .env file not found. Copy .env.example to .env and configure it."; \
+		exit 1; \
+	fi
+	@echo "Seeding database..."
+	@set -a && . ./.env && set +a && go run cmd/seed/main.go
+
 test-all: ## Run all tests with coverage
 	@echo "Running unit tests..."
 	@go test -v ./tests/unit/...
@@ -76,30 +84,30 @@ test-all: ## Run all tests with coverage
 
 # Database Migration Commands
 migrate-up: ## Run all pending migrations
-	@if [ -z "$(DATABASE_URL)" ]; then \
-		echo "Error: DATABASE_URL not set. Source your .env file or set it manually."; \
+	@if [ ! -f .env ]; then \
+		echo "Error: .env file not found. Copy .env.example to .env and configure it."; \
 		exit 1; \
 	fi
 	@echo "Running migrations..."
-	migrate -path db/migrations -database "$(DATABASE_URL)" up
+	@set -a && . ./.env && set +a && migrate -path db/migrations -database "$$DATABASE_URL" up
 
 migrate-down: ## Rollback last migration
-	@if [ -z "$(DATABASE_URL)" ]; then \
-		echo "Error: DATABASE_URL not set. Source your .env file or set it manually."; \
+	@if [ ! -f .env ]; then \
+		echo "Error: .env file not found. Copy .env.example to .env and configure it."; \
 		exit 1; \
 	fi
 	@echo "Rolling back last migration..."
-	migrate -path db/migrations -database "$(DATABASE_URL)" down 1
+	@set -a && . ./.env && set +a && migrate -path db/migrations -database "$$DATABASE_URL" down 1
 
 migrate-down-all: ## Rollback all migrations (WARNING: destructive)
-	@if [ -z "$(DATABASE_URL)" ]; then \
-		echo "Error: DATABASE_URL not set. Source your .env file or set it manually."; \
+	@if [ ! -f .env ]; then \
+		echo "Error: .env file not found. Copy .env.example to .env and configure it."; \
 		exit 1; \
 	fi
 	@read -p "Are you sure you want to rollback ALL migrations? [y/N] " -n 1 -r; \
 	echo; \
 	if [[ $$REPLY =~ ^[Yy]$$ ]]; then \
-		migrate -path db/migrations -database "$(DATABASE_URL)" down -all; \
+		set -a && . ./.env && set +a && migrate -path db/migrations -database "$$DATABASE_URL" down -all; \
 	fi
 
 migrate-create: ## Create a new migration (usage: make migrate-create name=create_users_table)
@@ -111,27 +119,27 @@ migrate-create: ## Create a new migration (usage: make migrate-create name=creat
 	migrate create -ext sql -dir db/migrations -seq $(name)
 
 migrate-force: ## Force migration version (usage: make migrate-force version=1)
-	@if [ -z "$(DATABASE_URL)" ]; then \
-		echo "Error: DATABASE_URL not set. Source your .env file or set it manually."; \
+	@if [ ! -f .env ]; then \
+		echo "Error: .env file not found. Copy .env.example to .env and configure it."; \
 		exit 1; \
 	fi
 	@if [ -z "$(version)" ]; then \
 		echo "Error: version is required. Usage: make migrate-force version=1"; \
 		exit 1; \
 	fi
-	migrate -path db/migrations -database "$(DATABASE_URL)" force $(version)
+	@set -a && . ./.env && set +a && migrate -path db/migrations -database "$$DATABASE_URL" force $(version)
 
 migrate-version: ## Show current migration version
-	@if [ -z "$(DATABASE_URL)" ]; then \
-		echo "Error: DATABASE_URL not set. Source your .env file or set it manually."; \
+	@if [ ! -f .env ]; then \
+		echo "Error: .env file not found. Copy .env.example to .env and configure it."; \
 		exit 1; \
 	fi
-	migrate -path db/migrations -database "$(DATABASE_URL)" version
+	@set -a && . ./.env && set +a && migrate -path db/migrations -database "$$DATABASE_URL" version
 
 migrate-status: ## Show migration status
-	@if [ -z "$(DATABASE_URL)" ]; then \
-		echo "Error: DATABASE_URL not set. Source your .env file or set it manually."; \
+	@if [ ! -f .env ]; then \
+		echo "Error: .env file not found. Copy .env.example to .env and configure it."; \
 		exit 1; \
 	fi
 	@echo "Current migration version:"
-	@migrate -path db/migrations -database "$(DATABASE_URL)" version || echo "No migrations applied yet"
+	@set -a && . ./.env && set +a && migrate -path db/migrations -database "$$DATABASE_URL" version || echo "No migrations applied yet"
