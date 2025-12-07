@@ -74,6 +74,10 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
       {!isHomePage && (
         <footer className="pb-6 space-y-2">
           <div className="flex items-center justify-center gap-4 text-center text-sm text-muted-foreground">
+            <Link href="/blog" className="text-primary hover:text-primary/80 transition-colors">
+              Blog
+            </Link>
+            <span>&middot;</span>
             <Link href="/privacy" className="text-primary hover:text-primary/80 transition-colors">
               Privacy
             </Link>

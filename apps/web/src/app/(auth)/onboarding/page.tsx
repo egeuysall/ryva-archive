@@ -1,10 +1,8 @@
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { OnboardingFlow } from '@/modules/auth/components';
-import { OptimizedImage } from '@/components/ui/optimized-image';
-import { LightRays } from '@/components/ui/light-rays';
-import { GridPattern } from '@/components/ui/grid-pattern';
 import { siteConfig } from '@/lib/config';
+import { GalleryVerticalEnd } from 'lucide-react';
 import Link from 'next/link';
 
 async function checkOnboardingStatus(accessToken: string): Promise<boolean> {
@@ -53,55 +51,19 @@ export default async function OnboardingPage() {
   const email = user.email;
 
   return (
-    <div className="relative min-h-screen w-full overflow-hidden flex flex-col">
-      {/* Animated light rays background */}
-      <LightRays
-        count={8}
-        color="oklch(0.2686 0 0 / 0.6)"
-        blur={32}
-        speed={4}
-        length="80vh"
-        className="-z-20"
-      />
-
-      {/* Static grid pattern background */}
-      <GridPattern
-        width={40}
-        height={40}
-        className="absolute inset-0 -z-10 stroke-muted fill-muted mask-[radial-gradient(350px_circle_at_center,white,transparent)] md:mask-[radial-gradient(450px_circle_at_center,white,transparent)] lg:mask-[radial-gradient(550px_circle_at_center,white,transparent)]"
-      />
-
-      <div className="relative w-full mx-auto max-w-md px-4 py-12 sm:py-16 md:py-20 flex-1 flex items-center">
-        <main className="space-y-8 w-full">
-          <div className="flex justify-center mb-6">
-            <OptimizedImage
-              src="/images/brand/logo.svg"
-              alt="Ryva logo"
-              width={48}
-              height={48}
-              className="h-10 w-10"
-              priority
-            />
+    <div className="bg-muted flex min-h-svh flex-col items-center justify-center gap-6 p-6 md:p-10">
+      <div className="flex w-full max-w-sm flex-col gap-6">
+        <Link
+          href="/"
+          className="flex items-center gap-2 self-center font-medium no-underline text-primary-foreground"
+        >
+          <div className="bg-background text-primary-foreground flex size-6 items-center justify-center rounded-md">
+            <GalleryVerticalEnd className="size-4" />
           </div>
-
-          <OnboardingFlow initialName={fullName} userEmail={email} />
-        </main>
+          Ryva
+        </Link>
+        <OnboardingFlow initialName={fullName} userEmail={email} />
       </div>
-
-      <footer className="pb-6 space-y-2">
-        <div className="flex items-center justify-center gap-4 text-center text-sm text-muted-foreground">
-          <Link href="/privacy" className="text-primary hover:text-primary/80 transition-colors">
-            Privacy
-          </Link>
-          <span>&middot;</span>
-          <Link href="/terms" className="text-primary hover:text-primary/80 transition-colors">
-            Terms
-          </Link>
-        </div>
-        <p className="text-center text-sm text-muted-foreground">
-          &copy; {new Date().getFullYear()} Ryva. All rights reserved.
-        </p>
-      </footer>
     </div>
   );
 }
