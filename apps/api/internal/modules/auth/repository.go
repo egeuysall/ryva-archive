@@ -1,0 +1,164 @@
+package auth
+
+import (
+	"context"
+	"errors"
+
+	"github.com/egeuysall/ryva/internal/db/auth"
+	apperrors "github.com/egeuysall/ryva/internal/shared/errors"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+// RepositoryInterface defines the contract for auth repository operations
+type RepositoryInterface interface {
+	GetUserByID(ctx context.Context, userID uuid.UUID) (*User, error)
+	GetUserByEmail(ctx context.Context, email string) (*User, error)
+	GetUserWithOrganizations(ctx context.Context, userID uuid.UUID) (*UserWithOrganizations, error)
+	UpdateUserProfile(ctx context.Context, userID uuid.UUID, fullName, avatarURL *string) (*User, error)
+	CompleteOnboarding(ctx context.Context, userID uuid.UUID) (*User, error)
+	GetUserPreferences(ctx context.Context, userID uuid.UUID) (map[string]interface{}, error)
+	UpdateUserPreferences(ctx context.Context, userID uuid.UUID, preferences map[string]interface{}) (*User, error)
+	UserExists(ctx context.Context, userID uuid.UUID) (bool, error)
+	UserExistsByEmail(ctx context.Context, email string) (bool, error)
+}
+
+// Repository handles database operations for auth
+type Repository struct {
+	pool    *pgxpool.Pool
+	queries *auth.Queries
+}
+
+// NewRepository creates a new auth repository
+func NewRepository(pool *pgxpool.Pool) *Repository {
+	return &Repository{
+		pool:    pool,
+		queries: auth.New(pool),
+	}
+}
+
+// GetUserByID retrieves a user by ID
+func (r *Repository) GetUserByID(ctx context.Context, userID uuid.UUID) (*User, error) {
+	dbUser, err := r.queries.GetUserByID(ctx, UUIDToPgUUID(userID))
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, apperrors.NotFound("User not found")
+		}
+		return nil, apperrors.DatabaseError("failed to get user by ID").WithInternal(err)
+	}
+
+	return FromDB(&dbUser)
+}
+
+// GetUserByEmail retrieves a user by email
+func (r *Repository) GetUserByEmail(ctx context.Context, email string) (*User, error) {
+	dbUser, err := r.queries.GetUserByEmail(ctx, email)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, apperrors.NotFound("User not found")
+		}
+		return nil, apperrors.DatabaseError("failed to get user by email").WithInternal(err)
+	}
+
+	return FromDB(&dbUser)
+}
+
+// GetUserWithOrganizations retrieves a user with their organization memberships
+func (r *Repository) GetUserWithOrganizations(ctx context.Context, userID uuid.UUID) (*UserWithOrganizations, error) {
+	dbRow, err := r.queries.GetUserWithOrganizations(ctx, UUIDToPgUUID(userID))
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, apperrors.NotFound("User not found")
+		}
+		return nil, apperrors.DatabaseError("failed to get user with organizations").WithInternal(err)
+	}
+
+	return FromDBWithOrganizations(&dbRow)
+}
+
+// UpdateUserProfile updates a user's profile (name and avatar)
+func (r *Repository) UpdateUserProfile(ctx context.Context, userID uuid.UUID, fullName, avatarURL *string) (*User, error) {
+	params := auth.UpdateUserParams{
+		ID:        UUIDToPgUUID(userID),
+		FullName:  StringToPgText(fullName),
+		AvatarUrl: StringToPgText(avatarURL),
+	}
+
+	dbUser, err := r.queries.UpdateUser(ctx, params)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, apperrors.NotFound("User not found")
+		}
+		return nil, apperrors.DatabaseError("failed to update user profile").WithInternal(err)
+	}
+
+	return FromDB(&dbUser)
+}
+
+// CompleteOnboarding marks a user's onboarding as complete
+func (r *Repository) CompleteOnboarding(ctx context.Context, userID uuid.UUID) (*User, error) {
+	dbUser, err := r.queries.CompleteOnboarding(ctx, UUIDToPgUUID(userID))
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, apperrors.NotFound("User not found")
+		}
+		return nil, apperrors.DatabaseError("failed to complete onboarding").WithInternal(err)
+	}
+
+	return FromDB(&dbUser)
+}
+
+// GetUserPreferences retrieves a user's preferences
+func (r *Repository) GetUserPreferences(ctx context.Context, userID uuid.UUID) (map[string]interface{}, error) {
+	prefsBytes, err := r.queries.GetUserPreferences(ctx, UUIDToPgUUID(userID))
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, apperrors.NotFound("User not found")
+		}
+		return nil, apperrors.DatabaseError("failed to get user preferences").WithInternal(err)
+	}
+
+	return ParsePreferences(prefsBytes), nil
+}
+
+// UpdateUserPreferences updates a user's preferences
+func (r *Repository) UpdateUserPreferences(ctx context.Context, userID uuid.UUID, preferences map[string]interface{}) (*User, error) {
+	prefsBytes, err := SerializePreferences(preferences)
+	if err != nil {
+		return nil, apperrors.InvalidInput("invalid preferences format").WithInternal(err)
+	}
+
+	params := auth.UpdateUserPreferencesParams{
+		ID:          UUIDToPgUUID(userID),
+		Preferences: prefsBytes,
+	}
+
+	dbUser, err := r.queries.UpdateUserPreferences(ctx, params)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, apperrors.NotFound("User not found")
+		}
+		return nil, apperrors.DatabaseError("failed to update user preferences").WithInternal(err)
+	}
+
+	return FromDB(&dbUser)
+}
+
+// UserExists checks if a user exists by ID
+func (r *Repository) UserExists(ctx context.Context, userID uuid.UUID) (bool, error) {
+	exists, err := r.queries.UserExists(ctx, UUIDToPgUUID(userID))
+	if err != nil {
+		return false, apperrors.DatabaseError("failed to check user existence").WithInternal(err)
+	}
+	return exists, nil
+}
+
+// UserExistsByEmail checks if a user exists by email
+func (r *Repository) UserExistsByEmail(ctx context.Context, email string) (bool, error) {
+	exists, err := r.queries.UserExistsByEmail(ctx, email)
+	if err != nil {
+		return false, apperrors.DatabaseError("failed to check user existence by email").WithInternal(err)
+	}
+	return exists, nil
+}
