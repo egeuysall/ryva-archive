@@ -243,12 +243,14 @@ type ReservedSubdomain struct {
 }
 
 type User struct {
-	ID        pgtype.UUID        `json:"id"`
-	Email     string             `json:"email"`
-	FullName  pgtype.Text        `json:"full_name"`
-	AvatarUrl pgtype.Text        `json:"avatar_url"`
-	CreatedAt pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+	ID                  pgtype.UUID        `json:"id"`
+	Email               string             `json:"email"`
+	FullName            pgtype.Text        `json:"full_name"`
+	AvatarUrl           pgtype.Text        `json:"avatar_url"`
+	OnboardingCompleted bool               `json:"onboarding_completed"`
+	Preferences         []byte             `json:"preferences"`
+	CreatedAt           pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt           pgtype.Timestamptz `json:"updated_at"`
 }
 
 type Waitlist struct {

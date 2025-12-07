@@ -11,15 +11,19 @@ import (
 )
 
 type Querier interface {
+	CompleteOnboarding(ctx context.Context, id pgtype.UUID) (User, error)
 	CountUsers(ctx context.Context) (int64, error)
 	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
 	DeleteUser(ctx context.Context, id pgtype.UUID) error
 	GetUserByEmail(ctx context.Context, email string) (User, error)
 	GetUserByID(ctx context.Context, id pgtype.UUID) (User, error)
+	GetUserPreferences(ctx context.Context, id pgtype.UUID) ([]byte, error)
 	GetUserWithOrganizations(ctx context.Context, id pgtype.UUID) (GetUserWithOrganizationsRow, error)
 	ListUsers(ctx context.Context, arg ListUsersParams) ([]User, error)
+	ListUsersNeedingOnboarding(ctx context.Context, arg ListUsersNeedingOnboardingParams) ([]User, error)
 	SearchUsersByEmail(ctx context.Context, arg SearchUsersByEmailParams) ([]User, error)
 	UpdateUser(ctx context.Context, arg UpdateUserParams) (User, error)
+	UpdateUserPreferences(ctx context.Context, arg UpdateUserPreferencesParams) (User, error)
 	UpdateUserProfile(ctx context.Context, arg UpdateUserProfileParams) (User, error)
 	UserExists(ctx context.Context, id pgtype.UUID) (bool, error)
 	UserExistsByEmail(ctx context.Context, email string) (bool, error)

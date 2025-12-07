@@ -11,6 +11,31 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const completeOnboarding = `-- name: CompleteOnboarding :one
+UPDATE public.users
+SET
+    onboarding_completed = true,
+    updated_at = NOW()
+WHERE id = $1
+RETURNING id, email, full_name, avatar_url, onboarding_completed, preferences, created_at, updated_at
+`
+
+func (q *Queries) CompleteOnboarding(ctx context.Context, id pgtype.UUID) (User, error) {
+	row := q.db.QueryRow(ctx, completeOnboarding, id)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.FullName,
+		&i.AvatarUrl,
+		&i.OnboardingCompleted,
+		&i.Preferences,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const countUsers = `-- name: CountUsers :one
 SELECT COUNT(*) FROM public.users
 `
@@ -31,7 +56,7 @@ INSERT INTO public.users (
 ) VALUES (
     $1, $2, $3, $4
 )
-RETURNING id, email, full_name, avatar_url, created_at, updated_at
+RETURNING id, email, full_name, avatar_url, onboarding_completed, preferences, created_at, updated_at
 `
 
 type CreateUserParams struct {
@@ -54,6 +79,8 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.Email,
 		&i.FullName,
 		&i.AvatarUrl,
+		&i.OnboardingCompleted,
+		&i.Preferences,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -71,7 +98,7 @@ func (q *Queries) DeleteUser(ctx context.Context, id pgtype.UUID) error {
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, full_name, avatar_url, created_at, updated_at FROM public.users
+SELECT id, email, full_name, avatar_url, onboarding_completed, preferences, created_at, updated_at FROM public.users
 WHERE email = $1 LIMIT 1
 `
 
@@ -83,6 +110,8 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.Email,
 		&i.FullName,
 		&i.AvatarUrl,
+		&i.OnboardingCompleted,
+		&i.Preferences,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -90,7 +119,7 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, email, full_name, avatar_url, created_at, updated_at FROM public.users
+SELECT id, email, full_name, avatar_url, onboarding_completed, preferences, created_at, updated_at FROM public.users
 WHERE id = $1 LIMIT 1
 `
 
@@ -102,15 +131,29 @@ func (q *Queries) GetUserByID(ctx context.Context, id pgtype.UUID) (User, error)
 		&i.Email,
 		&i.FullName,
 		&i.AvatarUrl,
+		&i.OnboardingCompleted,
+		&i.Preferences,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
 	return i, err
 }
 
+const getUserPreferences = `-- name: GetUserPreferences :one
+SELECT preferences FROM public.users
+WHERE id = $1
+`
+
+func (q *Queries) GetUserPreferences(ctx context.Context, id pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getUserPreferences, id)
+	var preferences []byte
+	err := row.Scan(&preferences)
+	return preferences, err
+}
+
 const getUserWithOrganizations = `-- name: GetUserWithOrganizations :one
 SELECT
-    u.id, u.email, u.full_name, u.avatar_url, u.created_at, u.updated_at,
+    u.id, u.email, u.full_name, u.avatar_url, u.onboarding_completed, u.preferences, u.created_at, u.updated_at,
     COALESCE(
         json_agg(
             json_build_object(
@@ -133,13 +176,15 @@ GROUP BY u.id
 `
 
 type GetUserWithOrganizationsRow struct {
-	ID            pgtype.UUID        `json:"id"`
-	Email         string             `json:"email"`
-	FullName      pgtype.Text        `json:"full_name"`
-	AvatarUrl     pgtype.Text        `json:"avatar_url"`
-	CreatedAt     pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt     pgtype.Timestamptz `json:"updated_at"`
-	Organizations interface{}        `json:"organizations"`
+	ID                  pgtype.UUID        `json:"id"`
+	Email               string             `json:"email"`
+	FullName            pgtype.Text        `json:"full_name"`
+	AvatarUrl           pgtype.Text        `json:"avatar_url"`
+	OnboardingCompleted bool               `json:"onboarding_completed"`
+	Preferences         []byte             `json:"preferences"`
+	CreatedAt           pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt           pgtype.Timestamptz `json:"updated_at"`
+	Organizations       interface{}        `json:"organizations"`
 }
 
 func (q *Queries) GetUserWithOrganizations(ctx context.Context, id pgtype.UUID) (GetUserWithOrganizationsRow, error) {
@@ -150,6 +195,8 @@ func (q *Queries) GetUserWithOrganizations(ctx context.Context, id pgtype.UUID) 
 		&i.Email,
 		&i.FullName,
 		&i.AvatarUrl,
+		&i.OnboardingCompleted,
+		&i.Preferences,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Organizations,
@@ -158,7 +205,7 @@ func (q *Queries) GetUserWithOrganizations(ctx context.Context, id pgtype.UUID) 
 }
 
 const listUsers = `-- name: ListUsers :many
-SELECT id, email, full_name, avatar_url, created_at, updated_at FROM public.users
+SELECT id, email, full_name, avatar_url, onboarding_completed, preferences, created_at, updated_at FROM public.users
 ORDER BY created_at DESC
 LIMIT $1 OFFSET $2
 `
@@ -182,6 +229,49 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]User, e
 			&i.Email,
 			&i.FullName,
 			&i.AvatarUrl,
+			&i.OnboardingCompleted,
+			&i.Preferences,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUsersNeedingOnboarding = `-- name: ListUsersNeedingOnboarding :many
+SELECT id, email, full_name, avatar_url, onboarding_completed, preferences, created_at, updated_at FROM public.users
+WHERE onboarding_completed = false
+ORDER BY created_at DESC
+LIMIT $1 OFFSET $2
+`
+
+type ListUsersNeedingOnboardingParams struct {
+	Limit  int32 `json:"limit"`
+	Offset int32 `json:"offset"`
+}
+
+func (q *Queries) ListUsersNeedingOnboarding(ctx context.Context, arg ListUsersNeedingOnboardingParams) ([]User, error) {
+	rows, err := q.db.Query(ctx, listUsersNeedingOnboarding, arg.Limit, arg.Offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []User{}
+	for rows.Next() {
+		var i User
+		if err := rows.Scan(
+			&i.ID,
+			&i.Email,
+			&i.FullName,
+			&i.AvatarUrl,
+			&i.OnboardingCompleted,
+			&i.Preferences,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -196,7 +286,7 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]User, e
 }
 
 const searchUsersByEmail = `-- name: SearchUsersByEmail :many
-SELECT id, email, full_name, avatar_url, created_at, updated_at FROM public.users
+SELECT id, email, full_name, avatar_url, onboarding_completed, preferences, created_at, updated_at FROM public.users
 WHERE email ILIKE $1
 ORDER BY email
 LIMIT $2 OFFSET $3
@@ -222,6 +312,8 @@ func (q *Queries) SearchUsersByEmail(ctx context.Context, arg SearchUsersByEmail
 			&i.Email,
 			&i.FullName,
 			&i.AvatarUrl,
+			&i.OnboardingCompleted,
+			&i.Preferences,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -242,7 +334,7 @@ SET
     avatar_url = COALESCE($3, avatar_url),
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, email, full_name, avatar_url, created_at, updated_at
+RETURNING id, email, full_name, avatar_url, onboarding_completed, preferences, created_at, updated_at
 `
 
 type UpdateUserParams struct {
@@ -259,6 +351,38 @@ func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) (User, e
 		&i.Email,
 		&i.FullName,
 		&i.AvatarUrl,
+		&i.OnboardingCompleted,
+		&i.Preferences,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const updateUserPreferences = `-- name: UpdateUserPreferences :one
+UPDATE public.users
+SET
+    preferences = $2,
+    updated_at = NOW()
+WHERE id = $1
+RETURNING id, email, full_name, avatar_url, onboarding_completed, preferences, created_at, updated_at
+`
+
+type UpdateUserPreferencesParams struct {
+	ID          pgtype.UUID `json:"id"`
+	Preferences []byte      `json:"preferences"`
+}
+
+func (q *Queries) UpdateUserPreferences(ctx context.Context, arg UpdateUserPreferencesParams) (User, error) {
+	row := q.db.QueryRow(ctx, updateUserPreferences, arg.ID, arg.Preferences)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.FullName,
+		&i.AvatarUrl,
+		&i.OnboardingCompleted,
+		&i.Preferences,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -272,7 +396,7 @@ SET
     avatar_url = $3,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, email, full_name, avatar_url, created_at, updated_at
+RETURNING id, email, full_name, avatar_url, onboarding_completed, preferences, created_at, updated_at
 `
 
 type UpdateUserProfileParams struct {
@@ -289,6 +413,8 @@ func (q *Queries) UpdateUserProfile(ctx context.Context, arg UpdateUserProfilePa
 		&i.Email,
 		&i.FullName,
 		&i.AvatarUrl,
+		&i.OnboardingCompleted,
+		&i.Preferences,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)

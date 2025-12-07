@@ -85,3 +85,29 @@ SELECT EXISTS(
 SELECT EXISTS(
     SELECT 1 FROM public.users WHERE email = $1
 ) AS exists;
+
+-- name: CompleteOnboarding :one
+UPDATE public.users
+SET
+    onboarding_completed = true,
+    updated_at = NOW()
+WHERE id = $1
+RETURNING *;
+
+-- name: UpdateUserPreferences :one
+UPDATE public.users
+SET
+    preferences = $2,
+    updated_at = NOW()
+WHERE id = $1
+RETURNING *;
+
+-- name: GetUserPreferences :one
+SELECT preferences FROM public.users
+WHERE id = $1;
+
+-- name: ListUsersNeedingOnboarding :many
+SELECT * FROM public.users
+WHERE onboarding_completed = false
+ORDER BY created_at DESC
+LIMIT $1 OFFSET $2;

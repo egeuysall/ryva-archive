@@ -98,14 +98,31 @@ Ryva uses a **multi-tenant architecture** with Supabase Auth and PostgreSQL Row-
 
 Extended user profiles linked to Supabase `auth.users`.
 
-| Column     | Type        | Description                 |
-| ---------- | ----------- | --------------------------- |
-| id         | UUID (PK)   | References `auth.users(id)` |
-| email      | TEXT        | User email (unique)         |
-| full_name  | TEXT        | User's full name            |
-| avatar_url | TEXT        | Profile picture URL         |
-| created_at | TIMESTAMPTZ | Account creation timestamp  |
-| updated_at | TIMESTAMPTZ | Last update timestamp       |
+**Why extend auth.users?**
+
+- Supabase `auth.users` already contains: id, email, phone, created_at, last_sign_in_at, raw_user_meta_data
+- We extend it for: performance (denormalized fields), RLS-friendly queries, and app-specific data
+- Client-side code can safely query `public.users` with RLS (no service role needed)
+
+| Column               | Type        | Description                         |
+| -------------------- | ----------- | ----------------------------------- |
+| id                   | UUID (PK)   | References `auth.users(id)`         |
+| email                | TEXT        | User email (denormalized, unique)   |
+| full_name            | TEXT        | User's full name (from metadata)    |
+| avatar_url           | TEXT        | Profile picture URL (from metadata) |
+| onboarding_completed | BOOLEAN     | Has user finished onboarding?       |
+| preferences          | JSONB       | App settings (theme, notifications) |
+| created_at           | TIMESTAMPTZ | Account creation timestamp          |
+| updated_at           | TIMESTAMPTZ | Last update timestamp               |
+
+**Denormalized Fields (from `auth.users`):**
+
+- `email`, `full_name`, `avatar_url` - synced from `auth.users.raw_user_meta_data` for query performance
+
+**Application-Specific Fields:**
+
+- `onboarding_completed` - tracks onboarding flow completion
+- `preferences` - flexible JSONB for user settings
 
 **Triggers:**
 
