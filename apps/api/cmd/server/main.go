@@ -11,10 +11,12 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/egeuysall/ryva/internal/modules/auth"
 	"github.com/egeuysall/ryva/internal/modules/waitlist"
 	"github.com/egeuysall/ryva/internal/router"
 	"github.com/egeuysall/ryva/internal/shared/database"
 	"github.com/egeuysall/ryva/internal/shared/email"
+	"github.com/egeuysall/ryva/internal/shared/logger"
 	"github.com/egeuysall/ryva/internal/shared/middleware"
 	"github.com/getsentry/sentry-go"
 	"github.com/joho/godotenv"
@@ -74,14 +76,36 @@ func main() {
 	waitlistHandler := waitlist.NewHandler(waitlistService)
 	log.Println("Waitlist module initialized")
 
+	// Initialize auth module
+	authRepo := auth.NewRepository(dbPool)
+	authService := auth.NewService(authRepo)
+	authHandler := auth.NewHandler(authService)
+	log.Println("Auth module initialized")
+
+	// Validate auth configuration
+	authConfig := middleware.AuthConfig{
+		JWTSecret:   os.Getenv("JWT_SECRET"),
+		SupabaseURL: os.Getenv("SUPABASE_URL"),
+		RequireAuth: true,
+	}
+	if err := authConfig.Validate(); err != nil {
+		log.Fatalf("Invalid auth configuration: %v", err)
+	}
+	log.Println("Auth configuration validated")
+
 	// Create router with all handlers
 	r := router.New(
 		middleware.Config{
 			AllowedOrigins: getAllowedOrigins(),
 			IsDevelopment:  getEnvironment() == envDevelopment,
 		},
+		router.AuthMiddleware{
+			JWTSecret:   authConfig.JWTSecret,
+			SupabaseURL: authConfig.SupabaseURL,
+		},
 		router.Handlers{
 			Waitlist: waitlistHandler,
+			Auth:     authHandler,
 		},
 	)
 
@@ -97,6 +121,10 @@ func main() {
 
 	// Start server in a goroutine
 	go func() {
+		logger.Info(ctx, "Server starting", map[string]interface{}{
+			"port":        port,
+			"environment": getEnvironment(),
+		})
 		log.Printf("Server starting on port %s", port)
 		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			log.Fatalf("Server failed to start: %v", err)
@@ -107,6 +135,7 @@ func main() {
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 	<-quit
+	logger.Info(ctx, "Shutdown signal received", nil)
 	log.Println("Shutting down server...")
 
 	// Graceful shutdown with 5 second timeout
@@ -114,9 +143,11 @@ func main() {
 	defer cancel()
 
 	if err := server.Shutdown(shutdownCtx); err != nil {
+		logger.Error(ctx, "Server forced to shutdown", err, nil)
 		log.Printf("Server forced to shutdown: %v", err)
 	}
 
+	logger.Info(ctx, "Server exited gracefully", nil)
 	log.Println("Server exited")
 }
 

@@ -1,6 +1,7 @@
 package waitlist
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 
@@ -40,25 +41,9 @@ func (h *Handler) Join(w http.ResponseWriter, r *http.Request) {
 
 	resp, err := h.service.Join(ctx, req)
 	if err != nil {
-		// Log the error with appropriate level
-		if appErr, ok := errors.AsAppError(err); ok {
-			if appErr.StatusCode >= 500 {
-				logger.Error(ctx, "Server error in waitlist handler", err, map[string]interface{}{
-					"email": req.Email,
-				})
-			} else {
-				logger.Warn(ctx, "Client error in waitlist handler", map[string]interface{}{
-					"email": req.Email,
-					"error": appErr.Message,
-				})
-			}
-		} else {
-			logger.Error(ctx, "Unexpected error in waitlist handler", err, map[string]interface{}{
-				"email": req.Email,
-			})
-		}
-
-		// Use the new error response handler
+		logError(ctx, "Failed to join waitlist", err, map[string]interface{}{
+			"email": req.Email,
+		})
 		httputil.RespondWithError(w, r, err)
 		return
 	}
@@ -69,4 +54,19 @@ func (h *Handler) Join(w http.ResponseWriter, r *http.Request) {
 	})
 
 	httputil.Created(w, r, resp)
+}
+
+// Helper functions
+
+// logError logs an error with appropriate level
+func logError(ctx context.Context, message string, err error, fields map[string]interface{}) {
+	if appErr, ok := errors.AsAppError(err); ok {
+		if appErr.StatusCode >= 500 {
+			logger.Error(ctx, message, err, fields)
+		} else {
+			logger.Warn(ctx, message, fields)
+		}
+	} else {
+		logger.Error(ctx, message, err, fields)
+	}
 }

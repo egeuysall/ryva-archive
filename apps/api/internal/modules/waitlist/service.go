@@ -2,11 +2,11 @@ package waitlist
 
 import (
 	"context"
-	"log"
-	"strings"
 
 	"github.com/egeuysall/ryva/internal/shared/email"
-	apperrors "github.com/egeuysall/ryva/internal/shared/errors"
+	"github.com/egeuysall/ryva/internal/shared/errors"
+	"github.com/egeuysall/ryva/internal/shared/logger"
+	"github.com/egeuysall/ryva/internal/shared/validator"
 )
 
 // Service handles waitlist business logic
@@ -25,21 +25,23 @@ func NewService(repo *Repository, emailClient *email.Client) *Service {
 
 // Join adds a new user to the waitlist and Resend audience
 func (s *Service) Join(ctx context.Context, req JoinWaitlistRequest) (*Data, error) {
-	// Validate email
-	if req.Email == "" || !isValidEmail(req.Email) {
-		return nil, apperrors.InvalidEmail(req.Email)
+	// Validate and normalize email
+	normalizedEmail, err := validator.Email(req.Email)
+	if err != nil {
+		return nil, err
 	}
-
-	// Normalize email
-	req.Email = strings.ToLower(strings.TrimSpace(req.Email))
+	req.Email = normalizedEmail
 
 	// Check if email already exists
 	existing, err := s.repo.GetByEmail(ctx, req.Email)
-	if err != nil && !apperrors.IsAppError(err) {
-		return nil, apperrors.DatabaseError("failed to check existing entry").WithInternal(err)
-	}
-	if existing != nil {
-		return nil, apperrors.AlreadyExists("Email already registered in waitlist")
+	if err != nil {
+		// If it's not a NotFound error, return the error
+		if appErr, ok := errors.AsAppError(err); !ok || appErr.Code != errors.CodeNotFound {
+			return nil, err
+		}
+		// NotFound is expected - email doesn't exist, continue
+	} else if existing != nil {
+		return nil, errors.AlreadyExists("Email already registered in waitlist")
 	}
 
 	// Prepare name
@@ -58,7 +60,10 @@ func (s *Service) Join(ctx context.Context, req JoinWaitlistRequest) (*Data, err
 	// Get position in queue
 	position, err := s.repo.Count(ctx)
 	if err != nil {
-		log.Printf("failed to get position: %v", err)
+		logger.Warn(ctx, "Failed to get waitlist position", map[string]interface{}{
+			"email": entry.Email,
+			"error": err.Error(),
+		})
 		position = 0
 	}
 
@@ -70,7 +75,9 @@ func (s *Service) Join(ctx context.Context, req JoinWaitlistRequest) (*Data, err
 		}
 
 		if err := s.emailClient.AddToAudience(context.Background(), entry.Email, nameStr); err != nil {
-			log.Printf("failed to add to Resend audience: %v", err)
+			logger.Error(context.Background(), "Failed to add to Resend audience", err, map[string]interface{}{
+				"email": entry.Email,
+			})
 		}
 	}()
 
@@ -78,31 +85,4 @@ func (s *Service) Join(ctx context.Context, req JoinWaitlistRequest) (*Data, err
 		Message:  "Successfully joined the waitlist!",
 		Position: position,
 	}, nil
-}
-
-// isValidEmail performs basic email validation
-func isValidEmail(emailAddr string) bool {
-	emailAddr = strings.TrimSpace(emailAddr)
-	if emailAddr == "" {
-		return false
-	}
-
-	// Basic validation
-	parts := strings.Split(emailAddr, "@")
-	if len(parts) != 2 {
-		return false
-	}
-
-	localPart := parts[0]
-	domain := parts[1]
-
-	if localPart == "" || domain == "" {
-		return false
-	}
-
-	if !strings.Contains(domain, ".") {
-		return false
-	}
-
-	return true
 }

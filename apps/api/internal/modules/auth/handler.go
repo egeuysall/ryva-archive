@@ -6,10 +6,10 @@ import (
 	"net/http"
 	"time"
 
+	appcontext "github.com/egeuysall/ryva/internal/shared/context"
 	"github.com/egeuysall/ryva/internal/shared/errors"
 	httputil "github.com/egeuysall/ryva/internal/shared/http"
 	"github.com/egeuysall/ryva/internal/shared/logger"
-	"github.com/google/uuid"
 )
 
 // Handler handles HTTP requests for auth
@@ -29,12 +29,12 @@ func (h *Handler) GetMe(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
 	// Extract user ID from context (set by auth middleware)
-	userID, err := getUserIDFromContext(ctx)
+	userID, err := appcontext.GetUserID(ctx)
 	if err != nil {
 		logger.Warn(ctx, "Failed to extract user ID from context", map[string]interface{}{
 			"error": err.Error(),
 		})
-		httputil.RespondWithError(w, r, errors.Unauthorized("authentication required"))
+		httputil.RespondWithError(w, r, err)
 		return
 	}
 
@@ -68,9 +68,9 @@ func (h *Handler) GetMe(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
-	userID, err := getUserIDFromContext(ctx)
+	userID, err := appcontext.GetUserID(ctx)
 	if err != nil {
-		httputil.RespondWithError(w, r, errors.Unauthorized("authentication required"))
+		httputil.RespondWithError(w, r, err)
 		return
 	}
 
@@ -110,9 +110,9 @@ func (h *Handler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) CompleteOnboarding(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
-	userID, err := getUserIDFromContext(ctx)
+	userID, err := appcontext.GetUserID(ctx)
 	if err != nil {
-		httputil.RespondWithError(w, r, errors.Unauthorized("authentication required"))
+		httputil.RespondWithError(w, r, err)
 		return
 	}
 
@@ -142,9 +142,9 @@ func (h *Handler) CompleteOnboarding(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) GetPreferences(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
-	userID, err := getUserIDFromContext(ctx)
+	userID, err := appcontext.GetUserID(ctx)
 	if err != nil {
-		httputil.RespondWithError(w, r, errors.Unauthorized("authentication required"))
+		httputil.RespondWithError(w, r, err)
 		return
 	}
 
@@ -178,9 +178,9 @@ func (h *Handler) GetPreferences(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) UpdatePreferences(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
-	userID, err := getUserIDFromContext(ctx)
+	userID, err := appcontext.GetUserID(ctx)
 	if err != nil {
-		httputil.RespondWithError(w, r, errors.Unauthorized("authentication required"))
+		httputil.RespondWithError(w, r, err)
 		return
 	}
 
@@ -217,21 +217,6 @@ func (h *Handler) UpdatePreferences(w http.ResponseWriter, r *http.Request) {
 }
 
 // Helper functions
-
-// getUserIDFromContext extracts the user ID from the request context
-func getUserIDFromContext(ctx context.Context) (uuid.UUID, error) {
-	userIDStr, ok := ctx.Value("user_id").(string)
-	if !ok || userIDStr == "" {
-		return uuid.Nil, errors.Unauthorized("user ID not found in context")
-	}
-
-	userID, err := uuid.Parse(userIDStr)
-	if err != nil {
-		return uuid.Nil, errors.Unauthorized("invalid user ID format")
-	}
-
-	return userID, nil
-}
 
 // logError logs an error with appropriate level
 func logError(ctx context.Context, message string, err error, fields map[string]interface{}) {

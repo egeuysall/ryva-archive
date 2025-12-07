@@ -9,22 +9,12 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-// Handlers holds all HTTP handlers for the application
-type Handlers struct {
-	Waitlist WaitlistHandler
-}
-
-// WaitlistHandler defines the interface for waitlist HTTP operations
-type WaitlistHandler interface {
-	Join(w http.ResponseWriter, r *http.Request)
-}
-
 // New creates a new Chi router with middleware and registers all routes
-func New(config middleware.Config, handlers Handlers) *chi.Mux {
+func New(config middleware.Config, authConfig AuthMiddleware, handlers Handlers) *chi.Mux {
 	r := chi.NewRouter()
 
 	// Apply all standard middleware
-	middleware.Apply(r, config)
+	middleware.ApplyStandardMiddleware(r, config)
 
 	// Health check endpoints (unversioned)
 	r.Get("/", func(w http.ResponseWriter, req *http.Request) {
@@ -42,18 +32,36 @@ func New(config middleware.Config, handlers Handlers) *chi.Mux {
 	})
 
 	// Register API routes
-	registerAPIRoutes(r, handlers)
+	registerAPIRoutes(r, authConfig, handlers)
 
 	return r
 }
 
 // registerAPIRoutes registers all versioned API routes
-func registerAPIRoutes(r *chi.Mux, handlers Handlers) {
+func registerAPIRoutes(r *chi.Mux, authConfig AuthMiddleware, handlers Handlers) {
 	// API v1 routes
 	r.Route("/v1", func(r chi.Router) {
-		// Waitlist endpoints
+		// Waitlist endpoints (public)
 		r.Route("/waitlist", func(r chi.Router) {
 			r.Post("/", handlers.Waitlist.Join)
 		})
+
+		// Auth endpoints (protected - requires JWT)
+		if handlers.Auth != nil {
+			r.Route("/auth", func(r chi.Router) {
+				// Apply auth middleware to all auth routes
+				r.Use(middleware.RequireAuth(middleware.AuthConfig{
+					JWTSecret:   authConfig.JWTSecret,
+					SupabaseURL: authConfig.SupabaseURL,
+					RequireAuth: true,
+				}))
+
+				r.Get("/me", handlers.Auth.GetMe)
+				r.Patch("/profile", handlers.Auth.UpdateProfile)
+				r.Post("/onboarding/complete", handlers.Auth.CompleteOnboarding)
+				r.Get("/preferences", handlers.Auth.GetPreferences)
+				r.Put("/preferences", handlers.Auth.UpdatePreferences)
+			})
+		}
 	})
 }

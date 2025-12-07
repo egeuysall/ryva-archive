@@ -16,8 +16,8 @@ type Config struct {
 	IsDevelopment  bool
 }
 
-// Apply configures and applies all standard middleware to the router
-func Apply(r *chi.Mux, config Config) {
+// ApplyStandardMiddleware configures and applies all standard middleware to the router
+func ApplyStandardMiddleware(r *chi.Mux, config Config) {
 	// Basic middleware
 	r.Use(middleware.RequestID)
 	r.Use(middleware.RealIP)
