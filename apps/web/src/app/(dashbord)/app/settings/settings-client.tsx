@@ -7,13 +7,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
-import { createClient } from '@/lib/supabase/client';
-import { useQueryClient } from '@tanstack/react-query';
-import { LogOut } from 'lucide-react';
 
 export function SettingsClient() {
-  const queryClient = useQueryClient();
-  const { data: user, isLoading } = useUser();
+  const { data: user } = useUser();
   const updateProfile = useUpdateProfile();
   const [fullName, setFullName] = useState('');
   const [avatarUrl, setAvatarUrl] = useState('');
@@ -39,25 +35,6 @@ export function SettingsClient() {
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Failed to update profile');
     }
-  }
-
-  async function handleLogout() {
-    const supabase = createClient();
-    await supabase.auth.signOut();
-
-    // Clear all cached queries
-    queryClient.clear();
-
-    // Hard redirect to login page to ensure clean state
-    window.location.href = '/login';
-  }
-
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <p className="text-muted-foreground">Loading...</p>
-      </div>
-    );
   }
 
   return (

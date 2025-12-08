@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { ChevronsUpDown, Plus, GalleryVerticalEnd, Users } from 'lucide-react';
+import { ChevronsUpDown, Plus, GalleryVerticalEnd } from 'lucide-react';
 import { toast } from 'sonner';
 
 import {

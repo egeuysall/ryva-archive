@@ -101,7 +101,7 @@ export function HomeClient() {
       </div>
 
       <motion.footer className="pb-6 space-y-2" {...withDelay(fadeInUpBlur, 0.6)}>
-        <div className="flex items-center justify-center gap-4 text-center text-sm text-muted-foreground">
+        <div className="flex items-center justify-center gap-2 text-center text-sm text-muted-foreground">
           <Link href="/blog" className="text-primary hover:text-primary/80 transition-colors">
             Blog
           </Link>
