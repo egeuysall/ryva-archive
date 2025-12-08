@@ -34,12 +34,16 @@ export function NavMain({
 
   return (
     <SidebarGroup>
-      <SidebarGroupLabel>Platform</SidebarGroupLabel>
+      <SidebarGroupLabel>Workspace</SidebarGroupLabel>
       <SidebarMenu>
         {items.map(item => {
           // Item without subitems - render as link
           if (!item.items || item.items.length === 0) {
-            const isActive = pathname === item.url;
+            // For Settings, check if we're on any settings page
+            const isActive =
+              item.url === '/app/settings'
+                ? pathname.startsWith('/app/settings')
+                : pathname === item.url;
             return (
               <SidebarMenuItem key={item.title}>
                 <SidebarMenuButton asChild tooltip={item.title} isActive={isActive}>
@@ -63,7 +67,7 @@ export function NavMain({
             >
               <SidebarMenuItem>
                 <CollapsibleTrigger asChild>
-                  <SidebarMenuButton tooltip={item.title}>
+                  <SidebarMenuButton tooltip={item.title} isActive={isActiveParent}>
                     {item.icon && <item.icon />}
                     <span>{item.title}</span>
                     <ChevronRight className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />

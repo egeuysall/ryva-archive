@@ -40,8 +40,8 @@ export function SettingsClient() {
   return (
     <div className="space-y-6">
       <div className="space-y-2">
-        <h1 className="text-3xl font-bold">Settings</h1>
-        <p className="text-muted-foreground">Manage your account settings and preferences</p>
+        <h1 className="text-3xl font-bold">Profile</h1>
+        <p className="text-muted-foreground">Manage your profile</p>
       </div>
 
       <div className="space-y-6">
@@ -55,7 +55,6 @@ export function SettingsClient() {
               <div className="space-y-2">
                 <Label htmlFor="email">Email</Label>
                 <Input id="email" type="email" value={user?.email || ''} disabled />
-                <p className="text-xs text-muted-foreground">Email cannot be changed</p>
               </div>
 
               <div className="space-y-2">
@@ -84,32 +83,6 @@ export function SettingsClient() {
                 {updateProfile.isPending ? 'Saving...' : 'Save changes'}
               </Button>
             </form>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Organizations</CardTitle>
-            <CardDescription>Manage your organization memberships</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {user?.organizations && user.organizations.length > 0 ? (
-              <div className="space-y-2">
-                {user.organizations.map(org => (
-                  <div
-                    key={org.organization_id}
-                    className="flex items-center justify-between rounded-md border p-3"
-                  >
-                    <div>
-                      <p className="font-medium">{org.organization_name}</p>
-                      <p className="text-xs text-muted-foreground">Role: {org.role}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">No organizations yet</p>
-            )}
           </CardContent>
         </Card>
       </div>

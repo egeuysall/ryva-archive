@@ -92,6 +92,11 @@ const nextConfig: NextConfig = {
     return [];
   },
 
+  // Enable wildcard domains for multi-tenancy
+  // This allows *.ryva.dev and *.localhost to work
+  skipTrailingSlashRedirect: true,
+  skipMiddlewareUrlNormalize: true,
+
   output: 'standalone',
 };
 

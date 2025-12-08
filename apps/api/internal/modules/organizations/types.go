@@ -1,0 +1,107 @@
+package organizations
+
+import (
+	"time"
+
+	"github.com/google/uuid"
+)
+
+// Domain types
+
+// Organization represents an organization entity in the system.
+type Organization struct {
+	ID        uuid.UUID
+	Name      string
+	Slug      *string
+	Plan      string
+	Settings  map[string]interface{}
+	CreatedBy uuid.UUID
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	DeletedAt *time.Time
+}
+
+// OrganizationMember represents a user's membership in an organization.
+type OrganizationMember struct {
+	ID             uuid.UUID
+	OrganizationID uuid.UUID
+	UserID         uuid.UUID
+	Role           string
+	InvitedBy      uuid.UUID
+	JoinedAt       time.Time
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+// DTOs (Data Transfer Objects)
+
+// CreateOrganizationRequest represents the request payload for creating a new organization.
+type CreateOrganizationRequest struct {
+	Name string  `json:"name" validate:"required,min=3,max=100"`
+	Slug *string `json:"slug,omitempty" validate:"omitempty,min=3,max=63,slug_format"`
+	Plan string  `json:"plan" validate:"required,oneof=free team enterprise"`
+}
+
+// CreateOrganizationResponse represents the response after successfully creating an organization.
+type CreateOrganizationResponse struct {
+	ID        string  `json:"id"`
+	Name      string  `json:"name"`
+	Slug      *string `json:"slug"`
+	Plan      string  `json:"plan"`
+	Role      string  `json:"role"`
+	CreatedAt string  `json:"created_at"`
+}
+
+// UpdateOrganizationRequest represents the request payload for updating an organization.
+type UpdateOrganizationRequest struct {
+	Name     *string                `json:"name,omitempty" validate:"omitempty,min=3,max=100"`
+	Slug     *string                `json:"slug,omitempty" validate:"omitempty,min=3,max=63,slug_format"`
+	Plan     *string                `json:"plan,omitempty" validate:"omitempty,oneof=free team enterprise"`
+	Settings map[string]interface{} `json:"settings,omitempty"`
+}
+
+// GetOrganizationResponse represents the response when retrieving organization details.
+type GetOrganizationResponse struct {
+	ID        string                 `json:"id"`
+	Name      string                 `json:"name"`
+	Slug      *string                `json:"slug"`
+	Plan      string                 `json:"plan"`
+	Settings  map[string]interface{} `json:"settings"`
+	CreatedAt string                 `json:"created_at"`
+	UpdatedAt string                 `json:"updated_at"`
+}
+
+// OrganizationMemberDTO represents a member of an organization for data transfer.
+type OrganizationMemberDTO struct {
+	UserID    string  `json:"user_id"`
+	Email     string  `json:"email"`
+	FullName  *string `json:"full_name"`
+	AvatarURL *string `json:"avatar_url"`
+	Role      string  `json:"role"`
+	JoinedAt  string  `json:"joined_at"`
+}
+
+// ListOrganizationMembersResponse represents the response containing a list of organization members.
+type ListOrganizationMembersResponse struct {
+	Members []OrganizationMemberDTO `json:"members"`
+	Total   int                     `json:"total"`
+}
+
+// InviteMemberRequest represents the request payload for inviting a member to an organization.
+type InviteMemberRequest struct {
+	Email string `json:"email" validate:"required,email"`
+	Role  string `json:"role" validate:"required,oneof=owner admin member"`
+}
+
+// InviteMemberResponse represents the response after successfully inviting a member.
+type InviteMemberResponse struct {
+	InvitationID string `json:"invitation_id"`
+	Email        string `json:"email"`
+	Role         string `json:"role"`
+	ExpiresAt    string `json:"expires_at"`
+}
+
+// UpdateMemberRoleRequest represents the request payload for updating a member's role.
+type UpdateMemberRoleRequest struct {
+	Role string `json:"role" validate:"required,oneof=owner admin member"`
+}

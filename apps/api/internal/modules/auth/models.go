@@ -87,6 +87,8 @@ func FromDB(dbUser *auth.User) (*User, error) {
 }
 
 // FromDBWithOrganizations converts a database user with organizations to domain model
+//
+//nolint:gocyclo // Complex parsing logic for different organization data formats
 func FromDBWithOrganizations(dbRow *auth.GetUserWithOrganizationsRow) (*UserWithOrganizations, error) {
 	user := &UserWithOrganizations{
 		User: User{
@@ -135,11 +137,22 @@ func FromDBWithOrganizations(dbRow *auth.GetUserWithOrganizationsRow) (*UserWith
 	}
 
 	// Parse organizations JSON
+	// SQLc returns this as interface{} which could be []interface{} or []byte depending on the driver
 	if dbRow.Organizations != nil {
-		orgsBytes, ok := dbRow.Organizations.([]byte)
-		if ok {
+		switch v := dbRow.Organizations.(type) {
+		case []interface{}:
+			// Common with pgx
+			user.Organizations = make([]OrganizationMembership, 0, len(v))
+			for _, item := range v {
+				if orgMap, ok := item.(map[string]interface{}); ok {
+					membership := parseOrganizationMembership(orgMap)
+					user.Organizations = append(user.Organizations, membership)
+				}
+			}
+		case []byte:
+			// Fallback to []byte (JSON string)
 			var orgs []map[string]interface{}
-			if err := json.Unmarshal(orgsBytes, &orgs); err == nil {
+			if err := json.Unmarshal(v, &orgs); err == nil {
 				user.Organizations = make([]OrganizationMembership, 0, len(orgs))
 				for _, org := range orgs {
 					membership := parseOrganizationMembership(org)

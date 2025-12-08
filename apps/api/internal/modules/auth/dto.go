@@ -13,7 +13,7 @@ type GetMeResponse struct {
 	Preferences         map[string]interface{}      `json:"preferences"`
 	CreatedAt           string                      `json:"created_at"`
 	UpdatedAt           string                      `json:"updated_at"`
-	Organizations       []OrganizationMembershipDTO `json:"organizations,omitempty"`
+	Organizations       []OrganizationMembershipDTO `json:"organizations"`
 }
 
 // OrganizationMembershipDTO represents a user's membership in an organization (DTO version)

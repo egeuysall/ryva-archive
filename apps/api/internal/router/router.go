@@ -37,8 +37,19 @@ func New(config middleware.Config, authConfig AuthMiddleware, handlers Handlers)
 	return r
 }
 
+// getAuthMiddleware returns the configured auth middleware
+func getAuthMiddleware(authConfig AuthMiddleware) func(http.Handler) http.Handler {
+	return middleware.RequireAuth(middleware.AuthConfig{
+		JWTSecret:   authConfig.JWTSecret,
+		SupabaseURL: authConfig.SupabaseURL,
+		RequireAuth: true,
+	})
+}
+
 // registerAPIRoutes registers all versioned API routes
 func registerAPIRoutes(r *chi.Mux, authConfig AuthMiddleware, handlers Handlers) {
+	authMiddleware := getAuthMiddleware(authConfig)
+
 	// API v1 routes
 	r.Route("/v1", func(r chi.Router) {
 		// Waitlist endpoints (public)
@@ -49,18 +60,26 @@ func registerAPIRoutes(r *chi.Mux, authConfig AuthMiddleware, handlers Handlers)
 		// Auth endpoints (protected - requires JWT)
 		if handlers.Auth != nil {
 			r.Route("/auth", func(r chi.Router) {
-				// Apply auth middleware to all auth routes
-				r.Use(middleware.RequireAuth(middleware.AuthConfig{
-					JWTSecret:   authConfig.JWTSecret,
-					SupabaseURL: authConfig.SupabaseURL,
-					RequireAuth: true,
-				}))
+				r.Use(authMiddleware)
 
 				r.Get("/me", handlers.Auth.GetMe)
 				r.Patch("/profile", handlers.Auth.UpdateProfile)
 				r.Post("/onboarding/complete", handlers.Auth.CompleteOnboarding)
 				r.Get("/preferences", handlers.Auth.GetPreferences)
 				r.Put("/preferences", handlers.Auth.UpdatePreferences)
+			})
+		}
+
+		// Organization endpoints (protected - requires JWT)
+		if handlers.Organizations != nil {
+			r.Route("/organizations", func(r chi.Router) {
+				r.Use(authMiddleware)
+
+				r.Post("/", handlers.Organizations.CreateOrganization)
+				r.Get("/", handlers.Organizations.ListUserOrganizations)
+				r.Get("/{id}", handlers.Organizations.GetOrganization)
+				r.Patch("/{id}", handlers.Organizations.UpdateOrganization)
+				r.Delete("/{id}", handlers.Organizations.DeleteOrganization)
 			})
 		}
 	})

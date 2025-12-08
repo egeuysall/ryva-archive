@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { LayoutDashboard, Settings, Users, FolderKanban } from 'lucide-react';
+import { LayoutDashboard, Settings, FolderKanban } from 'lucide-react';
 
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
@@ -38,16 +38,6 @@ const navMain = [
     title: 'Settings',
     url: '/app/settings',
     icon: Settings,
-    items: [
-      {
-        title: 'Profile',
-        url: '/app/settings',
-      },
-      {
-        title: 'Organizations',
-        url: '/app/settings/organizations',
-      },
-    ],
   },
 ];
 
@@ -61,14 +51,6 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     queryClient.clear();
     window.location.href = '/login';
   };
-
-  // Transform organizations for TeamSwitcher
-  const teams =
-    userData?.organizations?.map(org => ({
-      name: org.organization_name,
-      logo: Users,
-      plan: org.role === 'owner' ? 'Pro' : 'Member',
-    })) || [];
 
   // Transform user data for NavUser
   const user = userData
@@ -86,7 +68,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   return (
     <Sidebar collapsible="icon" variant="inset" {...props}>
       <SidebarHeader>
-        <TeamSwitcher teams={teams} />
+        <TeamSwitcher />
       </SidebarHeader>
       <SidebarContent>
         <NavMain items={navMain} />

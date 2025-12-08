@@ -14,6 +14,8 @@ export function AppBreadcrumb() {
   // Map pathname to breadcrumb title
   const getBreadcrumbTitle = () => {
     if (pathname === '/app') return 'Dashboard';
+    if (pathname === '/app/settings') return 'Settings';
+    if (pathname === '/app/settings/organizations') return 'Organizations';
     if (pathname.startsWith('/app/settings')) return 'Settings';
     if (pathname.startsWith('/app/projects')) return 'Projects';
 

@@ -11,7 +11,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/egeuysall/ryva/internal/db/organizations"
 	"github.com/egeuysall/ryva/internal/modules/auth"
+	organizationsModule "github.com/egeuysall/ryva/internal/modules/organizations"
 	"github.com/egeuysall/ryva/internal/modules/waitlist"
 	"github.com/egeuysall/ryva/internal/router"
 	"github.com/egeuysall/ryva/internal/shared/database"
@@ -88,6 +90,13 @@ func main() {
 	authHandler := auth.NewHandler(authService)
 	log.Println("Auth module initialized")
 
+	// Initialize organizations module
+	orgQueries := organizations.New(dbPool)
+	orgRepo := organizationsModule.NewRepository(orgQueries)
+	orgService := organizationsModule.NewService(orgRepo)
+	orgHandler := organizationsModule.NewHandler(orgService)
+	log.Println("Organizations module initialized")
+
 	// Validate auth configuration
 	authConfig := middleware.AuthConfig{
 		JWTSecret:   os.Getenv("JWT_SECRET"),
@@ -110,8 +119,9 @@ func main() {
 			SupabaseURL: authConfig.SupabaseURL,
 		},
 		router.Handlers{
-			Waitlist: waitlistHandler,
-			Auth:     authHandler,
+			Waitlist:      waitlistHandler,
+			Auth:          authHandler,
+			Organizations: orgHandler,
 		},
 	)
 

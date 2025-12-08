@@ -12,8 +12,8 @@ export default function NotFound() {
         </p>
       </div>
       <Button asChild size="lg">
-        <Link href="/" className="no-underline">
-          Go Home
+        <Link href="/app" className="no-underline">
+          Go to App
         </Link>
       </Button>
     </div>

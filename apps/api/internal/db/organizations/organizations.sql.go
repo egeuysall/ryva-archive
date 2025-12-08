@@ -53,10 +53,9 @@ INSERT INTO public.organizations (
     name,
     slug,
     plan,
-    settings,
     created_by
 ) VALUES (
-    $1, $2, $3, $4, $5
+    $1, $2, $3, $4
 )
 RETURNING id, name, slug, plan, settings, created_by, created_at, updated_at, deleted_at
 `
@@ -65,7 +64,6 @@ type CreateOrganizationParams struct {
 	Name      string           `json:"name"`
 	Slug      pgtype.Text      `json:"slug"`
 	Plan      OrganizationPlan `json:"plan"`
-	Settings  []byte           `json:"settings"`
 	CreatedBy pgtype.UUID      `json:"created_by"`
 }
 
@@ -74,7 +72,6 @@ func (q *Queries) CreateOrganization(ctx context.Context, arg CreateOrganization
 		arg.Name,
 		arg.Slug,
 		arg.Plan,
-		arg.Settings,
 		arg.CreatedBy,
 	)
 	var i Organization

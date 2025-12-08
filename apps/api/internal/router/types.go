@@ -5,8 +5,9 @@ import "net/http"
 
 // Handlers holds all HTTP handlers for the application
 type Handlers struct {
-	Waitlist WaitlistHandler
-	Auth     AuthHandler
+	Waitlist      WaitlistHandler
+	Auth          AuthHandler
+	Organizations OrganizationHandler
 }
 
 // AuthMiddleware holds the auth middleware configuration
@@ -27,4 +28,13 @@ type AuthHandler interface {
 	CompleteOnboarding(w http.ResponseWriter, r *http.Request)
 	GetPreferences(w http.ResponseWriter, r *http.Request)
 	UpdatePreferences(w http.ResponseWriter, r *http.Request)
+}
+
+// OrganizationHandler defines the interface for organization HTTP operations
+type OrganizationHandler interface {
+	CreateOrganization(w http.ResponseWriter, r *http.Request)
+	GetOrganization(w http.ResponseWriter, r *http.Request)
+	UpdateOrganization(w http.ResponseWriter, r *http.Request)
+	DeleteOrganization(w http.ResponseWriter, r *http.Request)
+	ListUserOrganizations(w http.ResponseWriter, r *http.Request)
 }

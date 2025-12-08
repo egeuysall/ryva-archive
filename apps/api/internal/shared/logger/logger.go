@@ -3,6 +3,7 @@ package logger
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"os"
 
@@ -72,12 +73,20 @@ func formatValue(v interface{}) string {
 	switch val := v.(type) {
 	case string:
 		return val
-	case int, int32, int64:
-		return "%d"
-	case float32, float64:
-		return "%f"
+	case int:
+		return fmt.Sprint(val)
+	case int32:
+		return fmt.Sprint(val)
+	case int64:
+		return fmt.Sprint(val)
+	case float32:
+		return fmt.Sprint(val)
+	case float64:
+		return fmt.Sprint(val)
+	case bool:
+		return fmt.Sprint(val)
 	default:
-		return "%v"
+		return fmt.Sprint(val)
 	}
 }
 
