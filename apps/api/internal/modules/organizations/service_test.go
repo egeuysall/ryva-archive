@@ -145,6 +145,9 @@ func TestService_CreateOrganization(t *testing.T) {
 				Slug: nil,
 			},
 			setup: func(repo *MockRepository) {
+				// Mock ListUserOrganizations to return empty list (no existing orgs for free plan check)
+				repo.On("ListUserOrganizations", ctx, userID).Return([]organizations.Organization{}, nil)
+
 				orgID := uuid.New()
 				org := &organizations.Organization{
 					ID:        pgtype.UUID{Bytes: orgID, Valid: true},
@@ -160,16 +163,7 @@ func TestService_CreateOrganization(t *testing.T) {
 				repo.On("CreateOrganization", ctx, mock.AnythingOfType("organizations.CreateOrganizationParams")).
 					Return(org, nil)
 
-				member := &organizations.OrganizationMember{
-					ID:             pgtype.UUID{Bytes: uuid.New(), Valid: true},
-					OrganizationID: org.ID,
-					UserID:         pgtype.UUID{Bytes: userID, Valid: true},
-					Role:           organizations.OrganizationRoleOwner,
-					JoinedAt:       pgtype.Timestamptz{Time: now, Valid: true},
-				}
-
-				repo.On("CreateOrganizationMember", ctx, mock.AnythingOfType("organizations.CreateOrganizationMemberParams")).
-					Return(member, nil)
+				// Note: CreateOrganizationMember not mocked - handled by DB trigger on_organization_created
 			},
 			wantErr: false,
 		},
@@ -200,16 +194,7 @@ func TestService_CreateOrganization(t *testing.T) {
 				repo.On("CreateOrganization", ctx, mock.AnythingOfType("organizations.CreateOrganizationParams")).
 					Return(org, nil)
 
-				member := &organizations.OrganizationMember{
-					ID:             pgtype.UUID{Bytes: uuid.New(), Valid: true},
-					OrganizationID: org.ID,
-					UserID:         pgtype.UUID{Bytes: userID, Valid: true},
-					Role:           organizations.OrganizationRoleOwner,
-					JoinedAt:       pgtype.Timestamptz{Time: now, Valid: true},
-				}
-
-				repo.On("CreateOrganizationMember", ctx, mock.AnythingOfType("organizations.CreateOrganizationMemberParams")).
-					Return(member, nil)
+				// Note: CreateOrganizationMember not mocked - handled by DB trigger on_organization_created
 			},
 			wantErr: false,
 		},
@@ -234,8 +219,28 @@ func TestService_CreateOrganization(t *testing.T) {
 				Plan: "free",
 				Slug: stringPtr("not-allowed"),
 			},
-			setup: func(_ *MockRepository) {
-				// No setup needed
+			setup: func(repo *MockRepository) {
+				// Mock ListUserOrganizations to return empty list
+				repo.On("ListUserOrganizations", ctx, userID).Return([]organizations.Organization{}, nil)
+			},
+			wantErr: true,
+			errType: errors.ValidationFailed(""),
+		},
+		{
+			name:   "error - free plan limit exceeded",
+			userID: userID,
+			req: CreateOrganizationRequest{
+				Name: "Second Org",
+				Plan: "free",
+			},
+			setup: func(repo *MockRepository) {
+				// Mock ListUserOrganizations to return existing org
+				existingOrg := organizations.Organization{
+					ID:   pgtype.UUID{Bytes: uuid.New(), Valid: true},
+					Name: "Existing Org",
+					Plan: organizations.OrganizationPlanFree,
+				}
+				repo.On("ListUserOrganizations", ctx, userID).Return([]organizations.Organization{existingOrg}, nil)
 			},
 			wantErr: true,
 			errType: errors.ValidationFailed(""),
