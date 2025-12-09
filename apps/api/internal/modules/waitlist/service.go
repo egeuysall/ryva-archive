@@ -9,14 +9,21 @@ import (
 	"github.com/egeuysall/ryva/internal/shared/validator"
 )
 
+// RepositoryInterface defines the interface for waitlist repository operations
+type RepositoryInterface interface {
+	Create(ctx context.Context, email string, name *string) (*Entry, error)
+	GetByEmail(ctx context.Context, email string) (*Entry, error)
+	Count(ctx context.Context) (int64, error)
+}
+
 // Service handles waitlist business logic
 type Service struct {
-	repo        *Repository
+	repo        RepositoryInterface
 	emailClient *email.Client
 }
 
 // NewService creates a new waitlist service
-func NewService(repo *Repository, emailClient *email.Client) *Service {
+func NewService(repo RepositoryInterface, emailClient *email.Client) *Service {
 	return &Service{
 		repo:        repo,
 		emailClient: emailClient,
