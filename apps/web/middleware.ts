@@ -1,8 +1,10 @@
-import { updateSession } from '@/lib/supabase/middleware';
 import type { NextRequest } from 'next/server';
+import { NextResponse } from 'next/server';
 
 export async function middleware(request: NextRequest) {
-  return await updateSession(request);
+  // TODO: Implement custom auth middleware using backend API
+  // For now, just pass through - auth handled by backend
+  return NextResponse.next();
 }
 
 export const config = {
