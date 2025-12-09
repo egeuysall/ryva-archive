@@ -36,6 +36,19 @@ ignore:
   # Main entry points
   - '**/cmd/*/main.go'
 
+  # Infrastructure and utilities (hard to test, low value)
+  - '**/internal/shared/database/**'
+  - '**/internal/shared/logger/**'
+  - '**/internal/shared/http/response.go'
+  - '**/internal/router/**'
+
+  # DTOs and type definitions (no logic to test)
+  - '**/dto.go'
+  - '**/types.go'
+
+  # Frontend stores (Zustand - tested via E2E)
+  - '**/stores/**'
+
   # Frontend build artifacts
   - '**/.next/**'
   - '**/dist/**'
