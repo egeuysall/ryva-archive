@@ -1,0 +1,10 @@
+DROP TRIGGER IF EXISTS prevent_removing_last_owner ON public.organization_members;
+DROP FUNCTION IF EXISTS public.prevent_last_owner_removal();
+DROP TRIGGER IF EXISTS on_organization_created ON public.organizations;
+DROP FUNCTION IF EXISTS public.add_organization_creator_as_owner();
+DROP TRIGGER IF EXISTS update_organization_members_updated_at ON public.organization_members;
+DROP INDEX IF EXISTS public.idx_organization_members_role;
+DROP INDEX IF EXISTS public.idx_organization_members_user_id;
+DROP INDEX IF EXISTS public.idx_organization_members_org_id;
+DROP TABLE IF EXISTS public.organization_members CASCADE;
+DROP TYPE IF EXISTS public.organization_role;

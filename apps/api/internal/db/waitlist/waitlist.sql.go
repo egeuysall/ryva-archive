@@ -28,7 +28,7 @@ INSERT INTO waitlist (
     name
 ) VALUES (
     $1, $2
-) RETURNING id, email, name, created_at, updated_at
+) RETURNING id, email, name, referral_code, referred_by, position, status, created_at
 `
 
 type CreateWaitlistEntryParams struct {
@@ -43,14 +43,17 @@ func (q *Queries) CreateWaitlistEntry(ctx context.Context, arg CreateWaitlistEnt
 		&i.ID,
 		&i.Email,
 		&i.Name,
+		&i.ReferralCode,
+		&i.ReferredBy,
+		&i.Position,
+		&i.Status,
 		&i.CreatedAt,
-		&i.UpdatedAt,
 	)
 	return i, err
 }
 
 const getWaitlistEntryByEmail = `-- name: GetWaitlistEntryByEmail :one
-SELECT id, email, name, created_at, updated_at FROM waitlist
+SELECT id, email, name, referral_code, referred_by, position, status, created_at FROM waitlist
 WHERE email = $1 LIMIT 1
 `
 
@@ -61,8 +64,11 @@ func (q *Queries) GetWaitlistEntryByEmail(ctx context.Context, email string) (Wa
 		&i.ID,
 		&i.Email,
 		&i.Name,
+		&i.ReferralCode,
+		&i.ReferredBy,
+		&i.Position,
+		&i.Status,
 		&i.CreatedAt,
-		&i.UpdatedAt,
 	)
 	return i, err
 }

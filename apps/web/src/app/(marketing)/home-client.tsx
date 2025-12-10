@@ -101,11 +101,19 @@ export function HomeClient() {
       </div>
 
       <motion.footer className="pb-6 space-y-2" {...withDelay(fadeInUpBlur, 0.6)}>
-        <p className="text-center text-sm text-muted-foreground">
+        <div className="flex items-center justify-center gap-2 text-center text-sm text-muted-foreground">
           <Link href="/blog" className="text-primary hover:text-primary/80 transition-colors">
             Blog
           </Link>
-        </p>
+          <span>&middot;</span>
+          <Link href="/privacy" className="text-primary hover:text-primary/80 transition-colors">
+            Privacy
+          </Link>
+          <span>&middot;</span>
+          <Link href="/terms" className="text-primary hover:text-primary/80 transition-colors">
+            Terms
+          </Link>
+        </div>
         <p className="text-center text-sm text-muted-foreground">
           &copy; {new Date().getFullYear()} Ryva. All rights reserved.
         </p>

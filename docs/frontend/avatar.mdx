@@ -1,0 +1,113 @@
+# Supabase Storage Usage
+
+A comprehensive guide to using Supabase Storage for file uploads, management, and retrieval in your application.
+
+## Setup
+
+First, create a Supabase client instance:
+
+```tsx
+import { createClient } from '@/lib/supabase/client';
+
+const supabase = createClient();
+```
+
+## Upload a File
+
+Upload files to a storage bucket. The `upsert: true` option allows you to overwrite existing files at the same path.
+
+```tsx
+async function uploadFile(file: File, userId: string) {
+  const { data, error } = await supabase.storage
+    .from('avatars')
+    .upload(`${userId}/avatar.jpg`, file, {
+      upsert: true,
+    });
+
+  if (error) {
+    console.error('Upload error:', error);
+    return null;
+  }
+
+  return data.path;
+}
+```
+
+## Get Public URL
+
+Retrieve the public URL for an uploaded file. This URL can be used in `<img>` tags or shared directly.
+
+```tsx
+const { data } = supabase.storage.from('avatars').getPublicUrl(`${userId}/avatar.jpg`);
+
+const publicUrl = data.publicUrl;
+```
+
+## Delete a File
+
+Remove files from storage. The `remove()` method accepts an array of file paths.
+
+```tsx
+async function deleteFile(userId: string) {
+  const { error } = await supabase.storage.from('avatars').remove([`${userId}/avatar.jpg`]);
+
+  if (error) {
+    console.error('Delete error:', error);
+  }
+}
+```
+
+## List Files in Bucket
+
+List all files in a specific folder within your bucket. Useful for displaying user galleries or file managers.
+
+```tsx
+const { data, error } = await supabase.storage.from('avatars').list(userId, {
+  limit: 100,
+  offset: 0,
+});
+
+if (data) {
+  console.log('Files:', data);
+}
+```
+
+## Complete Example
+
+Here's a full React component that demonstrates file upload with loading state and URL retrieval:
+
+```tsx
+'use client';
+
+import { useState } from 'react';
+import { createClient } from '@/lib/supabase/client';
+
+export default function FileUploader() {
+  const [uploading, setUploading] = useState(false);
+  const supabase = createClient();
+
+  async function handleUpload(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    setUploading(true);
+
+    // Upload the file
+    const { data, error } = await supabase.storage
+      .from('avatars')
+      .upload(`user-123/avatar.jpg`, file, { upsert: true });
+
+    if (error) {
+      alert('Upload failed: ' + error.message);
+    } else {
+      // Get the public URL for the uploaded file
+      const { data: urlData } = supabase.storage.from('avatars').getPublicUrl(data.path);
+      console.log('Uploaded to:', urlData.publicUrl);
+    }
+
+    setUploading(false);
+  }
+
+  return <input type="file" onChange={handleUpload} disabled={uploading} />;
+}
+```

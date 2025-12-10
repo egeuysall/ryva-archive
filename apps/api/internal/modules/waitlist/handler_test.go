@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	httputil "github.com/egeuysall/ryva/internal/shared/http"
+	"github.com/egeuysall/ryva/internal/shared/validator"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -30,32 +31,36 @@ func TestHandler_Join_InvalidRequest(t *testing.T) {
 	assert.Contains(t, errResp.Error.Message, "Invalid request body")
 }
 
-func TestIsValidEmail(t *testing.T) {
+func TestValidateEmail(t *testing.T) {
 	tests := []struct {
-		name  string
-		email string
-		valid bool
+		name      string
+		email     string
+		wantError bool
 	}{
-		{"valid email", "test@example.com", true},
-		{"valid email with subdomain", "user@mail.domain.co", true},
-		{"valid email with plus", "test+tag@example.com", true},
-		{"valid email with dots", "first.last@example.com", true},
-		{"valid email with numbers", "test123@example.com", true},
-		{"empty string", "", false},
-		{"whitespace only", "   ", false},
-		{"no at symbol", "notanemail", false},
-		{"no domain", "test@", false},
-		{"no local part", "@example.com", false},
-		{"no TLD", "test@example", false},
-		{"multiple at symbols", "test@@example.com", false},
-		{"leading space trimmed", " test@example.com", true},
-		{"trailing space trimmed", "test@example.com ", true},
+		{"valid email", "test@example.com", false},
+		{"valid email with subdomain", "user@mail.domain.co", false},
+		{"valid email with plus", "test+tag@example.com", false},
+		{"valid email with dots", "first.last@example.com", false},
+		{"valid email with numbers", "test123@example.com", false},
+		{"empty string", "", true},
+		{"whitespace only", "   ", true},
+		{"no at symbol", "notanemail", true},
+		{"no domain", "test@", true},
+		{"no local part", "@example.com", true},
+		{"no TLD", "test@example", true},
+		{"multiple at symbols", "test@@example.com", true},
+		{"too short", "a@b", true},
+		{"too long", "verylongemailaddress" + string(make([]byte, 250)) + "@example.com", true},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result := isValidEmail(tt.email)
-			assert.Equal(t, tt.valid, result)
+			_, err := validator.Email(tt.email)
+			if tt.wantError {
+				assert.Error(t, err)
+			} else {
+				assert.NoError(t, err)
+			}
 		})
 	}
 }

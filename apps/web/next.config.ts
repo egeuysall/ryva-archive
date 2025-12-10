@@ -1,4 +1,5 @@
 import { withSentryConfig } from '@sentry/nextjs';
+import createMDX from '@next/mdx';
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
@@ -7,6 +8,9 @@ const nextConfig: NextConfig = {
   productionBrowserSourceMaps: false,
   poweredByHeader: false,
   compress: true,
+
+  // Configure pageExtensions to include MDX files
+  pageExtensions: ['js', 'jsx', 'md', 'mdx', 'ts', 'tsx'],
 
   images: {
     formats: ['image/avif', 'image/webp'],
@@ -60,8 +64,8 @@ const nextConfig: NextConfig = {
             key: 'Content-Security-Policy',
             value:
               process.env.NODE_ENV === 'development'
-                ? "default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline' https://va.vercel-scripts.com https://core.sanity-cdn.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: blob:; font-src 'self' data:; connect-src 'self' http://localhost:* https: wss:; frame-ancestors 'self'; worker-src 'self' blob:;"
-                : "default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline' https://va.vercel-scripts.com https://core.sanity-cdn.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: blob:; font-src 'self' data:; connect-src 'self' https: wss:; frame-ancestors 'self'; worker-src 'self' blob:;",
+                ? "default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline' https://js.hcaptcha.com https://hcaptcha.com https://*.hcaptcha.com https://va.vercel-scripts.com https://core.sanity-cdn.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: blob: https://*.hcaptcha.com; font-src 'self' data:; connect-src 'self' http://localhost:* https: wss: https://*.hcaptcha.com; frame-src 'self' https://*.hcaptcha.com; frame-ancestors 'self'; worker-src 'self' blob:;"
+                : "default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline' https://js.hcaptcha.com https://hcaptcha.com https://*.hcaptcha.com https://va.vercel-scripts.com https://core.sanity-cdn.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: blob: https://*.hcaptcha.com; font-src 'self' data:; connect-src 'self' https: wss: https://*.hcaptcha.com; frame-src 'self' https://*.hcaptcha.com; frame-ancestors 'self'; worker-src 'self' blob:;",
           },
         ],
       },
@@ -88,10 +92,25 @@ const nextConfig: NextConfig = {
     return [];
   },
 
+  // Enable wildcard domains for multi-tenancy
+  // This allows *.ryva.dev and *.localhost to work (excluding api.ryva.dev which is handled by API service)
+  skipTrailingSlashRedirect: true,
+  skipProxyUrlNormalize: true,
+
   output: 'standalone',
 };
 
-export default withSentryConfig(nextConfig, {
+// Configure MDX
+const withMDX = createMDX({
+  // Add markdown plugins here, as desired
+  options: {
+    remarkPlugins: [],
+    rehypePlugins: [],
+  },
+});
+
+// Merge MDX config with Next.js config, then wrap with Sentry
+export default withSentryConfig(withMDX(nextConfig), {
   // For all available options, see:
   // https://www.npmjs.com/package/@sentry/webpack-plugin#options
 

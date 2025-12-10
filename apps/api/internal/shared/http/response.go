@@ -78,6 +78,11 @@ func Success(w http.ResponseWriter, r *http.Request, data interface{}) {
 	JSON(w, r, http.StatusOK, data)
 }
 
+// OK is an alias for Success - writes a 200 OK success response
+func OK(w http.ResponseWriter, r *http.Request, data interface{}) {
+	Success(w, r, data)
+}
+
 // Created writes a 201 Created response
 func Created(w http.ResponseWriter, r *http.Request, data interface{}) {
 	JSON(w, r, http.StatusCreated, data)

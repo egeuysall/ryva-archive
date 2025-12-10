@@ -81,6 +81,28 @@ db-create-migration: ## Create new migration file (usage: make db-create-migrati
 	touch $${timestamp}_$(name).up.sql $${timestamp}_$(name).down.sql && \
 	echo "Created migrations/$${timestamp}_$(name).up.sql and .down.sql"
 
+db-migrate-up: ## Run all pending migrations
+	cd apps/api && make migrate-up
+
+db-migrate-down: ## Rollback last migration
+	cd apps/api && make migrate-down
+
+db-migrate-status: ## Show current migration status
+	cd apps/api && make migrate-status
+
+db-migrate-force: ## Force migration version (usage: make db-migrate-force version=1)
+	cd apps/api && make migrate-force version=$(version)
+
+db-seed: ## Seed database with initial data
+	cd apps/api && make seed
+
+# SQLc commands
+sqlc-generate: ## Generate Go code from SQL queries
+	cd apps/api && sqlc generate
+
+sqlc-verify: ## Verify SQL queries are valid
+	cd apps/api && sqlc verify
+
 # Infrastructure
 caddy-reload: ## Reload Caddy configuration
 	docker-compose exec caddy caddy reload --config /etc/caddy/Caddyfile

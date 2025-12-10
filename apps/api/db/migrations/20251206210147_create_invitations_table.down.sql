@@ -1,0 +1,12 @@
+DROP FUNCTION IF EXISTS public.accept_invitation(UUID, UUID);
+DROP TRIGGER IF EXISTS check_existing_member_before_invite ON public.invitations;
+DROP FUNCTION IF EXISTS public.prevent_inviting_existing_members();
+DROP FUNCTION IF EXISTS public.expire_old_invitations();
+DROP TRIGGER IF EXISTS update_invitations_updated_at ON public.invitations;
+DROP INDEX IF EXISTS public.idx_invitations_expires_at;
+DROP INDEX IF EXISTS public.idx_invitations_status;
+DROP INDEX IF EXISTS public.idx_invitations_token;
+DROP INDEX IF EXISTS public.idx_invitations_email;
+DROP INDEX IF EXISTS public.idx_invitations_org_id;
+DROP TABLE IF EXISTS public.invitations CASCADE;
+DROP TYPE IF EXISTS public.invitation_status;
