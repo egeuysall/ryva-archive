@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-export async function middleware() {
+export async function proxy() {
   // TODO: Implement custom auth middleware using backend API
   // For now, just pass through - auth handled by backend
   return NextResponse.next();
