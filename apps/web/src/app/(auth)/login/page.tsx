@@ -1,7 +1,7 @@
 import { GalleryVerticalEnd } from 'lucide-react';
 import Link from 'next/link';
 
-import { LoginForm } from '@/components/login-form';
+import { LoginForm } from '@/modules/auth/components';
 
 export default function LoginPage() {
   return (

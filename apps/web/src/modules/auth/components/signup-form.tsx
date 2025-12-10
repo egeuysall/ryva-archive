@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef } from 'react';
+import React from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -11,10 +12,13 @@ import { toast } from 'sonner';
 import Link from 'next/link';
 import { FaGoogle, FaGithub } from 'react-icons/fa';
 import type { OAuthProvider } from '@/modules/auth/types';
+import HCaptcha from '@hcaptcha/react-hcaptcha';
 
 export function SignupForm({ className, ...props }: React.ComponentProps<'div'>) {
   const [loading, setLoading] = useState(false);
   const [oAuthLoading, setOAuthLoading] = useState<OAuthProvider | null>(null);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const captchaRef = useRef<HCaptcha>(null);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -38,6 +42,12 @@ export function SignupForm({ className, ...props }: React.ComponentProps<'div'>)
       return;
     }
 
+    if (!captchaToken) {
+      toast.error('Please complete the CAPTCHA challenge');
+      setLoading(false);
+      return;
+    }
+
     const supabase = createClient();
     const { error } = await supabase.auth.signUp({
       email,
@@ -47,14 +57,20 @@ export function SignupForm({ className, ...props }: React.ComponentProps<'div'>)
           full_name: fullName || null,
         },
         emailRedirectTo: `${window.location.origin}/auth/callback`,
+        captchaToken,
       },
     });
 
     if (error) {
       toast.error(error.message);
+      // Reset CAPTCHA on error
+      captchaRef.current?.resetCaptcha();
       setLoading(false);
     } else {
       toast.success('Check your email to confirm your account!');
+      // Reset CAPTCHA after successful signup
+      captchaRef.current?.resetCaptcha();
+      setCaptchaToken(null);
     }
   }
 
@@ -165,7 +181,18 @@ export function SignupForm({ className, ...props }: React.ComponentProps<'div'>)
                 <FieldDescription>Must be at least 6 characters long.</FieldDescription>
               </Field>
               <Field>
-                <Button type="submit" disabled={loading}>
+                <div className="mt-4 mb-4">
+                  <HCaptcha
+                    ref={captchaRef}
+                    sitekey={process.env.NEXT_PUBLIC_HCAPTCHA_SITE_KEY || ''}
+                    onVerify={token => setCaptchaToken(token)}
+                    onError={() => toast.error('CAPTCHA verification failed')}
+                    onExpire={() => setCaptchaToken(null)}
+                  />
+                </div>
+              </Field>
+              <Field>
+                <Button type="submit" disabled={loading || !captchaToken}>
                   {loading ? 'Creating account...' : 'Create Account'}
                 </Button>
                 <FieldDescription className="text-center">

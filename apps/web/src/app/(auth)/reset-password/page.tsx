@@ -1,7 +1,7 @@
 import { GalleryVerticalEnd } from 'lucide-react';
 import Link from 'next/link';
 
-import { ResetPasswordForm } from '@/components/reset-password-form';
+import { ResetPasswordForm } from '@/modules/auth/components';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {

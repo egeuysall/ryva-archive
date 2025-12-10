@@ -1,7 +1,7 @@
 import { GalleryVerticalEnd } from 'lucide-react';
 import Link from 'next/link';
 
-import { SignupForm } from '@/components/signup-form';
+import { SignupForm } from '@/modules/auth/components';
 
 export default function SignupPage() {
   return (

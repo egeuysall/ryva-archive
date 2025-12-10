@@ -64,8 +64,8 @@ const nextConfig: NextConfig = {
             key: 'Content-Security-Policy',
             value:
               process.env.NODE_ENV === 'development'
-                ? "default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline' https://va.vercel-scripts.com https://core.sanity-cdn.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: blob:; font-src 'self' data:; connect-src 'self' http://localhost:* https: wss:; frame-ancestors 'self'; worker-src 'self' blob:;"
-                : "default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline' https://va.vercel-scripts.com https://core.sanity-cdn.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: blob:; font-src 'self' data:; connect-src 'self' https: wss:; frame-ancestors 'self'; worker-src 'self' blob:;",
+                ? "default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline' https://js.hcaptcha.com https://hcaptcha.com https://*.hcaptcha.com https://va.vercel-scripts.com https://core.sanity-cdn.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: blob: https://*.hcaptcha.com; font-src 'self' data:; connect-src 'self' http://localhost:* https: wss: https://*.hcaptcha.com; frame-src 'self' https://*.hcaptcha.com; frame-ancestors 'self'; worker-src 'self' blob:;"
+                : "default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline' https://js.hcaptcha.com https://hcaptcha.com https://*.hcaptcha.com https://va.vercel-scripts.com https://core.sanity-cdn.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: blob: https://*.hcaptcha.com; font-src 'self' data:; connect-src 'self' https: wss: https://*.hcaptcha.com; frame-src 'self' https://*.hcaptcha.com; frame-ancestors 'self'; worker-src 'self' blob:;",
           },
         ],
       },
