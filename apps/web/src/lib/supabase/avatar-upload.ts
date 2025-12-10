@@ -28,7 +28,12 @@ export async function uploadAvatar(file: File, userId: string): Promise<AvatarUp
 
     const supabase = createClient();
     const fileExt = file.name.split('.').pop();
-    const fileName = `${userId}/avatar.${fileExt}`;
+
+    // Generate a unique filename with timestamp to prevent collisions
+    const timestamp = Date.now();
+    const fileName = `${userId}/avatar-${timestamp}.${fileExt}`;
+
+    console.log(`[AvatarUpload] Generated filename: ${fileName} for user: ${userId}`);
 
     const { data: existingFiles } = await supabase.storage.from('avatars').list(userId);
 
@@ -39,25 +44,21 @@ export async function uploadAvatar(file: File, userId: string): Promise<AvatarUp
 
     const { error: uploadError } = await supabase.storage.from('avatars').upload(fileName, file, {
       cacheControl: '3600',
-      upsert: true,
+      upsert: false, // Changed to false to prevent accidental overwrites
     });
 
     if (uploadError) {
+      console.error(`[AvatarUpload] Upload failed for ${fileName}:`, uploadError);
       return { success: false, error: uploadError.message };
     }
+
+    console.log(`[AvatarUpload] Successfully uploaded ${fileName}`);
 
     const {
       data: { publicUrl },
     } = supabase.storage.from('avatars').getPublicUrl(fileName);
 
-    const { error: updateError } = await supabase.auth.updateUser({
-      data: { avatar_url: publicUrl },
-    });
-
-    if (updateError) {
-      return { success: false, error: 'Avatar uploaded but failed to update profile' };
-    }
-
+    // Return the URL - the calling code will update the profile via API
     return { success: true, avatarUrl: publicUrl };
   } catch (error) {
     return {
@@ -80,12 +81,7 @@ export async function deleteAvatar(userId: string): Promise<AvatarUploadResponse
       if (deleteError) return { success: false, error: deleteError.message };
     }
 
-    const { error: updateError } = await supabase.auth.updateUser({
-      data: { avatar_url: null },
-    });
-
-    if (updateError) return { success: false, error: updateError.message };
-
+    // Return success - the calling code will update the profile via API
     return { success: true };
   } catch (error) {
     return {

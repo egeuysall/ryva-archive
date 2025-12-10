@@ -1,9 +1,11 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { isReservedSubdomain } from '@/lib/reserved-subdomains';
 
 /**
  * Extract subdomain from hostname
+ * Returns null if the subdomain is reserved or if there's no valid subdomain
  */
 function getSubdomain(hostname: string): string | null {
   // Development
@@ -14,8 +16,12 @@ function getSubdomain(hostname: string): string | null {
   // Check for subdomain.localhost pattern (local dev with wildcard)
   if (hostname.includes('.localhost')) {
     const parts = hostname.split('.');
-    if (parts.length >= 2 && parts[0] !== 'www') {
-      return parts[0];
+    if (parts.length >= 2) {
+      const subdomain = parts[0];
+      // Skip reserved subdomains
+      if (!isReservedSubdomain(subdomain)) {
+        return subdomain;
+      }
     }
     return null;
   }
@@ -24,8 +30,8 @@ function getSubdomain(hostname: string): string | null {
   const parts = hostname.split('.');
   if (parts.length >= 3) {
     const subdomain = parts[0];
-    // Ignore www and app subdomains (these are main app)
-    if (subdomain !== 'www' && subdomain !== 'app') {
+    // Skip reserved subdomains (these are for system use)
+    if (!isReservedSubdomain(subdomain)) {
       return subdomain;
     }
   }
@@ -102,7 +108,13 @@ export async function middleware(request: NextRequest) {
           url.host = 'localhost:3000';
         }
         url.pathname = '/login';
-        url.searchParams.set('redirect', request.url);
+
+        // Set redirect to the main domain path only, not full URL with subdomain
+        const redirectPath = request.nextUrl.pathname;
+        // Only set redirect if it's not already /login or /signup to prevent loops
+        if (redirectPath !== '/login' && redirectPath !== '/signup') {
+          url.searchParams.set('redirect', redirectPath);
+        }
 
         return NextResponse.redirect(url);
       }
