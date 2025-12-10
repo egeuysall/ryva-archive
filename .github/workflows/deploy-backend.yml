@@ -47,11 +47,6 @@ jobs:
             --exclude='apps/api/server' \
             --exclude='apps/api/coverage.out' \
             --exclude='.env' \
-            --exclude='*.log' \
-            --exclude='.DS_Store' \
-            --delete \
-            --delete-excluded \
-            --filter='protect apps/web/src/proxy.ts' \
             ./ "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:~/ryva/"
 
       - name: Build new image
