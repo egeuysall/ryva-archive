@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { useUser } from '@/modules/auth/hooks/use-auth-api';
 import type { OrganizationMembership } from '@/lib/api/types';
+import { isReservedSubdomain } from '@/lib/reserved-subdomains';
 
 interface OrganizationContextValue {
   activeOrganization: OrganizationMembership | null;
@@ -20,8 +21,10 @@ const ACTIVE_ORG_KEY = 'ryva:active-org-id';
 
 /**
  * Extract subdomain from hostname
+ * Returns null if the subdomain is reserved or if there's no valid subdomain
  * Examples:
- * - app.ryva.dev -> null (main app)
+ * - app.ryva.dev -> null (reserved)
+ * - api.ryva.dev -> null (reserved)
  * - acme.ryva.dev -> acme
  * - localhost:3000 -> null
  * - acme.localhost:3000 -> acme (for local dev)
@@ -39,8 +42,12 @@ function getSubdomain(): string | null {
   // Check for subdomain.localhost pattern (local dev with wildcard)
   if (hostname.includes('.localhost')) {
     const parts = hostname.split('.');
-    if (parts.length >= 2 && parts[0] !== 'www') {
-      return parts[0];
+    if (parts.length >= 2) {
+      const subdomain = parts[0];
+      // Skip reserved subdomains
+      if (!isReservedSubdomain(subdomain)) {
+        return subdomain;
+      }
     }
     return null;
   }
@@ -49,8 +56,8 @@ function getSubdomain(): string | null {
   const parts = hostname.split('.');
   if (parts.length >= 3) {
     const subdomain = parts[0];
-    // Ignore www and app subdomains (these are main app)
-    if (subdomain !== 'www' && subdomain !== 'app') {
+    // Skip reserved subdomains (these are for system use)
+    if (!isReservedSubdomain(subdomain)) {
       return subdomain;
     }
   }

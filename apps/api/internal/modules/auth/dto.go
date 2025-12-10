@@ -7,8 +7,8 @@ import "encoding/json"
 type GetMeResponse struct {
 	ID                  string                      `json:"id"`
 	Email               string                      `json:"email"`
-	FullName            *string                     `json:"full_name,omitempty"`
-	AvatarURL           *string                     `json:"avatar_url,omitempty"`
+	FullName            *string                     `json:"full_name"`
+	AvatarURL           *string                     `json:"avatar_url"`
 	OnboardingCompleted bool                        `json:"onboarding_completed"`
 	Preferences         map[string]interface{}      `json:"preferences"`
 	CreatedAt           string                      `json:"created_at"`
@@ -36,8 +36,8 @@ type UpdateProfileRequest struct {
 type UpdateProfileResponse struct {
 	ID        string  `json:"id"`
 	Email     string  `json:"email"`
-	FullName  *string `json:"full_name,omitempty"`
-	AvatarURL *string `json:"avatar_url,omitempty"`
+	FullName  *string `json:"full_name"`
+	AvatarURL *string `json:"avatar_url"`
 	UpdatedAt string  `json:"updated_at"`
 }
 

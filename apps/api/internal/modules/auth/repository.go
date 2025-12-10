@@ -79,13 +79,13 @@ func (r *Repository) GetUserWithOrganizations(ctx context.Context, userID uuid.U
 
 // UpdateUserProfile updates a user's profile (name and avatar)
 func (r *Repository) UpdateUserProfile(ctx context.Context, userID uuid.UUID, fullName, avatarURL *string) (*User, error) {
-	params := auth.UpdateUserParams{
+	params := auth.UpdateUserProfileParams{
 		ID:        UUIDToPgUUID(userID),
 		FullName:  StringToPgText(fullName),
 		AvatarUrl: StringToPgText(avatarURL),
 	}
 
-	dbUser, err := r.queries.UpdateUser(ctx, params)
+	dbUser, err := r.queries.UpdateUserProfile(ctx, params)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, apperrors.NotFound("User not found")

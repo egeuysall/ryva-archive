@@ -392,8 +392,8 @@ func (q *Queries) UpdateUserPreferences(ctx context.Context, arg UpdateUserPrefe
 const updateUserProfile = `-- name: UpdateUserProfile :one
 UPDATE public.users
 SET
-    full_name = $2,
-    avatar_url = $3,
+    full_name = COALESCE($2, full_name),
+    avatar_url = COALESCE($3, avatar_url),
     updated_at = NOW()
 WHERE id = $1
 RETURNING id, email, full_name, avatar_url, onboarding_completed, preferences, created_at, updated_at

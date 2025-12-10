@@ -29,8 +29,8 @@ RETURNING *;
 -- name: UpdateUserProfile :one
 UPDATE public.users
 SET
-    full_name = $2,
-    avatar_url = $3,
+    full_name = COALESCE(sqlc.narg('full_name'), full_name),
+    avatar_url = COALESCE(sqlc.narg('avatar_url'), avatar_url),
     updated_at = NOW()
 WHERE id = $1
 RETURNING *;

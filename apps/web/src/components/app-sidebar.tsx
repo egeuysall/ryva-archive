@@ -57,12 +57,15 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     ? {
         name: userData.full_name || userData.email.split('@')[0],
         email: userData.email,
-        avatar: userData.avatar_url || '',
+        avatar:
+          userData.avatar_url && userData.avatar_url.trim() !== ''
+            ? userData.avatar_url
+            : undefined,
       }
     : {
         name: 'User',
         email: '',
-        avatar: '',
+        avatar: undefined,
       };
 
   return (

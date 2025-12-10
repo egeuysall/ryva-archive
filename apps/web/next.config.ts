@@ -93,7 +93,7 @@ const nextConfig: NextConfig = {
   },
 
   // Enable wildcard domains for multi-tenancy
-  // This allows *.ryva.dev and *.localhost to work
+  // This allows *.ryva.dev and *.localhost to work (excluding api.ryva.dev which is handled by API service)
   skipTrailingSlashRedirect: true,
   skipMiddlewareUrlNormalize: true,
 

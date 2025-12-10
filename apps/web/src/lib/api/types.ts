@@ -31,8 +31,8 @@ export type OrganizationMembership = z.infer<typeof organizationMembershipSchema
 export const userSchema = z.object({
   id: z.string().uuid(),
   email: z.string().email(),
-  full_name: z.string().nullable().optional(),
-  avatar_url: z.string().url().nullable().optional(),
+  full_name: z.string().nullable(),
+  avatar_url: z.string().url().nullable(),
   onboarding_completed: z.boolean(),
   preferences: z.record(z.string(), z.unknown()),
   created_at: z.string().optional(),
@@ -45,7 +45,7 @@ export type User = z.infer<typeof userSchema>;
 // Request types
 export interface UpdateProfileRequest {
   full_name?: string;
-  avatar_url?: string;
+  avatar_url?: string | null;
 }
 
 export interface UpdatePreferencesRequest {
