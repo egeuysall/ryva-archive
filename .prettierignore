@@ -11,3 +11,4 @@ pnpm-lock.yaml
 package-lock.json
 yarn.lock
 next-env.d.ts
+apps/web/src/components/ui/badge.tsx
