@@ -26,16 +26,15 @@ function getSubdomain(hostname: string): string | null {
     return null;
   }
 
-  // TODO: Production - check for subdomain.ryva.dev or subdomain.yourdomain.com
-  // TEMPORARILY DISABLED - subdomain functionality not yet implemented
-  // const parts = hostname.split('.');
-  // if (parts.length >= 3) {
-  //   const subdomain = parts[0];
-  //   // Skip reserved subdomains (these are for system use)
-  //   if (!isReservedSubdomain(subdomain)) {
-  //     return subdomain;
-  //   }
-  // }
+  // Production - check for subdomain.ryva.dev or subdomain.yourdomain.com
+  const parts = hostname.split('.');
+  if (parts.length >= 3) {
+    const subdomain = parts[0];
+    // Skip reserved subdomains (these are for system use)
+    if (!isReservedSubdomain(subdomain)) {
+      return subdomain;
+    }
+  }
 
   return null;
 }
