@@ -43,7 +43,8 @@ repos:
               pnpm-lock\.yaml|
               \.next/|
               dist/|
-              node_modules/
+              node_modules/|
+              apps/web/src/components/ui/badge\.tsx
           )$
 
   # Go formatting and linting
