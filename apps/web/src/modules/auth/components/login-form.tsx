@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
@@ -12,11 +12,14 @@ import { toast } from 'sonner';
 import Link from 'next/link';
 import { FaGoogle, FaGithub } from 'react-icons/fa';
 import type { OAuthProvider } from '@/modules/auth/types';
+import HCaptcha from '@hcaptcha/react-hcaptcha';
 
 export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRef<'div'>) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [oAuthLoading, setOAuthLoading] = useState<OAuthProvider | null>(null);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const captchaRef = useRef<HCaptcha>(null);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -26,17 +29,31 @@ export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRe
     const email = formData.get('email') as string;
     const password = formData.get('password') as string;
 
+    if (!captchaToken) {
+      toast.error('Please complete the CAPTCHA challenge');
+      setLoading(false);
+      return;
+    }
+
     const supabase = createClient();
     const { error } = await supabase.auth.signInWithPassword({
       email,
       password,
+      options: {
+        captchaToken,
+      },
     });
 
     if (error) {
       toast.error(error.message);
+      // Reset CAPTCHA on error
+      captchaRef.current?.resetCaptcha();
       setLoading(false);
     } else {
       toast.success('Welcome back!');
+      // Reset CAPTCHA after successful login
+      captchaRef.current?.resetCaptcha();
+      setCaptchaToken(null);
       router.push('/app');
       router.refresh();
     }
@@ -128,7 +145,16 @@ export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRe
                     autoComplete="current-password"
                   />
                 </div>
-                <Button type="submit" className="w-full" disabled={loading}>
+                <div className="mt-4 mb-4">
+                  <HCaptcha
+                    ref={captchaRef}
+                    sitekey={process.env.NEXT_PUBLIC_HCAPTCHA_SITE_KEY || ''}
+                    onVerify={token => setCaptchaToken(token)}
+                    onError={() => toast.error('CAPTCHA verification failed')}
+                    onExpire={() => setCaptchaToken(null)}
+                  />
+                </div>
+                <Button type="submit" className="w-full" disabled={loading || !captchaToken}>
                   {loading ? 'Signing in...' : 'Login'}
                 </Button>
               </div>
