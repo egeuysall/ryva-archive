@@ -14,7 +14,7 @@ type Organization struct {
 	Name      string
 	Slug      *string
 	Plan      string
-	Settings  map[string]interface{}
+	Settings  map[string]any
 	CreatedBy uuid.UUID
 	CreatedAt time.Time
 	UpdatedAt time.Time
@@ -54,21 +54,21 @@ type CreateOrganizationResponse struct {
 
 // UpdateOrganizationRequest represents the request payload for updating an organization.
 type UpdateOrganizationRequest struct {
-	Name     *string                `json:"name,omitempty" validate:"omitempty,min=3,max=100"`
-	Slug     *string                `json:"slug,omitempty" validate:"omitempty,min=3,max=63,slug_format"`
-	Plan     *string                `json:"plan,omitempty" validate:"omitempty,oneof=free team enterprise"`
-	Settings map[string]interface{} `json:"settings,omitempty"`
+	Name     *string        `json:"name,omitempty" validate:"omitempty,min=3,max=100"`
+	Slug     *string        `json:"slug,omitempty" validate:"omitempty,min=3,max=63,slug_format"`
+	Plan     *string        `json:"plan,omitempty" validate:"omitempty,oneof=free team enterprise"`
+	Settings map[string]any `json:"settings,omitempty"`
 }
 
 // GetOrganizationResponse represents the response when retrieving organization details.
 type GetOrganizationResponse struct {
-	ID        string                 `json:"id"`
-	Name      string                 `json:"name"`
-	Slug      *string                `json:"slug"`
-	Plan      string                 `json:"plan"`
-	Settings  map[string]interface{} `json:"settings"`
-	CreatedAt string                 `json:"created_at"`
-	UpdatedAt string                 `json:"updated_at"`
+	ID        string         `json:"id"`
+	Name      string         `json:"name"`
+	Slug      *string        `json:"slug"`
+	Plan      string         `json:"plan"`
+	Settings  map[string]any `json:"settings"`
+	CreatedAt string         `json:"created_at"`
+	UpdatedAt string         `json:"updated_at"`
 }
 
 // OrganizationMemberDTO represents a member of an organization for data transfer.

@@ -83,7 +83,7 @@ func TestHealthEndpoint(t *testing.T) {
 func TestHealthEndpointMultipleCalls(t *testing.T) {
 	handler := createHealthHandler()
 
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		t.Run(fmt.Sprintf("call_%d", i+1), func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodGet, "/health", http.NoBody)
 			w := httptest.NewRecorder()

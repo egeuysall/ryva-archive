@@ -18,7 +18,7 @@ func New(config middleware.Config, authConfig AuthMiddleware, handlers Handlers)
 
 	// Health check endpoints (unversioned)
 	r.Get("/", func(w http.ResponseWriter, req *http.Request) {
-		httputil.Success(w, req, map[string]interface{}{
+		httputil.Success(w, req, map[string]any{
 			"service": "Ryva API",
 			"version": "1.0.0",
 			"status":  "running",

@@ -49,7 +49,7 @@ func (s *Service) CreateOrganization(ctx context.Context, userID uuid.UUID, req 
 	if req.Plan == planFree {
 		existingOrgs, err := s.repo.ListUserOrganizations(ctx, userID)
 		if err != nil {
-			logger.Error(ctx, "Failed to check existing organizations", err, map[string]interface{}{
+			logger.Error(ctx, "Failed to check existing organizations", err, map[string]any{
 				"user_id": userID.String(),
 			})
 			return nil, errors.Internal("Failed to validate organization limit")
@@ -82,7 +82,7 @@ func (s *Service) CreateOrganization(ctx context.Context, userID uuid.UUID, req 
 		// Check if subdomain is reserved
 		reserved, err := s.repo.IsSubdomainReserved(ctx, *req.Slug)
 		if err != nil {
-			logger.Error(ctx, "Failed to check if subdomain is reserved", err, map[string]interface{}{
+			logger.Error(ctx, "Failed to check if subdomain is reserved", err, map[string]any{
 				"slug": *req.Slug,
 			})
 			return nil, errors.Internal("Failed to validate subdomain")
@@ -95,7 +95,7 @@ func (s *Service) CreateOrganization(ctx context.Context, userID uuid.UUID, req 
 		// Check if subdomain is available (not already taken)
 		available, err := s.repo.IsSubdomainAvailable(ctx, *req.Slug)
 		if err != nil {
-			logger.Error(ctx, "Failed to check if subdomain is available", err, map[string]interface{}{
+			logger.Error(ctx, "Failed to check if subdomain is available", err, map[string]any{
 				"slug": *req.Slug,
 			})
 			return nil, errors.Internal("Failed to validate subdomain")
@@ -132,7 +132,7 @@ func (s *Service) CreateOrganization(ctx context.Context, userID uuid.UUID, req 
 		CreatedBy: pgtype.UUID{Bytes: userID, Valid: true},
 	}
 
-	logger.Info(ctx, "Creating organization with params", map[string]interface{}{
+	logger.Info(ctx, "Creating organization with params", map[string]any{
 		"user_id":    userID.String(),
 		"name":       params.Name,
 		"plan":       string(params.Plan),
@@ -142,7 +142,7 @@ func (s *Service) CreateOrganization(ctx context.Context, userID uuid.UUID, req 
 
 	org, err := s.repo.CreateOrganization(ctx, params)
 	if err != nil {
-		logger.Error(ctx, "Failed to create organization", err, map[string]interface{}{
+		logger.Error(ctx, "Failed to create organization", err, map[string]any{
 			"user_id": userID.String(),
 			"name":    req.Name,
 			"plan":    req.Plan,
@@ -154,7 +154,7 @@ func (s *Service) CreateOrganization(ctx context.Context, userID uuid.UUID, req 
 	// Note: The creator is automatically added as owner via database trigger
 	// See: on_organization_created trigger in organization_members migration
 
-	logger.Info(ctx, "Organization created successfully", map[string]interface{}{
+	logger.Info(ctx, "Organization created successfully", map[string]any{
 		"organization_id": uuid.UUID(org.ID.Bytes).String(),
 		"user_id":         userID.String(),
 		"plan":            req.Plan,
@@ -168,7 +168,7 @@ func (s *Service) GetOrganization(ctx context.Context, userID, orgID uuid.UUID) 
 	// Check if user is a member of the organization
 	isMember, err := s.repo.IsOrganizationMember(ctx, userID, orgID)
 	if err != nil {
-		logger.Error(ctx, "Failed to check organization membership", err, map[string]interface{}{
+		logger.Error(ctx, "Failed to check organization membership", err, map[string]any{
 			"user_id":         userID.String(),
 			"organization_id": orgID.String(),
 		})
@@ -181,7 +181,7 @@ func (s *Service) GetOrganization(ctx context.Context, userID, orgID uuid.UUID) 
 
 	org, err := s.repo.GetOrganizationByID(ctx, orgID)
 	if err != nil {
-		logger.Error(ctx, "Failed to get organization", err, map[string]interface{}{
+		logger.Error(ctx, "Failed to get organization", err, map[string]any{
 			"organization_id": orgID.String(),
 		})
 		return nil, errors.NotFound("Organization not found")
@@ -256,14 +256,14 @@ func (s *Service) UpdateOrganization(ctx context.Context, userID, orgID uuid.UUI
 
 	org, err := s.repo.UpdateOrganization(ctx, params)
 	if err != nil {
-		logger.Error(ctx, "Failed to update organization", err, map[string]interface{}{
+		logger.Error(ctx, "Failed to update organization", err, map[string]any{
 			"organization_id": orgID.String(),
 			"user_id":         userID.String(),
 		})
 		return nil, errors.Internal("Failed to update organization")
 	}
 
-	logger.Info(ctx, "Organization updated successfully", map[string]interface{}{
+	logger.Info(ctx, "Organization updated successfully", map[string]any{
 		"organization_id": orgID.String(),
 		"user_id":         userID.String(),
 	})
@@ -288,14 +288,14 @@ func (s *Service) DeleteOrganization(ctx context.Context, userID, orgID uuid.UUI
 
 	err = s.repo.SoftDeleteOrganization(ctx, orgID)
 	if err != nil {
-		logger.Error(ctx, "Failed to delete organization", err, map[string]interface{}{
+		logger.Error(ctx, "Failed to delete organization", err, map[string]any{
 			"organization_id": orgID.String(),
 			"user_id":         userID.String(),
 		})
 		return errors.Internal("Failed to delete organization")
 	}
 
-	logger.Info(ctx, "Organization deleted successfully", map[string]interface{}{
+	logger.Info(ctx, "Organization deleted successfully", map[string]any{
 		"organization_id": orgID.String(),
 		"user_id":         userID.String(),
 	})
@@ -307,7 +307,7 @@ func (s *Service) DeleteOrganization(ctx context.Context, userID, orgID uuid.UUI
 func (s *Service) ListUserOrganizations(ctx context.Context, userID uuid.UUID) ([]Organization, error) {
 	orgs, err := s.repo.ListUserOrganizations(ctx, userID)
 	if err != nil {
-		logger.Error(ctx, "Failed to list user organizations", err, map[string]interface{}{
+		logger.Error(ctx, "Failed to list user organizations", err, map[string]any{
 			"user_id": userID.String(),
 		})
 		return nil, errors.Internal("Failed to list organizations")
@@ -352,14 +352,14 @@ func toDomainOrganization(org *organizations.Organization) *Organization {
 		slug = &org.Slug.String
 	}
 
-	var settings map[string]interface{}
+	var settings map[string]any
 	if len(org.Settings) > 0 {
 		if err := json.Unmarshal(org.Settings, &settings); err != nil {
-			settings = make(map[string]interface{})
+			settings = make(map[string]any)
 		}
 	}
 	if settings == nil {
-		settings = make(map[string]interface{})
+		settings = make(map[string]any)
 	}
 
 	var deletedAt *time.Time

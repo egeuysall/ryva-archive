@@ -137,7 +137,7 @@ func main() {
 
 	// Start server in a goroutine
 	go func() {
-		logger.Info(ctx, "Server starting", map[string]interface{}{
+		logger.Info(ctx, "Server starting", map[string]any{
 			"port":        port,
 			"environment": getEnvironment(),
 		})

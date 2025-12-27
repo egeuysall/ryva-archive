@@ -18,8 +18,8 @@ type RepositoryInterface interface {
 	GetUserWithOrganizations(ctx context.Context, userID uuid.UUID) (*UserWithOrganizations, error)
 	UpdateUserProfile(ctx context.Context, userID uuid.UUID, fullName, avatarURL *string) (*User, error)
 	CompleteOnboarding(ctx context.Context, userID uuid.UUID) (*User, error)
-	GetUserPreferences(ctx context.Context, userID uuid.UUID) (map[string]interface{}, error)
-	UpdateUserPreferences(ctx context.Context, userID uuid.UUID, preferences map[string]interface{}) (*User, error)
+	GetUserPreferences(ctx context.Context, userID uuid.UUID) (map[string]any, error)
+	UpdateUserPreferences(ctx context.Context, userID uuid.UUID, preferences map[string]any) (*User, error)
 	UserExists(ctx context.Context, userID uuid.UUID) (bool, error)
 	UserExistsByEmail(ctx context.Context, email string) (bool, error)
 }
@@ -110,7 +110,7 @@ func (r *Repository) CompleteOnboarding(ctx context.Context, userID uuid.UUID) (
 }
 
 // GetUserPreferences retrieves a user's preferences
-func (r *Repository) GetUserPreferences(ctx context.Context, userID uuid.UUID) (map[string]interface{}, error) {
+func (r *Repository) GetUserPreferences(ctx context.Context, userID uuid.UUID) (map[string]any, error) {
 	prefsBytes, err := r.queries.GetUserPreferences(ctx, UUIDToPgUUID(userID))
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -123,7 +123,7 @@ func (r *Repository) GetUserPreferences(ctx context.Context, userID uuid.UUID) (
 }
 
 // UpdateUserPreferences updates a user's preferences
-func (r *Repository) UpdateUserPreferences(ctx context.Context, userID uuid.UUID, preferences map[string]interface{}) (*User, error) {
+func (r *Repository) UpdateUserPreferences(ctx context.Context, userID uuid.UUID, preferences map[string]any) (*User, error) {
 	prefsBytes, err := SerializePreferences(preferences)
 	if err != nil {
 		return nil, apperrors.InvalidInput("invalid preferences format").WithInternal(err)

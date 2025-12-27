@@ -16,7 +16,7 @@ type User struct {
 	FullName            *string
 	AvatarURL           *string
 	OnboardingCompleted bool
-	Preferences         map[string]interface{}
+	Preferences         map[string]any
 	CreatedAt           time.Time
 	UpdatedAt           time.Time
 }
@@ -65,14 +65,14 @@ func FromDB(dbUser *auth.User) (*User, error) {
 
 	// Parse preferences JSONB
 	if len(dbUser.Preferences) > 0 {
-		var prefs map[string]interface{}
+		var prefs map[string]any
 		if err := json.Unmarshal(dbUser.Preferences, &prefs); err == nil {
 			user.Preferences = prefs
 		} else {
-			user.Preferences = make(map[string]interface{})
+			user.Preferences = make(map[string]any)
 		}
 	} else {
-		user.Preferences = make(map[string]interface{})
+		user.Preferences = make(map[string]any)
 	}
 
 	// Convert timestamps
@@ -118,14 +118,14 @@ func FromDBWithOrganizations(dbRow *auth.GetUserWithOrganizationsRow) (*UserWith
 
 	// Parse preferences JSONB
 	if len(dbRow.Preferences) > 0 {
-		var prefs map[string]interface{}
+		var prefs map[string]any
 		if err := json.Unmarshal(dbRow.Preferences, &prefs); err == nil {
 			user.Preferences = prefs
 		} else {
-			user.Preferences = make(map[string]interface{})
+			user.Preferences = make(map[string]any)
 		}
 	} else {
-		user.Preferences = make(map[string]interface{})
+		user.Preferences = make(map[string]any)
 	}
 
 	// Convert timestamps
@@ -140,18 +140,18 @@ func FromDBWithOrganizations(dbRow *auth.GetUserWithOrganizationsRow) (*UserWith
 	// SQLc returns this as interface{} which could be []interface{} or []byte depending on the driver
 	if dbRow.Organizations != nil {
 		switch v := dbRow.Organizations.(type) {
-		case []interface{}:
+		case []any:
 			// Common with pgx
 			user.Organizations = make([]OrganizationMembership, 0, len(v))
 			for _, item := range v {
-				if orgMap, ok := item.(map[string]interface{}); ok {
+				if orgMap, ok := item.(map[string]any); ok {
 					membership := parseOrganizationMembership(orgMap)
 					user.Organizations = append(user.Organizations, membership)
 				}
 			}
 		case []byte:
 			// Fallback to []byte (JSON string)
-			var orgs []map[string]interface{}
+			var orgs []map[string]any
 			if err := json.Unmarshal(v, &orgs); err == nil {
 				user.Organizations = make([]OrganizationMembership, 0, len(orgs))
 				for _, org := range orgs {
@@ -170,7 +170,7 @@ func FromDBWithOrganizations(dbRow *auth.GetUserWithOrganizationsRow) (*UserWith
 }
 
 // parseOrganizationMembership converts a map to OrganizationMembership
-func parseOrganizationMembership(org map[string]interface{}) OrganizationMembership {
+func parseOrganizationMembership(org map[string]any) OrganizationMembership {
 	membership := OrganizationMembership{}
 
 	// Parse organization ID
@@ -228,7 +228,7 @@ func UUIDToPgUUID(id uuid.UUID) pgtype.UUID {
 }
 
 // SerializePreferences converts preferences map to JSON bytes
-func SerializePreferences(prefs map[string]interface{}) ([]byte, error) {
+func SerializePreferences(prefs map[string]any) ([]byte, error) {
 	if prefs == nil {
 		return []byte("{}"), nil
 	}

@@ -67,7 +67,7 @@ func (s *Service) Join(ctx context.Context, req JoinWaitlistRequest) (*Data, err
 	// Get position in queue
 	position, err := s.repo.Count(ctx)
 	if err != nil {
-		logger.Warn(ctx, "Failed to get waitlist position", map[string]interface{}{
+		logger.Warn(ctx, "Failed to get waitlist position", map[string]any{
 			"email": entry.Email,
 			"error": err.Error(),
 		})
@@ -82,7 +82,7 @@ func (s *Service) Join(ctx context.Context, req JoinWaitlistRequest) (*Data, err
 		}
 
 		if err := s.emailClient.AddToAudience(context.Background(), entry.Email, nameStr); err != nil {
-			logger.Error(context.Background(), "Failed to add to Resend audience", err, map[string]interface{}{
+			logger.Error(context.Background(), "Failed to add to Resend audience", err, map[string]any{
 				"email": entry.Email,
 			})
 		}

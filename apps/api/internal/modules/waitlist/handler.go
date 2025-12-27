@@ -28,27 +28,27 @@ func (h *Handler) Join(w http.ResponseWriter, r *http.Request) {
 
 	var req JoinWaitlistRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		logger.Warn(ctx, "Invalid request body", map[string]interface{}{
+		logger.Warn(ctx, "Invalid request body", map[string]any{
 			"error": err.Error(),
 		})
 		httputil.BadRequest(w, r, "Invalid request body")
 		return
 	}
 
-	logger.Info(ctx, "Waitlist join request", map[string]interface{}{
+	logger.Info(ctx, "Waitlist join request", map[string]any{
 		"email": req.Email,
 	})
 
 	resp, err := h.service.Join(ctx, req)
 	if err != nil {
-		logError(ctx, "Failed to join waitlist", err, map[string]interface{}{
+		logError(ctx, "Failed to join waitlist", err, map[string]any{
 			"email": req.Email,
 		})
 		httputil.RespondWithError(w, r, err)
 		return
 	}
 
-	logger.Info(ctx, "User successfully joined waitlist", map[string]interface{}{
+	logger.Info(ctx, "User successfully joined waitlist", map[string]any{
 		"email":    req.Email,
 		"position": resp.Position,
 	})
@@ -59,7 +59,7 @@ func (h *Handler) Join(w http.ResponseWriter, r *http.Request) {
 // Helper functions
 
 // logError logs an error with appropriate level
-func logError(ctx context.Context, message string, err error, fields map[string]interface{}) {
+func logError(ctx context.Context, message string, err error, fields map[string]any) {
 	if appErr, ok := errors.AsAppError(err); ok {
 		if appErr.StatusCode >= 500 {
 			logger.Error(ctx, message, err, fields)

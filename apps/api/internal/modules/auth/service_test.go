@@ -58,15 +58,15 @@ func (m *MockRepository) CompleteOnboarding(ctx context.Context, userID uuid.UUI
 	return args.Get(0).(*User), args.Error(1)
 }
 
-func (m *MockRepository) GetUserPreferences(ctx context.Context, userID uuid.UUID) (map[string]interface{}, error) {
+func (m *MockRepository) GetUserPreferences(ctx context.Context, userID uuid.UUID) (map[string]any, error) {
 	args := m.Called(ctx, userID)
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
 	}
-	return args.Get(0).(map[string]interface{}), args.Error(1)
+	return args.Get(0).(map[string]any), args.Error(1)
 }
 
-func (m *MockRepository) UpdateUserPreferences(ctx context.Context, userID uuid.UUID, preferences map[string]interface{}) (*User, error) {
+func (m *MockRepository) UpdateUserPreferences(ctx context.Context, userID uuid.UUID, preferences map[string]any) (*User, error) {
 	args := m.Called(ctx, userID, preferences)
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
@@ -111,7 +111,7 @@ func TestService_GetMe(t *testing.T) {
 					ID:                  userID,
 					Email:               "test@example.com",
 					OnboardingCompleted: true,
-					Preferences:         map[string]interface{}{},
+					Preferences:         map[string]any{},
 					CreatedAt:           now,
 					UpdatedAt:           now,
 				}, nil)
@@ -179,7 +179,7 @@ func TestService_GetMeWithOrganizations(t *testing.T) {
 						ID:                  userID,
 						Email:               "test@example.com",
 						OnboardingCompleted: true,
-						Preferences:         map[string]interface{}{},
+						Preferences:         map[string]any{},
 						CreatedAt:           now,
 						UpdatedAt:           now,
 					},
@@ -463,7 +463,7 @@ func TestService_GetPreferences(t *testing.T) {
 			name:   "success",
 			userID: userID,
 			setup: func(m *MockRepository) {
-				m.On("GetUserPreferences", ctx, userID).Return(map[string]interface{}{
+				m.On("GetUserPreferences", ctx, userID).Return(map[string]any{
 					"theme": "dark",
 				}, nil)
 			},
@@ -502,13 +502,13 @@ func TestService_UpdatePreferences(t *testing.T) {
 	userID := uuid.New()
 	now := time.Now()
 
-	validPrefs := map[string]interface{}{
+	validPrefs := map[string]any{
 		"theme":    "dark",
 		"language": "en",
 	}
 
-	nestedPrefs := map[string]interface{}{
-		"notifications": map[string]interface{}{
+	nestedPrefs := map[string]any{
+		"notifications": map[string]any{
 			"email": true,
 			"push":  false,
 		},
@@ -558,13 +558,13 @@ func TestService_UpdatePreferences(t *testing.T) {
 			name:   "success - empty preferences",
 			userID: userID,
 			req: UpdatePreferencesRequest{
-				Preferences: map[string]interface{}{},
+				Preferences: map[string]any{},
 			},
 			setup: func(m *MockRepository) {
-				m.On("UpdateUserPreferences", ctx, userID, map[string]interface{}{}).Return(&User{
+				m.On("UpdateUserPreferences", ctx, userID, map[string]any{}).Return(&User{
 					ID:          userID,
 					Email:       "test@example.com",
-					Preferences: map[string]interface{}{},
+					Preferences: map[string]any{},
 					UpdatedAt:   now,
 				}, nil)
 			},
@@ -617,12 +617,12 @@ func TestService_UpdatePreferences(t *testing.T) {
 func TestValidatePreferences(t *testing.T) {
 	tests := []struct {
 		name    string
-		prefs   map[string]interface{}
+		prefs   map[string]any
 		wantErr bool
 	}{
 		{
 			name: "valid - simple types",
-			prefs: map[string]interface{}{
+			prefs: map[string]any{
 				"theme":    "dark",
 				"language": "en",
 				"fontSize": 14,
@@ -632,8 +632,8 @@ func TestValidatePreferences(t *testing.T) {
 		},
 		{
 			name: "valid - nested object",
-			prefs: map[string]interface{}{
-				"notifications": map[string]interface{}{
+			prefs: map[string]any{
+				"notifications": map[string]any{
 					"email": true,
 					"push":  false,
 				},
@@ -642,21 +642,21 @@ func TestValidatePreferences(t *testing.T) {
 		},
 		{
 			name: "valid - array",
-			prefs: map[string]interface{}{
-				"tags": []interface{}{"tag1", "tag2"},
+			prefs: map[string]any{
+				"tags": []any{"tag1", "tag2"},
 			},
 			wantErr: false,
 		},
 		{
 			name: "valid - null value",
-			prefs: map[string]interface{}{
+			prefs: map[string]any{
 				"theme": nil,
 			},
 			wantErr: false,
 		},
 		{
 			name: "valid - numbers",
-			prefs: map[string]interface{}{
+			prefs: map[string]any{
 				"int":   42,
 				"float": 3.14,
 			},
@@ -664,7 +664,7 @@ func TestValidatePreferences(t *testing.T) {
 		},
 		{
 			name:    "valid - empty map",
-			prefs:   map[string]interface{}{},
+			prefs:   map[string]any{},
 			wantErr: false,
 		},
 	}

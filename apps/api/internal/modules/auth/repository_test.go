@@ -81,7 +81,7 @@ func TestStringToPgTextConversion(t *testing.T) {
 func TestSerializePreferencesEdgeCases(t *testing.T) {
 	tests := []struct {
 		name    string
-		prefs   map[string]interface{}
+		prefs   map[string]any
 		wantErr bool
 	}{
 		{
@@ -91,14 +91,14 @@ func TestSerializePreferencesEdgeCases(t *testing.T) {
 		},
 		{
 			name:    "empty map",
-			prefs:   map[string]interface{}{},
+			prefs:   map[string]any{},
 			wantErr: false,
 		},
 		{
 			name: "complex nested structure",
-			prefs: map[string]interface{}{
-				"level1": map[string]interface{}{
-					"level2": map[string]interface{}{
+			prefs: map[string]any{
+				"level1": map[string]any{
+					"level2": map[string]any{
 						"level3": "value",
 					},
 				},
@@ -107,14 +107,14 @@ func TestSerializePreferencesEdgeCases(t *testing.T) {
 		},
 		{
 			name: "mixed types",
-			prefs: map[string]interface{}{
+			prefs: map[string]any{
 				"string": "value",
 				"int":    42,
 				"float":  3.14,
 				"bool":   true,
 				"null":   nil,
-				"array":  []interface{}{1, 2, 3},
-				"object": map[string]interface{}{"nested": true},
+				"array":  []any{1, 2, 3},
+				"object": map[string]any{"nested": true},
 			},
 			wantErr: false,
 		},
@@ -146,34 +146,34 @@ func TestParsePreferencesEdgeCases(t *testing.T) {
 	tests := []struct {
 		name     string
 		input    []byte
-		expected map[string]interface{}
+		expected map[string]any
 	}{
 		{
 			name:     "nil bytes",
 			input:    nil,
-			expected: map[string]interface{}{},
+			expected: map[string]any{},
 		},
 		{
 			name:     "empty bytes",
 			input:    []byte{},
-			expected: map[string]interface{}{},
+			expected: map[string]any{},
 		},
 		{
 			name:     "invalid JSON",
 			input:    []byte("{invalid}"),
-			expected: map[string]interface{}{},
+			expected: map[string]any{},
 		},
 		{
 			name:  "valid JSON",
 			input: []byte(`{"theme":"dark"}`),
-			expected: map[string]interface{}{
+			expected: map[string]any{
 				"theme": "dark",
 			},
 		},
 		{
 			name:     "empty JSON object",
 			input:    []byte(`{}`),
-			expected: map[string]interface{}{},
+			expected: map[string]any{},
 		},
 	}
 

@@ -58,7 +58,7 @@ func TestFromDB(t *testing.T) {
 				FullName:            &testName,
 				AvatarURL:           &testAvatar,
 				OnboardingCompleted: true,
-				Preferences: map[string]interface{}{
+				Preferences: map[string]any{
 					"theme":    "dark",
 					"language": "en",
 				},
@@ -94,7 +94,7 @@ func TestFromDB(t *testing.T) {
 				FullName:            nil,
 				AvatarURL:           nil,
 				OnboardingCompleted: false,
-				Preferences:         map[string]interface{}{},
+				Preferences:         map[string]any{},
 				CreatedAt:           now,
 				UpdatedAt:           now,
 			},
@@ -123,7 +123,7 @@ func TestFromDB(t *testing.T) {
 				ID:                  testID,
 				Email:               testEmail,
 				OnboardingCompleted: false,
-				Preferences:         map[string]interface{}{},
+				Preferences:         map[string]any{},
 				CreatedAt:           now,
 				UpdatedAt:           now,
 			},
@@ -152,7 +152,7 @@ func TestFromDB(t *testing.T) {
 				ID:                  testID,
 				Email:               testEmail,
 				OnboardingCompleted: false,
-				Preferences:         map[string]interface{}{},
+				Preferences:         map[string]any{},
 				CreatedAt:           now,
 				UpdatedAt:           now,
 			},
@@ -187,7 +187,7 @@ func TestFromDBWithOrganizations(t *testing.T) {
 	testEmail := "test@example.com"
 	now := time.Now()
 
-	orgsJSON := []map[string]interface{}{
+	orgsJSON := []map[string]any{
 		{
 			"organization_id":   orgID1.String(),
 			"organization_name": "Org 1",
@@ -342,12 +342,12 @@ func TestUUIDToPgUUID(t *testing.T) {
 func TestSerializePreferences(t *testing.T) {
 	tests := []struct {
 		name    string
-		prefs   map[string]interface{}
+		prefs   map[string]any
 		wantErr bool
 	}{
 		{
 			name: "valid preferences",
-			prefs: map[string]interface{}{
+			prefs: map[string]any{
 				"theme":    "dark",
 				"language": "en",
 			},
@@ -360,13 +360,13 @@ func TestSerializePreferences(t *testing.T) {
 		},
 		{
 			name:    "empty preferences",
-			prefs:   map[string]interface{}{},
+			prefs:   map[string]any{},
 			wantErr: false,
 		},
 		{
 			name: "nested preferences",
-			prefs: map[string]interface{}{
-				"notifications": map[string]interface{}{
+			prefs: map[string]any{
+				"notifications": map[string]any{
 					"email": true,
 					"push":  false,
 				},
@@ -386,7 +386,7 @@ func TestSerializePreferences(t *testing.T) {
 			assert.NotNil(t, got)
 
 			// Verify it's valid JSON
-			var result map[string]interface{}
+			var result map[string]any
 			err = json.Unmarshal(got, &result)
 			require.NoError(t, err)
 		})
@@ -400,12 +400,12 @@ func TestParseOrganizationMembership(t *testing.T) {
 
 	tests := []struct {
 		name  string
-		input map[string]interface{}
+		input map[string]any
 		want  OrganizationMembership
 	}{
 		{
 			name: "complete membership",
-			input: map[string]interface{}{
+			input: map[string]any{
 				"organization_id":   orgID.String(),
 				"organization_name": "Test Org",
 				"organization_slug": slug,
@@ -424,7 +424,7 @@ func TestParseOrganizationMembership(t *testing.T) {
 		},
 		{
 			name: "membership without slug",
-			input: map[string]interface{}{
+			input: map[string]any{
 				"organization_id":   orgID.String(),
 				"organization_name": "Test Org",
 				"organization_slug": nil,
