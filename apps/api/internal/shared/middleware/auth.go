@@ -52,14 +52,14 @@ type SupabaseJWK struct {
 
 // SupabaseClaims represents the claims in a Supabase JWT
 type SupabaseClaims struct {
-	Sub   string                 `json:"sub"`
-	Email string                 `json:"email"`
-	Role  string                 `json:"role"`
-	Aud   string                 `json:"aud"`
-	Exp   int64                  `json:"exp"`
-	Iat   int64                  `json:"iat"`
-	Iss   string                 `json:"iss"`
-	Data  map[string]interface{} `json:"app_metadata,omitempty"`
+	Sub   string         `json:"sub"`
+	Email string         `json:"email"`
+	Role  string         `json:"role"`
+	Aud   string         `json:"aud"`
+	Exp   int64          `json:"exp"`
+	Iat   int64          `json:"iat"`
+	Iss   string         `json:"iss"`
+	Data  map[string]any `json:"app_metadata,omitempty"`
 	jwt.RegisteredClaims
 }
 
@@ -98,7 +98,7 @@ func RequireAuth(config AuthConfig) func(http.Handler) http.Handler {
 			// Extract token from Authorization header
 			authHeader := r.Header.Get("Authorization")
 			if authHeader == "" {
-				logger.Warn(ctx, "Missing authorization header", map[string]interface{}{
+				logger.Warn(ctx, "Missing authorization header", map[string]any{
 					"path":   r.URL.Path,
 					"method": r.Method,
 				})
@@ -109,7 +109,7 @@ func RequireAuth(config AuthConfig) func(http.Handler) http.Handler {
 			// Parse Bearer token
 			parts := strings.Split(authHeader, " ")
 			if len(parts) != 2 || parts[0] != "Bearer" {
-				logger.Warn(ctx, "Invalid authorization header format", map[string]interface{}{
+				logger.Warn(ctx, "Invalid authorization header format", map[string]any{
 					"path":   r.URL.Path,
 					"method": r.Method,
 				})
@@ -122,7 +122,7 @@ func RequireAuth(config AuthConfig) func(http.Handler) http.Handler {
 			// Validate token and extract claims
 			claims, err := validateSupabaseToken(tokenString, config)
 			if err != nil {
-				logger.Warn(ctx, "Token validation failed", map[string]interface{}{
+				logger.Warn(ctx, "Token validation failed", map[string]any{
 					"error":  err.Error(),
 					"path":   r.URL.Path,
 					"method": r.Method,
@@ -135,7 +135,7 @@ func RequireAuth(config AuthConfig) func(http.Handler) http.Handler {
 			ctx = context.WithValue(ctx, UserIDKey, claims.Sub)
 			ctx = context.WithValue(ctx, UserEmailKey, claims.Email)
 
-			logger.Info(ctx, "User authenticated successfully", map[string]interface{}{
+			logger.Info(ctx, "User authenticated successfully", map[string]any{
 				"user_id": claims.Sub,
 				"email":   claims.Email,
 				"path":    r.URL.Path,
@@ -188,7 +188,7 @@ func OptionalAuth(config AuthConfig) func(http.Handler) http.Handler {
 // validateSupabaseToken validates a Supabase JWT token
 func validateSupabaseToken(tokenString string, config AuthConfig) (*SupabaseClaims, error) {
 	// Parse token
-	token, err := jwt.ParseWithClaims(tokenString, &SupabaseClaims{}, func(token *jwt.Token) (interface{}, error) {
+	token, err := jwt.ParseWithClaims(tokenString, &SupabaseClaims{}, func(token *jwt.Token) (any, error) {
 		// Verify signing method
 		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
 			if _, rsaOk := token.Method.(*jwt.SigningMethodRSA); !rsaOk {

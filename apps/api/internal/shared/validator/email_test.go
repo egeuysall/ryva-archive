@@ -390,24 +390,24 @@ func TestEmail_Normalization(t *testing.T) {
 
 func BenchmarkEmail_Valid(b *testing.B) {
 	email := "user@example.com"
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+
+	for b.Loop() {
 		_, _ = Email(email)
 	}
 }
 
 func BenchmarkEmail_Invalid(b *testing.B) {
 	email := "invalid-email"
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+
+	for b.Loop() {
 		_, _ = Email(email)
 	}
 }
 
 func BenchmarkIsValidEmail(b *testing.B) {
 	email := "user@example.com"
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+
+	for b.Loop() {
 		_ = IsValidEmail(email)
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"strings"
 
 	"github.com/go-chi/chi/v5/middleware"
 )
@@ -23,14 +24,14 @@ func New() *Logger {
 }
 
 // Info logs an informational message
-func (l *Logger) Info(ctx context.Context, message string, fields map[string]interface{}) {
+func (l *Logger) Info(ctx context.Context, message string, fields map[string]any) {
 	l.logWithContext(ctx, "INFO", message, fields)
 }
 
 // Error logs an error message
-func (l *Logger) Error(ctx context.Context, message string, err error, fields map[string]interface{}) {
+func (l *Logger) Error(ctx context.Context, message string, err error, fields map[string]any) {
 	if fields == nil {
-		fields = make(map[string]interface{})
+		fields = make(map[string]any)
 	}
 	if err != nil {
 		fields["error"] = err.Error()
@@ -39,37 +40,38 @@ func (l *Logger) Error(ctx context.Context, message string, err error, fields ma
 }
 
 // Warn logs a warning message
-func (l *Logger) Warn(ctx context.Context, message string, fields map[string]interface{}) {
+func (l *Logger) Warn(ctx context.Context, message string, fields map[string]any) {
 	l.logWithContext(ctx, "WARN", message, fields)
 }
 
 // Debug logs a debug message
-func (l *Logger) Debug(ctx context.Context, message string, fields map[string]interface{}) {
+func (l *Logger) Debug(ctx context.Context, message string, fields map[string]any) {
 	l.logWithContext(ctx, "DEBUG", message, fields)
 }
 
 // logWithContext logs a message with context information
-func (l *Logger) logWithContext(ctx context.Context, level, message string, fields map[string]interface{}) {
+func (l *Logger) logWithContext(ctx context.Context, level, message string, fields map[string]any) {
 	requestID := middleware.GetReqID(ctx)
 
-	logMsg := "[" + level + "]"
+	var logMsg strings.Builder
+	logMsg.WriteString("[" + level + "]")
 	if requestID != "" {
-		logMsg += " [request_id=" + requestID + "]"
+		logMsg.WriteString(" [request_id=" + requestID + "]")
 	}
-	logMsg += " " + message
+	logMsg.WriteString(" " + message)
 
 	if len(fields) > 0 {
-		logMsg += " |"
+		logMsg.WriteString(" |")
 		for k, v := range fields {
-			logMsg += " " + k + "=" + formatValue(v)
+			logMsg.WriteString(" " + k + "=" + formatValue(v))
 		}
 	}
 
-	l.Println(logMsg)
+	l.Println(logMsg.String())
 }
 
 // formatValue formats a value for logging
-func formatValue(v interface{}) string {
+func formatValue(v any) string {
 	switch val := v.(type) {
 	case string:
 		return val
@@ -94,21 +96,21 @@ func formatValue(v interface{}) string {
 var defaultLogger = New()
 
 // Info logs an informational message using the default logger
-func Info(ctx context.Context, message string, fields map[string]interface{}) {
+func Info(ctx context.Context, message string, fields map[string]any) {
 	defaultLogger.Info(ctx, message, fields)
 }
 
 // Error logs an error message using the default logger
-func Error(ctx context.Context, message string, err error, fields map[string]interface{}) {
+func Error(ctx context.Context, message string, err error, fields map[string]any) {
 	defaultLogger.Error(ctx, message, err, fields)
 }
 
 // Warn logs a warning message using the default logger
-func Warn(ctx context.Context, message string, fields map[string]interface{}) {
+func Warn(ctx context.Context, message string, fields map[string]any) {
 	defaultLogger.Warn(ctx, message, fields)
 }
 
 // Debug logs a debug message using the default logger
-func Debug(ctx context.Context, message string, fields map[string]interface{}) {
+func Debug(ctx context.Context, message string, fields map[string]any) {
 	defaultLogger.Debug(ctx, message, fields)
 }

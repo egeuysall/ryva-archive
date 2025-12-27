@@ -13,17 +13,17 @@ import (
 
 // APIResponse represents the standardized API response structure
 type APIResponse struct {
-	Data    interface{} `json:"data,omitempty"`
-	Error   *APIError   `json:"error,omitempty"`
-	Meta    *Meta       `json:"meta,omitempty"`
-	Success bool        `json:"success"`
+	Data    any       `json:"data,omitempty"`
+	Error   *APIError `json:"error,omitempty"`
+	Meta    *Meta     `json:"meta,omitempty"`
+	Success bool      `json:"success"`
 }
 
 // APIError represents error details in the response
 type APIError struct {
-	Details map[string]interface{} `json:"details,omitempty"`
-	Code    string                 `json:"code"`
-	Message string                 `json:"message"`
+	Details map[string]any `json:"details,omitempty"`
+	Code    string         `json:"code"`
+	Message string         `json:"message"`
 }
 
 // Meta represents metadata in the response
@@ -33,7 +33,7 @@ type Meta struct {
 }
 
 // JSON writes a standardized JSON response with metadata
-func JSON(w http.ResponseWriter, r *http.Request, statusCode int, data interface{}) {
+func JSON(w http.ResponseWriter, r *http.Request, statusCode int, data any) {
 	response := APIResponse{
 		Success: statusCode >= 200 && statusCode < 300,
 		Data:    data,
@@ -74,17 +74,17 @@ func Error(w http.ResponseWriter, r *http.Request, statusCode int, code, message
 }
 
 // Success writes a 200 OK success response
-func Success(w http.ResponseWriter, r *http.Request, data interface{}) {
+func Success(w http.ResponseWriter, r *http.Request, data any) {
 	JSON(w, r, http.StatusOK, data)
 }
 
 // OK is an alias for Success - writes a 200 OK success response
-func OK(w http.ResponseWriter, r *http.Request, data interface{}) {
+func OK(w http.ResponseWriter, r *http.Request, data any) {
 	Success(w, r, data)
 }
 
 // Created writes a 201 Created response
-func Created(w http.ResponseWriter, r *http.Request, data interface{}) {
+func Created(w http.ResponseWriter, r *http.Request, data any) {
 	JSON(w, r, http.StatusCreated, data)
 }
 

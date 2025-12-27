@@ -39,7 +39,7 @@ func (h *Handler) CreateOrganization(w http.ResponseWriter, r *http.Request) {
 
 	var req CreateOrganizationRequest
 	if decodeErr := json.NewDecoder(r.Body).Decode(&req); decodeErr != nil {
-		logger.Warn(ctx, "Invalid request body", map[string]interface{}{
+		logger.Warn(ctx, "Invalid request body", map[string]any{
 			"error":   decodeErr.Error(),
 			"user_id": userID.String(),
 		})
@@ -47,7 +47,7 @@ func (h *Handler) CreateOrganization(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	logger.Info(ctx, "Create organization request", map[string]interface{}{
+	logger.Info(ctx, "Create organization request", map[string]any{
 		"user_id": userID.String(),
 		"name":    req.Name,
 		"plan":    req.Plan,
@@ -55,7 +55,7 @@ func (h *Handler) CreateOrganization(w http.ResponseWriter, r *http.Request) {
 
 	org, err := h.service.CreateOrganization(ctx, userID, req)
 	if err != nil {
-		logError(ctx, "Failed to create organization", err, map[string]interface{}{
+		logError(ctx, "Failed to create organization", err, map[string]any{
 			"user_id": userID.String(),
 			"name":    req.Name,
 		})
@@ -65,7 +65,7 @@ func (h *Handler) CreateOrganization(w http.ResponseWriter, r *http.Request) {
 
 	resp := toCreateOrganizationResponse(org)
 
-	logger.Info(ctx, "Successfully created organization", map[string]interface{}{
+	logger.Info(ctx, "Successfully created organization", map[string]any{
 		"organization_id": org.ID.String(),
 		"user_id":         userID.String(),
 	})
@@ -90,14 +90,14 @@ func (h *Handler) GetOrganization(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	logger.Info(ctx, "Get organization request", map[string]interface{}{
+	logger.Info(ctx, "Get organization request", map[string]any{
 		"user_id":         userID.String(),
 		"organization_id": orgID.String(),
 	})
 
 	org, err := h.service.GetOrganization(ctx, userID, orgID)
 	if err != nil {
-		logError(ctx, "Failed to get organization", err, map[string]interface{}{
+		logError(ctx, "Failed to get organization", err, map[string]any{
 			"user_id":         userID.String(),
 			"organization_id": orgID.String(),
 		})
@@ -107,7 +107,7 @@ func (h *Handler) GetOrganization(w http.ResponseWriter, r *http.Request) {
 
 	resp := toGetOrganizationResponse(org)
 
-	logger.Info(ctx, "Successfully retrieved organization", map[string]interface{}{
+	logger.Info(ctx, "Successfully retrieved organization", map[string]any{
 		"organization_id": orgID.String(),
 		"user_id":         userID.String(),
 	})
@@ -134,7 +134,7 @@ func (h *Handler) UpdateOrganization(w http.ResponseWriter, r *http.Request) {
 
 	var req UpdateOrganizationRequest
 	if decodeErr := json.NewDecoder(r.Body).Decode(&req); decodeErr != nil {
-		logger.Warn(ctx, "Invalid request body", map[string]interface{}{
+		logger.Warn(ctx, "Invalid request body", map[string]any{
 			"error":           decodeErr.Error(),
 			"user_id":         userID.String(),
 			"organization_id": orgID.String(),
@@ -143,14 +143,14 @@ func (h *Handler) UpdateOrganization(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	logger.Info(ctx, "Update organization request", map[string]interface{}{
+	logger.Info(ctx, "Update organization request", map[string]any{
 		"user_id":         userID.String(),
 		"organization_id": orgID.String(),
 	})
 
 	org, err := h.service.UpdateOrganization(ctx, userID, orgID, req)
 	if err != nil {
-		logError(ctx, "Failed to update organization", err, map[string]interface{}{
+		logError(ctx, "Failed to update organization", err, map[string]any{
 			"user_id":         userID.String(),
 			"organization_id": orgID.String(),
 		})
@@ -160,7 +160,7 @@ func (h *Handler) UpdateOrganization(w http.ResponseWriter, r *http.Request) {
 
 	resp := toGetOrganizationResponse(org)
 
-	logger.Info(ctx, "Successfully updated organization", map[string]interface{}{
+	logger.Info(ctx, "Successfully updated organization", map[string]any{
 		"organization_id": orgID.String(),
 		"user_id":         userID.String(),
 	})
@@ -185,14 +185,14 @@ func (h *Handler) DeleteOrganization(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	logger.Info(ctx, "Delete organization request", map[string]interface{}{
+	logger.Info(ctx, "Delete organization request", map[string]any{
 		"user_id":         userID.String(),
 		"organization_id": orgID.String(),
 	})
 
 	err = h.service.DeleteOrganization(ctx, userID, orgID)
 	if err != nil {
-		logError(ctx, "Failed to delete organization", err, map[string]interface{}{
+		logError(ctx, "Failed to delete organization", err, map[string]any{
 			"user_id":         userID.String(),
 			"organization_id": orgID.String(),
 		})
@@ -200,7 +200,7 @@ func (h *Handler) DeleteOrganization(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	logger.Info(ctx, "Successfully deleted organization", map[string]interface{}{
+	logger.Info(ctx, "Successfully deleted organization", map[string]any{
 		"organization_id": orgID.String(),
 		"user_id":         userID.String(),
 	})
@@ -218,13 +218,13 @@ func (h *Handler) ListUserOrganizations(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	logger.Info(ctx, "List user organizations request", map[string]interface{}{
+	logger.Info(ctx, "List user organizations request", map[string]any{
 		"user_id": userID.String(),
 	})
 
 	orgs, err := h.service.ListUserOrganizations(ctx, userID)
 	if err != nil {
-		logError(ctx, "Failed to list organizations", err, map[string]interface{}{
+		logError(ctx, "Failed to list organizations", err, map[string]any{
 			"user_id": userID.String(),
 		})
 		httputil.RespondWithError(w, r, err)
@@ -236,7 +236,7 @@ func (h *Handler) ListUserOrganizations(w http.ResponseWriter, r *http.Request) 
 		resp[i] = *toGetOrganizationResponse(&orgs[i])
 	}
 
-	logger.Info(ctx, "Successfully listed organizations", map[string]interface{}{
+	logger.Info(ctx, "Successfully listed organizations", map[string]any{
 		"user_id": userID.String(),
 		"count":   len(orgs),
 	})
@@ -246,7 +246,7 @@ func (h *Handler) ListUserOrganizations(w http.ResponseWriter, r *http.Request) 
 
 // Helper functions
 
-func logError(ctx context.Context, message string, err error, fields map[string]interface{}) {
+func logError(ctx context.Context, message string, err error, fields map[string]any) {
 	if appErr, ok := errors.AsAppError(err); ok {
 		if appErr.StatusCode >= 500 {
 			logger.Error(ctx, message, err, fields)

@@ -108,7 +108,7 @@ func (s *Service) CompleteOnboarding(ctx context.Context, userID uuid.UUID) (*Us
 }
 
 // GetPreferences retrieves a user's preferences
-func (s *Service) GetPreferences(ctx context.Context, userID uuid.UUID) (map[string]interface{}, error) {
+func (s *Service) GetPreferences(ctx context.Context, userID uuid.UUID) (map[string]any, error) {
 	prefs, err := s.repo.GetUserPreferences(ctx, userID)
 	if err != nil {
 		return nil, err
@@ -139,7 +139,7 @@ func (s *Service) UpdatePreferences(ctx context.Context, userID uuid.UUID, req U
 }
 
 // validatePreferences validates the preferences structure
-func validatePreferences(prefs map[string]interface{}) error {
+func validatePreferences(prefs map[string]any) error {
 	// Check for common preference keys and validate their types
 	validKeys := map[string]bool{
 		"theme":               true,
@@ -158,12 +158,12 @@ func validatePreferences(prefs map[string]interface{}) error {
 		switch v := value.(type) {
 		case string, int, int64, float64, bool, nil:
 			// Valid primitive types
-		case map[string]interface{}:
+		case map[string]any:
 			// Nested object - recursively validate
 			if err := validatePreferences(v); err != nil {
 				return err
 			}
-		case []interface{}:
+		case []any:
 			// Arrays are allowed
 		default:
 			return apperrors.InvalidInput("preferences contain invalid data types")

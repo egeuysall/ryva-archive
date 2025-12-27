@@ -10,7 +10,7 @@ type GetMeResponse struct {
 	FullName            *string                     `json:"full_name"`
 	AvatarURL           *string                     `json:"avatar_url"`
 	OnboardingCompleted bool                        `json:"onboarding_completed"`
-	Preferences         map[string]interface{}      `json:"preferences"`
+	Preferences         map[string]any              `json:"preferences"`
 	CreatedAt           string                      `json:"created_at"`
 	UpdatedAt           string                      `json:"updated_at"`
 	Organizations       []OrganizationMembershipDTO `json:"organizations"`
@@ -51,19 +51,19 @@ type CompleteOnboardingResponse struct {
 
 // UpdatePreferencesRequest represents the request to update user preferences
 type UpdatePreferencesRequest struct {
-	Preferences map[string]interface{} `json:"preferences"`
+	Preferences map[string]any `json:"preferences"`
 }
 
 // GetPreferencesResponse represents the user preferences response
 type GetPreferencesResponse struct {
-	Preferences map[string]interface{} `json:"preferences"`
+	Preferences map[string]any `json:"preferences"`
 }
 
 // UpdatePreferencesResponse represents the response after updating preferences
 type UpdatePreferencesResponse struct {
-	ID          string                 `json:"id"`
-	Preferences map[string]interface{} `json:"preferences"`
-	UpdatedAt   string                 `json:"updated_at"`
+	ID          string         `json:"id"`
+	Preferences map[string]any `json:"preferences"`
+	UpdatedAt   string         `json:"updated_at"`
 }
 
 // MessageResponse represents a simple message response
@@ -72,14 +72,14 @@ type MessageResponse struct {
 }
 
 // ParsePreferences safely parses JSONB preferences
-func ParsePreferences(prefsBytes []byte) map[string]interface{} {
+func ParsePreferences(prefsBytes []byte) map[string]any {
 	if len(prefsBytes) == 0 {
-		return make(map[string]interface{})
+		return make(map[string]any)
 	}
 
-	var prefs map[string]interface{}
+	var prefs map[string]any
 	if err := json.Unmarshal(prefsBytes, &prefs); err != nil {
-		return make(map[string]interface{})
+		return make(map[string]any)
 	}
 
 	return prefs

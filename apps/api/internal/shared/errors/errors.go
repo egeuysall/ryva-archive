@@ -55,7 +55,7 @@ const (
 // AppError represents a structured application error
 type AppError struct {
 	Internal   error
-	Details    map[string]interface{}
+	Details    map[string]any
 	Code       ErrorCode
 	Message    string
 	StatusCode int
@@ -75,9 +75,9 @@ func (e *AppError) Unwrap() error {
 }
 
 // WithDetails adds additional context to the error
-func (e *AppError) WithDetails(key string, value interface{}) *AppError {
+func (e *AppError) WithDetails(key string, value any) *AppError {
 	if e.Details == nil {
-		e.Details = make(map[string]interface{})
+		e.Details = make(map[string]any)
 	}
 	e.Details[key] = value
 	return e

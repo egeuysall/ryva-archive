@@ -31,21 +31,21 @@ func (h *Handler) GetMe(w http.ResponseWriter, r *http.Request) {
 	// Extract user ID from context (set by auth middleware)
 	userID, err := appcontext.GetUserID(ctx)
 	if err != nil {
-		logger.Warn(ctx, "Failed to extract user ID from context", map[string]interface{}{
+		logger.Warn(ctx, "Failed to extract user ID from context", map[string]any{
 			"error": err.Error(),
 		})
 		httputil.RespondWithError(w, r, err)
 		return
 	}
 
-	logger.Info(ctx, "Get me request", map[string]interface{}{
+	logger.Info(ctx, "Get me request", map[string]any{
 		"user_id": userID.String(),
 	})
 
 	// Get user with organizations
 	user, err := h.service.GetMeWithOrganizations(ctx, userID)
 	if err != nil {
-		logError(ctx, "Failed to get user", err, map[string]interface{}{
+		logError(ctx, "Failed to get user", err, map[string]any{
 			"user_id": userID.String(),
 		})
 		httputil.RespondWithError(w, r, err)
@@ -55,7 +55,7 @@ func (h *Handler) GetMe(w http.ResponseWriter, r *http.Request) {
 	// Convert to response
 	resp := toGetMeResponse(user)
 
-	logger.Info(ctx, "Successfully retrieved user profile", map[string]interface{}{
+	logger.Info(ctx, "Successfully retrieved user profile", map[string]any{
 		"user_id": userID.String(),
 	})
 
@@ -76,7 +76,7 @@ func (h *Handler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 
 	var req UpdateProfileRequest
 	if decodeErr := json.NewDecoder(r.Body).Decode(&req); decodeErr != nil {
-		logger.Warn(ctx, "Invalid request body", map[string]interface{}{
+		logger.Warn(ctx, "Invalid request body", map[string]any{
 			"error":   decodeErr.Error(),
 			"user_id": userID.String(),
 		})
@@ -84,13 +84,13 @@ func (h *Handler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	logger.Info(ctx, "Update profile request", map[string]interface{}{
+	logger.Info(ctx, "Update profile request", map[string]any{
 		"user_id": userID.String(),
 	})
 
 	user, err := h.service.UpdateProfile(ctx, userID, req)
 	if err != nil {
-		logError(ctx, "Failed to update profile", err, map[string]interface{}{
+		logError(ctx, "Failed to update profile", err, map[string]any{
 			"user_id": userID.String(),
 		})
 		httputil.RespondWithError(w, r, err)
@@ -99,7 +99,7 @@ func (h *Handler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 
 	resp := toUpdateProfileResponse(user)
 
-	logger.Info(ctx, "Successfully updated user profile", map[string]interface{}{
+	logger.Info(ctx, "Successfully updated user profile", map[string]any{
 		"user_id": userID.String(),
 	})
 
@@ -116,13 +116,13 @@ func (h *Handler) CompleteOnboarding(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	logger.Info(ctx, "Complete onboarding request", map[string]interface{}{
+	logger.Info(ctx, "Complete onboarding request", map[string]any{
 		"user_id": userID.String(),
 	})
 
 	user, err := h.service.CompleteOnboarding(ctx, userID)
 	if err != nil {
-		logError(ctx, "Failed to complete onboarding", err, map[string]interface{}{
+		logError(ctx, "Failed to complete onboarding", err, map[string]any{
 			"user_id": userID.String(),
 		})
 		httputil.RespondWithError(w, r, err)
@@ -131,7 +131,7 @@ func (h *Handler) CompleteOnboarding(w http.ResponseWriter, r *http.Request) {
 
 	resp := toCompleteOnboardingResponse(user)
 
-	logger.Info(ctx, "Successfully completed onboarding", map[string]interface{}{
+	logger.Info(ctx, "Successfully completed onboarding", map[string]any{
 		"user_id": userID.String(),
 	})
 
@@ -148,13 +148,13 @@ func (h *Handler) GetPreferences(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	logger.Info(ctx, "Get preferences request", map[string]interface{}{
+	logger.Info(ctx, "Get preferences request", map[string]any{
 		"user_id": userID.String(),
 	})
 
 	prefs, err := h.service.GetPreferences(ctx, userID)
 	if err != nil {
-		logError(ctx, "Failed to get preferences", err, map[string]interface{}{
+		logError(ctx, "Failed to get preferences", err, map[string]any{
 			"user_id": userID.String(),
 		})
 		httputil.RespondWithError(w, r, err)
@@ -165,7 +165,7 @@ func (h *Handler) GetPreferences(w http.ResponseWriter, r *http.Request) {
 		Preferences: prefs,
 	}
 
-	logger.Info(ctx, "Successfully retrieved preferences", map[string]interface{}{
+	logger.Info(ctx, "Successfully retrieved preferences", map[string]any{
 		"user_id": userID.String(),
 	})
 
@@ -186,7 +186,7 @@ func (h *Handler) UpdatePreferences(w http.ResponseWriter, r *http.Request) {
 
 	var req UpdatePreferencesRequest
 	if decodeErr := json.NewDecoder(r.Body).Decode(&req); decodeErr != nil {
-		logger.Warn(ctx, "Invalid request body", map[string]interface{}{
+		logger.Warn(ctx, "Invalid request body", map[string]any{
 			"error":   decodeErr.Error(),
 			"user_id": userID.String(),
 		})
@@ -194,13 +194,13 @@ func (h *Handler) UpdatePreferences(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	logger.Info(ctx, "Update preferences request", map[string]interface{}{
+	logger.Info(ctx, "Update preferences request", map[string]any{
 		"user_id": userID.String(),
 	})
 
 	user, err := h.service.UpdatePreferences(ctx, userID, req)
 	if err != nil {
-		logError(ctx, "Failed to update preferences", err, map[string]interface{}{
+		logError(ctx, "Failed to update preferences", err, map[string]any{
 			"user_id": userID.String(),
 		})
 		httputil.RespondWithError(w, r, err)
@@ -209,7 +209,7 @@ func (h *Handler) UpdatePreferences(w http.ResponseWriter, r *http.Request) {
 
 	resp := toUpdatePreferencesResponse(user)
 
-	logger.Info(ctx, "Successfully updated preferences", map[string]interface{}{
+	logger.Info(ctx, "Successfully updated preferences", map[string]any{
 		"user_id": userID.String(),
 	})
 
@@ -219,7 +219,7 @@ func (h *Handler) UpdatePreferences(w http.ResponseWriter, r *http.Request) {
 // Helper functions
 
 // logError logs an error with appropriate level
-func logError(ctx context.Context, message string, err error, fields map[string]interface{}) {
+func logError(ctx context.Context, message string, err error, fields map[string]any) {
 	if appErr, ok := errors.AsAppError(err); ok {
 		if appErr.StatusCode >= 500 {
 			logger.Error(ctx, message, err, fields)

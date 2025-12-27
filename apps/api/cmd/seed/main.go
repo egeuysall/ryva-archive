@@ -168,7 +168,7 @@ func seedReservedSubdomains(ctx context.Context, pool *pgxpool.Pool) error {
 	}()
 
 	var inserted int64
-	for i := 0; i < len(subdomains); i++ {
+	for range subdomains {
 		ct, err := results.Exec()
 		if err != nil {
 			return err
