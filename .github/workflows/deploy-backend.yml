@@ -152,7 +152,7 @@ jobs:
           # Authenticate to GHCR before pulling
           log "Authenticating to GitHub Container Registry..."
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin || { log "Failed to authenticate to GHCR"; exit 1; }
-          
+
           # Pull new image
           log "Pulling new image from registry: $IMAGE"
           docker pull "$IMAGE" || { log "Failed to pull image"; exit 1; }
@@ -310,7 +310,7 @@ jobs:
           log "Cleaning up old images..."
           docker image prune -f --filter "label=org.opencontainers.image.source=${{ github.repository }}" --filter "until=24h"
           docker system prune -f --volumes=false
-          
+
           # Logout from GHCR
           docker logout ghcr.io 2>/dev/null || true
 

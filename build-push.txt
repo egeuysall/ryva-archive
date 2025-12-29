@@ -1,0 +1,216 @@
+Run docker/build-push-action@v5
+GitHub Actions runtime token ACs
+Docker info
+Proxy configuration
+Buildx version
+Builder info
+/usr/bin/docker buildx build --build-arg BUILD_DATE=2025-12-29T15:43:50-06:00 --build-arg VCS_REF=a4455def1de4f6cdfe4ac0907f6a555ebb47e09a --cache-from type=gha --cache-to type=gha,mode=max --iidfile /home/runner/work/_temp/docker-actions-toolkit-TqNbz4/build-iidfile-7a2d3d31bc.txt --label org.opencontainers.image.created=2025-12-29T21:44:10.919Z --label org.opencontainers.image.description=All your projects in one intelligent workspace. --label org.opencontainers.image.licenses=NOASSERTION --label org.opencontainers.image.revision=a4455def1de4f6cdfe4ac0907f6a555ebb47e09a --label org.opencontainers.image.source=https://github.com/egeuysall/ryva --label org.opencontainers.image.title=ryva --label org.opencontainers.image.url=https://github.com/egeuysall/ryva --label org.opencontainers.image.version=latest --attest type=provenance,mode=min,inline-only=true,builder-id=https://github.com/egeuysall/ryva/actions/runs/20583358920 --tag ghcr.io/egeuysall/ryva-backend:latest --tag ghcr.io/egeuysall/ryva-backend:a4455def1de4f6cdfe4ac0907f6a555ebb47e09a --metadata-file /home/runner/work/_temp/docker-actions-toolkit-TqNbz4/build-metadata-91d71231ab.json --push ./apps/api
+#0 building with "builder-e3711b23-6d21-482b-8af9-619c87f77fd5" instance using docker-container driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 1.20kB done
+#1 DONE 0.0s
+
+#2 [auth] library/golang:pull token for registry-1.docker.io
+#2 DONE 0.0s
+
+#3 [auth] library/alpine:pull token for registry-1.docker.io
+#3 DONE 0.0s
+
+#4 [internal] load metadata for docker.io/library/golang:1.25-alpine
+#4 DONE 0.7s
+
+#5 [internal] load metadata for docker.io/library/alpine:3.20
+#5 DONE 0.7s
+
+#6 [internal] load .dockerignore
+#6 transferring context: 778B done
+#6 DONE 0.0s
+
+#7 [internal] load build context
+#7 DONE 0.0s
+
+#8 [builder 1/7] FROM docker.io/library/golang:1.25-alpine@sha256:ac09a5f469f307e5da71e766b0bd59c9c49ea460a528cc3e6686513d64a6f1fb
+#8 resolve docker.io/library/golang:1.25-alpine@sha256:ac09a5f469f307e5da71e766b0bd59c9c49ea460a528cc3e6686513d64a6f1fb done
+#8 DONE 0.0s
+
+#9 [stage-1 1/5] FROM docker.io/library/alpine:3.20@sha256:765942a4039992336de8dd5db680586e1a206607dd06170ff0a37267a9e01958
+#9 resolve docker.io/library/alpine:3.20@sha256:765942a4039992336de8dd5db680586e1a206607dd06170ff0a37267a9e01958 done
+#9 DONE 0.0s
+
+#10 importing cache manifest from gha:18341740031768157589
+#10 DONE 0.1s
+
+#7 [internal] load build context
+#7 transferring context: 398.37kB 0.1s done
+#7 DONE 0.1s
+
+#8 [builder 1/7] FROM docker.io/library/golang:1.25-alpine@sha256:ac09a5f469f307e5da71e766b0bd59c9c49ea460a528cc3e6686513d64a6f1fb
+#8 sha256:4f4fb700ef54461cfa02571ae0db9a0dc1e0cdb5577484a6d75e68dc38e8acc1 32B / 32B 0.1s done
+#8 sha256:97e8847bf924ea4cced11c4db1360c8c8ba93cdeeced7418f48f430e219ebf94 127B / 127B 0.1s done
+#8 sha256:5c445a0e108b509dd422d6adce512f16cb7edd37814e8e3509850820377bcf06 0B / 60.15MB 0.2s
+#8 sha256:665f62578bcef03586d252ea1bc3a3f2f936e5bc570a754bd62e098f67225c6e 296.08kB / 296.08kB 0.1s done
+#8 ...
+
+#9 [stage-1 1/5] FROM docker.io/library/alpine:3.20@sha256:765942a4039992336de8dd5db680586e1a206607dd06170ff0a37267a9e01958
+#9 sha256:5311e7f182d02360a7194aa2995849bcdf04795c39a0ffdcf413eae625865970 3.63MB / 3.63MB 0.2s done
+#9 extracting sha256:5311e7f182d02360a7194aa2995849bcdf04795c39a0ffdcf413eae625865970 0.1s done
+#9 DONE 0.3s
+
+#8 [builder 1/7] FROM docker.io/library/golang:1.25-alpine@sha256:ac09a5f469f307e5da71e766b0bd59c9c49ea460a528cc3e6686513d64a6f1fb
+#8 sha256:5c445a0e108b509dd422d6adce512f16cb7edd37814e8e3509850820377bcf06 8.39MB / 60.15MB 0.3s
+#8 sha256:1074353eec0db2c1d81d5af2671e56e00cf5738486f5762609ea33d606f88612 0B / 3.86MB 0.2s
+#8 sha256:1074353eec0db2c1d81d5af2671e56e00cf5738486f5762609ea33d606f88612 3.86MB / 3.86MB 0.2s done
+#8 extracting sha256:1074353eec0db2c1d81d5af2671e56e00cf5738486f5762609ea33d606f88612 0.1s done
+#8 sha256:5c445a0e108b509dd422d6adce512f16cb7edd37814e8e3509850820377bcf06 16.78MB / 60.15MB 0.5s
+#8 extracting sha256:665f62578bcef03586d252ea1bc3a3f2f936e5bc570a754bd62e098f67225c6e 0.1s done
+#8 sha256:5c445a0e108b509dd422d6adce512f16cb7edd37814e8e3509850820377bcf06 48.23MB / 60.15MB 0.8s
+#8 sha256:5c445a0e108b509dd422d6adce512f16cb7edd37814e8e3509850820377bcf06 60.15MB / 60.15MB 0.9s done
+#8 extracting sha256:5c445a0e108b509dd422d6adce512f16cb7edd37814e8e3509850820377bcf06
+#8 ...
+
+#11 [stage-1 2/5] RUN apk add --no-cache     ca-certificates     curl     && rm -rf /var/cache/apk/*
+#11 0.070 fetch https://dl-cdn.alpinelinux.org/alpine/v3.20/main/x86_64/APKINDEX.tar.gz
+#11 0.363 fetch https://dl-cdn.alpinelinux.org/alpine/v3.20/community/x86_64/APKINDEX.tar.gz
+#11 0.891 (1/10) Installing ca-certificates (20250911-r0)
+#11 0.936 (2/10) Installing brotli-libs (1.1.0-r2)
+#11 0.964 (3/10) Installing c-ares (1.33.1-r0)
+#11 0.987 (4/10) Installing libunistring (1.2-r0)
+#11 1.017 (5/10) Installing libidn2 (2.3.7-r0)
+#11 1.035 (6/10) Installing nghttp2-libs (1.62.1-r0)
+#11 1.053 (7/10) Installing libpsl (0.21.5-r1)
+#11 1.070 (8/10) Installing zstd-libs (1.5.6-r0)
+#11 1.094 (9/10) Installing libcurl (8.14.1-r2)
+#11 1.116 (10/10) Installing curl (8.14.1-r2)
+#11 1.136 Executing busybox-1.36.1-r30.trigger
+#11 1.145 Executing ca-certificates-20250911-r0.trigger
+#11 1.203 OK: 13 MiB in 24 packages
+#11 DONE 1.6s
+
+#12 [stage-1 3/5] RUN adduser -D -s /bin/sh appuser
+#12 DONE 0.1s
+
+#8 [builder 1/7] FROM docker.io/library/golang:1.25-alpine@sha256:ac09a5f469f307e5da71e766b0bd59c9c49ea460a528cc3e6686513d64a6f1fb
+#8 ...
+
+#13 [stage-1 4/5] WORKDIR /app
+#13 DONE 0.0s
+
+#8 [builder 1/7] FROM docker.io/library/golang:1.25-alpine@sha256:ac09a5f469f307e5da71e766b0bd59c9c49ea460a528cc3e6686513d64a6f1fb
+#8 extracting sha256:5c445a0e108b509dd422d6adce512f16cb7edd37814e8e3509850820377bcf06 3.7s done
+#8 DONE 4.7s
+
+#8 [builder 1/7] FROM docker.io/library/golang:1.25-alpine@sha256:ac09a5f469f307e5da71e766b0bd59c9c49ea460a528cc3e6686513d64a6f1fb
+#8 extracting sha256:97e8847bf924ea4cced11c4db1360c8c8ba93cdeeced7418f48f430e219ebf94 done
+#8 extracting sha256:4f4fb700ef54461cfa02571ae0db9a0dc1e0cdb5577484a6d75e68dc38e8acc1 done
+#8 DONE 4.7s
+
+#14 [builder 2/7] RUN apk add --no-cache git
+#14 0.459 ( 1/13) Installing brotli-libs (1.2.0-r0)
+#14 0.482 ( 2/13) Installing c-ares (1.34.6-r0)
+#14 0.499 ( 3/13) Installing libunistring (1.4.1-r0)
+#14 0.525 ( 4/13) Installing libidn2 (2.3.8-r0)
+#14 0.541 ( 5/13) Installing nghttp2-libs (1.68.0-r0)
+#14 0.557 ( 6/13) Installing nghttp3 (1.13.1-r0)
+#14 0.572 ( 7/13) Installing libpsl (0.21.5-r3)
+#14 0.588 ( 8/13) Installing zstd-libs (1.5.7-r2)
+#14 0.609 ( 9/13) Installing libcurl (8.17.0-r1)
+#14 0.629 (10/13) Installing libexpat (2.7.3-r0)
+#14 0.645 (11/13) Installing pcre2 (10.47-r0)
+#14 0.666 (12/13) Installing git (2.52.0-r0)
+#14 0.745 (13/13) Installing git-init-template (2.52.0-r0)
+#14 0.761 Executing busybox-1.37.0-r30.trigger
+#14 0.769 OK: 20.6 MiB in 30 packages
+#14 DONE 1.4s
+
+#15 [builder 3/7] WORKDIR /app
+#15 DONE 0.0s
+
+#16 [builder 4/7] COPY go.mod go.sum ./
+#16 DONE 0.0s
+
+#17 [builder 5/7] RUN go mod download && go mod verify
+#17 2.364 all modules verified
+#17 DONE 2.5s
+
+#18 [builder 6/7] COPY . .
+#18 DONE 0.0s
+
+#19 [builder 7/7] RUN go mod tidy &&   CGO_ENABLED=0 GOOS=linux GOARCH=amd64   go build -ldflags="-s -w -X 'main.version=1.0.0' -X 'main.buildTime=$(date -u +%Y-%m-%dT%H:%M:%SZ)'"   -o api ./cmd/server/main.go
+#19 0.211 go: downloading github.com/go-errors/errors v1.4.2
+#19 0.233 go: downloading github.com/google/go-cmp v0.5.9
+#19 0.403 go: downloading github.com/pingcap/errors v0.11.4
+#19 0.403 go: downloading github.com/pkg/errors v0.9.1
+#19 0.454 go: downloading go.uber.org/goleak v1.3.0
+#19 0.586 go: downloading gopkg.in/check.v1 v1.0.0-20201130134442-10cb98267c6c
+#19 0.647 go: downloading github.com/kr/pretty v0.3.0
+#19 0.697 go: downloading github.com/rogpeppe/go-internal v1.8.0
+#19 DONE 31.3s
+
+#20 [stage-1 5/5] COPY --from=builder /app/api .
+#20 DONE 0.1s
+
+#21 exporting to image
+#21 exporting layers
+#21 exporting layers 0.5s done
+#21 exporting manifest sha256:10c25428edeb94116f1900c4cd4312c603490c9a2a5aa4c5d5361d182c84e1aa done
+#21 exporting config sha256:2d7a5c8d3a74fde442bfaf5184f80efa13e6b712f2f87fea141b4554485983f0 done
+#21 exporting attestation manifest sha256:c63496373b6ee3a812a50aa986173300133f291a3b829ecacaf76049cd0a2d69 done
+#21 exporting manifest list sha256:fdbf0250e2ded46bcda67d568c28d22f7fdeeb35886837235d5b6836ce28eb07 done
+#21 pushing layers
+#21 ...
+
+#22 [auth] egeuysall/ryva-backend:pull,push token for ghcr.io
+#22 DONE 0.0s
+
+#21 exporting to image
+#21 pushing layers 2.2s done
+#21 pushing manifest for ghcr.io/egeuysall/ryva-backend:latest@sha256:fdbf0250e2ded46bcda67d568c28d22f7fdeeb35886837235d5b6836ce28eb07
+#21 pushing manifest for ghcr.io/egeuysall/ryva-backend:latest@sha256:fdbf0250e2ded46bcda67d568c28d22f7fdeeb35886837235d5b6836ce28eb07 1.0s done
+#21 pushing layers 0.2s done
+#21 pushing manifest for ghcr.io/egeuysall/ryva-backend:a4455def1de4f6cdfe4ac0907f6a555ebb47e09a@sha256:fdbf0250e2ded46bcda67d568c28d22f7fdeeb35886837235d5b6836ce28eb07
+#21 pushing manifest for ghcr.io/egeuysall/ryva-backend:a4455def1de4f6cdfe4ac0907f6a555ebb47e09a@sha256:fdbf0250e2ded46bcda67d568c28d22f7fdeeb35886837235d5b6836ce28eb07 0.5s done
+#21 DONE 4.4s
+
+#23 exporting to GitHub Actions Cache
+#23 preparing build cache for export
+#23 writing layer sha256:034f03ea11a19a5b2bf7cbceb786d5cad215b0b3591f2202d8cca757c6decaa7
+#23 writing layer sha256:034f03ea11a19a5b2bf7cbceb786d5cad215b0b3591f2202d8cca757c6decaa7 0.7s done
+#23 writing layer sha256:1074353eec0db2c1d81d5af2671e56e00cf5738486f5762609ea33d606f88612
+#23 writing layer sha256:1074353eec0db2c1d81d5af2671e56e00cf5738486f5762609ea33d606f88612 0.6s done
+#23 writing layer sha256:2149117d76de0656c189a5855f7b7a35c7658f44e7f95e93ea8e3316f94a6963
+#23 writing layer sha256:2149117d76de0656c189a5855f7b7a35c7658f44e7f95e93ea8e3316f94a6963 0.2s done
+#23 writing layer sha256:391b59cd34c60a99a3761692a32b70ced47cd7e4d1d1806189d0c2dd01c757c7
+#23 writing layer sha256:391b59cd34c60a99a3761692a32b70ced47cd7e4d1d1806189d0c2dd01c757c7 0.2s done
+#23 writing layer sha256:3d3a25c50d3d6a946356f59f26191612becadd145e2c567eab844d78d98a5e3b
+#23 writing layer sha256:3d3a25c50d3d6a946356f59f26191612becadd145e2c567eab844d78d98a5e3b 0.7s done
+#23 writing layer sha256:4f4fb700ef54461cfa02571ae0db9a0dc1e0cdb5577484a6d75e68dc38e8acc1
+#23 writing layer sha256:4f4fb700ef54461cfa02571ae0db9a0dc1e0cdb5577484a6d75e68dc38e8acc1 0.3s done
+#23 writing layer sha256:5311e7f182d02360a7194aa2995849bcdf04795c39a0ffdcf413eae625865970
+#23 writing layer sha256:5311e7f182d02360a7194aa2995849bcdf04795c39a0ffdcf413eae625865970 0.7s done
+#23 writing layer sha256:5c445a0e108b509dd422d6adce512f16cb7edd37814e8e3509850820377bcf06
+#23 writing layer sha256:5c445a0e108b509dd422d6adce512f16cb7edd37814e8e3509850820377bcf06 3.9s done
+#23 writing layer sha256:665f62578bcef03586d252ea1bc3a3f2f936e5bc570a754bd62e098f67225c6e
+#23 writing layer sha256:665f62578bcef03586d252ea1bc3a3f2f936e5bc570a754bd62e098f67225c6e 0.3s done
+#23 writing layer sha256:97e8847bf924ea4cced11c4db1360c8c8ba93cdeeced7418f48f430e219ebf94
+#23 writing layer sha256:97e8847bf924ea4cced11c4db1360c8c8ba93cdeeced7418f48f430e219ebf94 0.3s done
+#23 writing layer sha256:9c2db7a48a3c6212c892791a31d30a6f9da88842be1a25a6bdfcca663796ad9a
+#23 writing layer sha256:9c2db7a48a3c6212c892791a31d30a6f9da88842be1a25a6bdfcca663796ad9a 1.8s done
+#23 writing layer sha256:9dc830bb09ddf84db2315f69bab62f8cec70b5d783d68344a3decae1ec46c923
+#23 writing layer sha256:9dc830bb09ddf84db2315f69bab62f8cec70b5d783d68344a3decae1ec46c923 0.2s done
+#23 writing layer sha256:b63f135742444dffc0f709a553c2dfc41e32e16dfd910c34761f9f77294bc733
+#23 writing layer sha256:b63f135742444dffc0f709a553c2dfc41e32e16dfd910c34761f9f77294bc733 3.8s done
+#23 writing layer sha256:b98d6f5a34bb3d380e9b1bd937daee7f831533f48c4789c2e1510fc64b22535b
+#23 writing layer sha256:b98d6f5a34bb3d380e9b1bd937daee7f831533f48c4789c2e1510fc64b22535b 0.7s done
+#23 writing layer sha256:be4d029ee37fcada836c5f32e62d49a0452e1c312fc9f85aea5d9305d4c84ecb
+#23 writing layer sha256:be4d029ee37fcada836c5f32e62d49a0452e1c312fc9f85aea5d9305d4c84ecb 0.2s done
+#23 writing layer sha256:da8f982be29234924ce39b46c1797e2e12aa554430a4c1ae630c7fc4f77b77f3
+#23 writing layer sha256:da8f982be29234924ce39b46c1797e2e12aa554430a4c1ae630c7fc4f77b77f3 0.3s done
+#23 preparing build cache for export 21.8s done
+#23 DONE 21.8s
+
+#24 resolving provenance for metadata file
+#24 DONE 0.0s
+ImageID
+Digest
+Metadata
