@@ -179,7 +179,7 @@ jobs:
           # Wait for canary health
           log "Checking canary instance health..."
           for i in $(seq 1 $HEALTH_CHECK_RETRIES); do
-            HEALTHY=$(docker compose ps backend --format json 2>/dev/null | jq -r '.[] | select(.Health == "healthy") | .Name' | wc -l)
+            HEALTHY=$(docker compose ps backend 2>/dev/null | grep -c "(healthy)" || echo "0")
             log "Health check attempt $i/$HEALTH_CHECK_RETRIES: $HEALTHY/$CANARY_INSTANCES healthy"
 
             if [ "$HEALTHY" -ge "$CANARY_INSTANCES" ]; then
@@ -240,7 +240,7 @@ jobs:
 
             # Wait for new instance health
             for j in $(seq 1 $HEALTH_CHECK_RETRIES); do
-              HEALTHY=$(docker compose ps backend --format json 2>/dev/null | jq -r '.[] | select(.Health == "healthy") | .Name' | wc -l)
+              HEALTHY=$(docker compose ps backend 2>/dev/null | grep -c "(healthy)" || echo "0")
               log "Instance $i health check attempt $j/$HEALTH_CHECK_RETRIES: $HEALTHY/$i healthy"
 
               if [ "$HEALTHY" -ge "$i" ]; then
@@ -284,7 +284,7 @@ jobs:
 
           # Final validation
           log "Running final validation..."
-          FINAL_HEALTHY=$(docker compose ps backend --format json 2>/dev/null | jq -r '.[] | select(.Health == "healthy") | .Name' | wc -l)
+          FINAL_HEALTHY=$(docker compose ps backend 2>/dev/null | grep -c "(healthy)" || echo "0")
 
           if [ "$FINAL_HEALTHY" -ne "$TARGET_INSTANCES" ]; then
             log "Final health check failed: $FINAL_HEALTHY/$TARGET_INSTANCES healthy"
