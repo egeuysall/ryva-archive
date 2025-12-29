@@ -3,7 +3,7 @@ name: Deploy Backend to VPS
 on:
   push:
     branches:
-      - master
+      - main
     paths:
       - 'apps/api/**'
       - 'docker-compose.yml'
@@ -149,6 +149,10 @@ jobs:
           log "Ensuring Caddy reverse proxy is running..."
           docker compose up -d caddy
 
+          # Authenticate to GHCR before pulling
+          log "Authenticating to GitHub Container Registry..."
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin || { log "Failed to authenticate to GHCR"; exit 1; }
+          
           # Pull new image
           log "Pulling new image from registry: $IMAGE"
           docker pull "$IMAGE" || { log "Failed to pull image"; exit 1; }
@@ -306,6 +310,9 @@ jobs:
           log "Cleaning up old images..."
           docker image prune -f --filter "label=org.opencontainers.image.source=${{ github.repository }}" --filter "until=24h"
           docker system prune -f --volumes=false
+          
+          # Logout from GHCR
+          docker logout ghcr.io 2>/dev/null || true
 
           echo "DEPLOY_STATUS=success" >> "$GITHUB_ENV"
           ENDSSH
@@ -467,19 +474,19 @@ jobs:
                   "fields": [
                     {
                       "type": "mrkdwn",
-                      "text": "*Environment:*\nProduction"
+                      "text": "*Environment:*\\nProduction"
                     },
                     {
                       "type": "mrkdwn",
-                      "text": "*Commit:*\n<${{ github.event.head_commit.url }}|${{ github.sha }}>"
+                      "text": "*Commit:*\\n<${{ github.event.head_commit.url }}|${{ github.sha }}>"
                     },
                     {
                       "type": "mrkdwn",
-                      "text": "*Deployed By:*\n${{ github.actor }}"
+                      "text": "*Deployed By:*\\n${{ github.actor }}"
                     },
                     {
                       "type": "mrkdwn",
-                      "text": "*Instances:*\n3 healthy containers"
+                      "text": "*Instances:*\\n3 healthy containers"
                     }
                   ]
                 },
@@ -487,7 +494,7 @@ jobs:
                   "type": "section",
                   "text": {
                     "type": "mrkdwn",
-                    "text": "*Status:* All health checks passed\n*Metrics:* CPU/Memory/Response within thresholds\n*URL:* <https://api.ryva.dev|api.ryva.dev>"
+                    "text": "*Status:* All health checks passed\\n*Metrics:* CPU/Memory/Response within thresholds\\n*URL:* <https://api.ryva.dev|api.ryva.dev>"
                   }
                 },
                 {
@@ -524,19 +531,19 @@ jobs:
                   "fields": [
                     {
                       "type": "mrkdwn",
-                      "text": "*Environment:*\nProduction"
+                      "text": "*Environment:*\\nProduction"
                     },
                     {
                       "type": "mrkdwn",
-                      "text": "*Commit:*\n<${{ github.event.head_commit.url }}|${{ github.sha }}>"
+                      "text": "*Commit:*\\n<${{ github.event.head_commit.url }}|${{ github.sha }}>"
                     },
                     {
                       "type": "mrkdwn",
-                      "text": "*Deployed By:*\n${{ github.actor }}"
+                      "text": "*Deployed By:*\\n${{ github.actor }}"
                     },
                     {
                       "type": "mrkdwn",
-                      "text": "*Status:*\nRolled back to previous version"
+                      "text": "*Status:*\\nRolled back to previous version"
                     }
                   ]
                 },
