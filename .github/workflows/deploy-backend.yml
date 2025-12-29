@@ -131,6 +131,10 @@ jobs:
             echo "[$(date +'%Y-%m-%d %H:%M:%S')] $*"
           }
 
+          # Login to GHCR
+          log "Logging in to GitHub Container Registry..."
+          echo "${{ secrets.GHCR_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin || { log "Failed to login to GHCR"; exit 1; }
+
           # Rollback function
           rollback() {
             log "Initiating rollback..."
@@ -447,108 +451,67 @@ jobs:
 
       - name: Notify Slack on success
         if: success()
-        uses: slackapi/slack-github-action@v1.25.0
-        env:
-          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        uses: slackapi/slack-github-action@v2.1.1
         with:
+          webhook: ${{ secrets.SLACK_WEBHOOK_URL }}
+          webhook-type: incoming-webhook
           payload: |
-            {
-              "text": "Backend deployment successful",
-              "blocks": [
-                {
-                  "type": "header",
-                  "text": {
-                    "type": "plain_text",
-                    "text": "Backend Deployment Successful"
-                  }
-                },
-                {
-                  "type": "section",
-                  "fields": [
-                    {
-                      "type": "mrkdwn",
-                      "text": "*Environment:*\nProduction"
-                    },
-                    {
-                      "type": "mrkdwn",
-                      "text": "*Commit:*\n<${{ github.event.head_commit.url }}|${{ github.sha }}>"
-                    },
-                    {
-                      "type": "mrkdwn",
-                      "text": "*Deployed By:*\n${{ github.actor }}"
-                    },
-                    {
-                      "type": "mrkdwn",
-                      "text": "*Instances:*\n3 healthy containers"
-                    }
-                  ]
-                },
-                {
-                  "type": "section",
-                  "text": {
-                    "type": "mrkdwn",
-                    "text": "*Status:* All health checks passed\n*Metrics:* CPU/Memory/Response within thresholds\n*URL:* <https://api.ryva.dev|api.ryva.dev>"
-                  }
-                },
-                {
-                  "type": "context",
-                  "elements": [
-                    {
-                      "type": "mrkdwn",
-                      "text": "Deployed with canary + rolling update strategy"
-                    }
-                  ]
-                }
-              ]
-            }
+            text: "Backend Deployment Successful"
+            blocks:
+              - type: "header"
+                text:
+                  type: "plain_text"
+                  text: "Backend Deployment Successful"
+              - type: "section"
+                fields:
+                  - type: "mrkdwn"
+                    text: "*Environment:*\nProduction"
+                  - type: "mrkdwn"
+                    text: "*Commit:*\n<${{ github.event.head_commit.url }}|${{ github.sha }}>"
+                  - type: "mrkdwn"
+                    text: "*Deployed By:*\n${{ github.actor }}"
+                  - type: "mrkdwn"
+                    text: "*Instances:*\n3 healthy containers"
+              - type: "section"
+                text:
+                  type: "mrkdwn"
+                  text: "*Status:* All health checks passed\n*Metrics:* CPU/Memory/Response within thresholds\n*URL:* <https://api.ryva.dev|api.ryva.dev>"
+              - type: "context"
+                elements:
+                  - type: "mrkdwn"
+                    text: "Deployed with canary + rolling update strategy"
 
       - name: Notify Slack on failure
         if: failure()
-        uses: slackapi/slack-github-action@v1.25.0
-        env:
-          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        uses: slackapi/slack-github-action@v2.1.1
         with:
+          webhook: ${{ secrets.SLACK_WEBHOOK_URL }}
+          webhook-type: incoming-webhook
           payload: |
-            {
-              "text": "Backend deployment failed",
-              "blocks": [
-                {
-                  "type": "header",
-                  "text": {
-                    "type": "plain_text",
-                    "text": "Backend Deployment Failed"
-                  }
-                },
-                {
-                  "type": "section",
-                  "fields": [
-                    {
-                      "type": "mrkdwn",
-                      "text": "*Environment:*\nProduction"
-                    },
-                    {
-                      "type": "mrkdwn",
-                      "text": "*Commit:*\n<${{ github.event.head_commit.url }}|${{ github.sha }}>"
-                    },
-                    {
-                      "type": "mrkdwn",
-                      "text": "*Deployed By:*\n${{ github.actor }}"
-                    },
-                    {
-                      "type": "mrkdwn",
-                      "text": "*Status:*\nRolled back to previous version"
-                    }
-                  ]
-                },
-                {
-                  "type": "section",
-                  "text": {
-                    "type": "mrkdwn",
-                    "text": "*Action Required:* Check <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|workflow logs> for details"
-                  }
-                }
-              ]
-            }
+            text: "Backend Deployment Failed"
+            blocks:
+              - type: "header"
+                text:
+                  type: "plain_text"
+                  text: "Backend Deployment Failed"
+              - type: "section"
+                fields:
+                  - type: "mrkdwn"
+                    text: "*Environment:*\nProduction"
+                  - type: "mrkdwn"
+                    text: "*Commit:*\n<${{ github.event.head_commit.url }}|${{ github.sha }}>"
+                  - type: "mrkdwn"
+                    text: "*Deployed By:*\n${{ github.actor }}"
+                  - type: "mrkdwn"
+                    text: "*Status:*\nRolled back to previous version"
+              - type: "section"
+                text:
+                  type: "mrkdwn"
+                  text: "*Action Required:* Check <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|workflow logs> for details"
+              - type: "context"
+                elements:
+                  - type: "mrkdwn"
+                    text: "Automatic rollback executed"
 
       - name: Deployment failed summary
         if: failure()
