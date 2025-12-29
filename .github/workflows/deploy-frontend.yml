@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   deploy:
-    name: Deploy Frontend (Production)
+    name: Deploy Frontend
     runs-on: ubuntu-latest
     if: ${{ github.event.workflow_run.conclusion == 'success' || github.event_name == 'workflow_dispatch' }}
 
@@ -39,102 +39,88 @@ jobs:
         run: |
           echo "## Frontend Deployment Successful" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "- **Environment:** Production" >> $GITHUB_STEP_SUMMARY
-          echo "- **Commit:** \`${{ github.event.workflow_run.head_sha }}\`" >> $GITHUB_STEP_SUMMARY
-          echo "- **Triggered by:** Backend deployment success" >> $GITHUB_STEP_SUMMARY
-          echo "- **Deployed by:** ${{ github.actor }}" >> $GITHUB_STEP_SUMMARY
-          echo "- **URL:** https://ryva.dev" >> $GITHUB_STEP_SUMMARY
+          echo "**Deployment Details:**" >> $GITHUB_STEP_SUMMARY
+          echo "- Environment: **Production**" >> $GITHUB_STEP_SUMMARY
+          echo "- Platform: **Vercel**" >> $GITHUB_STEP_SUMMARY
+          echo "- Commit: \`${{ github.event.workflow_run.head_sha || github.sha }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- Deployed by: ${{ github.actor }}" >> $GITHUB_STEP_SUMMARY
+          echo "- URL: https://ryva.dev" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "Backend deployment completed successfully before frontend deployment." >> $GITHUB_STEP_SUMMARY
+          echo "### Status" >> $GITHUB_STEP_SUMMARY
+          echo "- Backend deployment completed successfully before frontend deployment" >> $GITHUB_STEP_SUMMARY
+          echo "- Frontend is now live on Vercel" >> $GITHUB_STEP_SUMMARY
 
       - name: Notify Slack on success
         if: success()
-        uses: slackapi/slack-github-action@v1.25.0
-        env:
-          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        uses: slackapi/slack-github-action@v2.1.1
         with:
+          webhook: ${{ secrets.SLACK_WEBHOOK_URL }}
+          webhook-type: incoming-webhook
           payload: |
-            {
-              "text": "Frontend deployment successful",
-              "blocks": [
-                {
-                  "type": "header",
-                  "text": {
-                    "type": "plain_text",
-                    "text": "Frontend Deployed Successfully"
-                  }
-                },
-                {
-                  "type": "section",
-                  "fields": [
-                    {
-                      "type": "mrkdwn",
-                      "text": "*Environment:*\nProduction"
-                    },
-                    {
-                      "type": "mrkdwn",
-                      "text": "*Commit:*\n<${{ github.event.workflow_run.head_repository.html_url }}/commit/${{ github.event.workflow_run.head_sha }}|${{ github.event.workflow_run.head_sha }}>"
-                    },
-                    {
-                      "type": "mrkdwn",
-                      "text": "*Triggered by:* Backend deployment success"
-                    },
-                    {
-                      "type": "mrkdwn",
-                      "text": "*Deployed By:*\n${{ github.actor }}"
-                    }
-                  ]
-                },
-                {
-                  "type": "section",
-                  "text": {
-                    "type": "mrkdwn",
-                    "text": "*URL:* <https://ryva.dev|ryva.dev>\n*Backend:* Verified healthy before deploy"
-                  }
-                }
-              ]
-            }
+            text: "Frontend Deployment Successful"
+            blocks:
+              - type: "header"
+                text:
+                  type: "plain_text"
+                  text: "Frontend Deployment Successful"
+              - type: "section"
+                fields:
+                  - type: "mrkdwn"
+                    text: "*Environment:*\nProduction"
+                  - type: "mrkdwn"
+                    text: "*Platform:*\nVercel"
+                  - type: "mrkdwn"
+                    text: "*Commit:*\n<${{ github.event.workflow_run.head_repository.html_url }}/commit/${{ github.event.workflow_run.head_sha || github.sha }}|${{ github.event.workflow_run.head_sha || github.sha }}>"
+                  - type: "mrkdwn"
+                    text: "*Deployed By:*\n${{ github.actor }}"
+              - type: "section"
+                text:
+                  type: "mrkdwn"
+                  text: "*URL:* <https://ryva.dev|ryva.dev>\n*Backend:* Verified healthy before deploy"
+              - type: "context"
+                elements:
+                  - type: "mrkdwn"
+                    text: "Triggered by successful backend deployment"
 
       - name: Notify Slack on failure
         if: failure()
-        uses: slackapi/slack-github-action@v1.25.0
-        env:
-          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        uses: slackapi/slack-github-action@v2.1.1
         with:
+          webhook: ${{ secrets.SLACK_WEBHOOK_URL }}
+          webhook-type: incoming-webhook
           payload: |
-            {
-              "text": "Frontend deployment failed",
-              "blocks": [
-                {
-                  "type": "header",
-                  "text": {
-                    "type": "plain_text",
-                    "text": "Frontend Deployment Failed"
-                  }
-                },
-                {
-                  "type": "section",
-                  "fields": [
-                    {
-                      "type": "mrkdwn",
-                      "text": "*Environment:*\nProduction"
-                    },
-                    {
-                      "type": "mrkdwn",
-                      "text": "*Commit:*\n<${{ github.event.workflow_run.head_repository.html_url }}/commit/${{ github.event.workflow_run.head_sha }}|${{ github.event.workflow_run.head_sha }}>"
-                    },
-                    {
-                      "type": "mrkdwn",
-                      "text": "*Triggered By:*\n${{ github.actor }}"
-                    }
-                  ]
-                },
-                {
-                  "type": "section",
-                  "text": {
-                    "type": "mrkdwn",
-                    "text": "*Action Required:* Check <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|workflow logs>"
-                  }
-                }
-              ]
-            }
+            text: "Frontend Deployment Failed"
+            blocks:
+              - type: "header"
+                text:
+                  type: "plain_text"
+                  text: "Frontend Deployment Failed"
+              - type: "section"
+                fields:
+                  - type: "mrkdwn"
+                    text: "*Environment:*\nProduction"
+                  - type: "mrkdwn"
+                    text: "*Platform:*\nVercel"
+                  - type: "mrkdwn"
+                    text: "*Commit:*\n<${{ github.event.workflow_run.head_repository.html_url }}/commit/${{ github.event.workflow_run.head_sha || github.sha }}|${{ github.event.workflow_run.head_sha || github.sha }}>"
+                  - type: "mrkdwn"
+                    text: "*Deployed By:*\n${{ github.actor }}"
+              - type: "section"
+                text:
+                  type: "mrkdwn"
+                  text: "*Action Required:* Check <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|workflow logs> for details"
+              - type: "context"
+                elements:
+                  - type: "mrkdwn"
+                    text: "Backend is still healthy and serving traffic"
+
+      - name: Deployment failed summary
+        if: failure()
+        run: |
+          echo "## Frontend Deployment Failed" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "The frontend deployment to Vercel failed." >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Note:** Backend is still healthy and serving traffic." >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "Check the logs above for details." >> $GITHUB_STEP_SUMMARY
