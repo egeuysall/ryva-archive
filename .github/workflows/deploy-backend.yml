@@ -311,7 +311,7 @@ jobs:
           docker image prune -f --filter "label=org.opencontainers.image.source=${{ github.repository }}" --filter "until=24h"
           docker system prune -f --volumes=false
 
-          echo "DEPLOY_STATUS=success" >> "$GITHUB_ENV"
+          log "Deployment completed successfully"
           ENDSSH
 
       - name: Verify load balancer health
