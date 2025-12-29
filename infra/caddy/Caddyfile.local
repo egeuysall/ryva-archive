@@ -1,0 +1,136 @@
+# Local development Caddyfile with proper CORS configuration
+# Uses environment variables for flexible origin configuration
+
+# Global options
+{
+    # Email for Let's Encrypt notifications (cert expiry warnings)
+    email hi@ryva.dev
+
+    # Graceful shutdown timeout
+    grace_period 30s
+
+    # Admin endpoint disabled in production
+    admin off
+}
+
+# Your API domain
+localhost:80 {
+    rate_limit {
+        distributed {
+            read_interval  5s
+            write_interval 5s
+        }
+        zone api_waitlist {
+            match {
+                path /v1/waitlist*
+            }
+            key    {remote_host}
+            events 5
+            window 1m
+            burst 10
+        }
+        zone api_general {
+            match {
+                not path /v1/waitlist*
+            }
+            key    {remote_host}
+            events 100
+            window 1m
+            burst 150
+        }
+        jitter 0.1
+    }
+
+    # Reverse proxy to Go API with load balancing
+    reverse_proxy backend:8080 {
+        # Health check - Caddy will stop sending traffic if backend is down
+        health_uri /health
+        health_interval 10s
+        health_timeout 5s
+        health_status 2xx
+
+        # Load balancing across multiple instances
+        lb_policy round_robin
+        lb_try_duration 5s
+        lb_try_interval 1s
+
+        # Fail over to healthy backends
+        fail_duration 30s
+        max_fails 3
+        unhealthy_status 5xx
+
+        # Timeouts
+        transport http {
+            dial_timeout 5s
+            response_header_timeout 30s
+            read_timeout 30s
+            write_timeout 30s
+            keepalive 90s
+            max_conns_per_host 100
+        }
+
+        # Request headers
+        header_up X-Real-IP {remote_host}
+        header_up X-Forwarded-For {remote_host}
+        header_up X-Forwarded-Proto {scheme}
+        header_up X-Request-ID {request_id}
+    }
+
+    # CORS headers - Development (localhost origins)
+    @cors_preflight method OPTIONS
+    respond @cors_preflight 204
+
+    # Security headers
+    header {
+        # CORS headers - Development (localhost)
+        Access-Control-Allow-Origin "http://localhost:3000"
+        Access-Control-Allow-Methods "GET, POST, PUT, PATCH, DELETE, OPTIONS"
+        Access-Control-Allow-Headers "Content-Type, Authorization, X-Request-ID"
+        Access-Control-Max-Age 86400
+        Access-Control-Allow-Credentials true
+
+        # Prevent MIME sniffing
+        X-Content-Type-Options "nosniff"
+
+        # Prevent clickjacking
+        X-Frame-Options "DENY"
+
+        # XSS protection
+        X-XSS-Protection "1; mode=block"
+
+        # Referrer policy
+        Referrer-Policy "strict-origin-when-cross-origin"
+
+        # Remove server identification
+        -Server
+
+        # Content Security Policy (relaxed for API)
+        Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; frame-ancestors 'none';"
+
+        # Permissions policy
+        Permissions-Policy "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()"
+
+        # Additional security headers
+        X-Permitted-Cross-Domain-Policies "none"
+        X-Download-Options "noopen"
+        X-Robots-Tag "noindex, nofollow"
+    }
+
+    # Compression (save bandwidth)
+    encode zstd gzip
+
+    log {
+        output file /var/log/caddy/api-access.log {
+            roll_size 100mb
+            roll_keep 5
+            roll_keep_for 720h
+        }
+        format json
+        level INFO
+    }
+}
+
+# Add a test endpoint for Caddy testing
+test.localhost:80 {
+    respond "Caddy is working!" 200
+}

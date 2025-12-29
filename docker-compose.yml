@@ -1,31 +1,31 @@
 services:
   backend:
-    build:
-      context: ./apps/api
-      dockerfile: Dockerfile
+    image: ghcr.io/${GITHUB_REPOSITORY_OWNER}/ryva-backend:latest
     restart: always
+
     env_file:
       - ./apps/api/.env
+      - .env.docker
+
     environment:
-      - GO_ENV=production
-      - PORT=8080
-    volumes:
-      - ./apps/api/.env:/app/.env:ro
+      GO_ENV: production
+      PORT: 8080
+
     healthcheck:
       test: ['CMD', 'wget', '--quiet', '--tries=1', '-O', '-', 'http://localhost:8080/health']
       interval: 10s
       timeout: 5s
       retries: 3
       start_period: 10s
+
+    mem_limit: 512m
+    cpus: 0.5
+
     networks:
       - app_net
-    deploy:
-      resources:
-        limits:
-          cpus: '0.5'
-          memory: 512M
+
     logging:
-      driver: 'json-file'
+      driver: json-file
       options:
         max-size: '10m'
         max-file: '3'
@@ -36,33 +36,35 @@ services:
       dockerfile: Dockerfile
     container_name: ryva-caddy
     restart: always
+
     ports:
       - '80:80'
       - '443:443'
       - '443:443/udp'
+
     volumes:
       - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
       - caddy_logs:/var/log/caddy
+
     depends_on:
       backend:
         condition: service_healthy
+
     networks:
       - app_net
+
     logging:
-      driver: 'json-file'
+      driver: json-file
       options:
         max-size: '10m'
         max-file: '3'
 
 volumes:
   caddy_data:
-    driver: local
   caddy_config:
-    driver: local
   caddy_logs:
-    driver: local
 
 networks:
   app_net:

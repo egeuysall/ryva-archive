@@ -11,10 +11,69 @@ on:
       - '.github/workflows/deploy-backend.yml'
   workflow_dispatch:
 
+concurrency:
+  group: deploy-backend-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository_owner }}/ryva-backend
+  DEPLOY_TIMEOUT: 300
+  HEALTH_CHECK_RETRIES: 45
+  HEALTH_CHECK_INTERVAL: 2
+
 jobs:
-  deploy:
-    name: Deploy to VPS with Docker
+  build:
+    name: Build and Push Image
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image-tag: ${{ steps.meta.outputs.tags }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GHCR_TOKEN }}
+
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=sha,prefix=,format=long
+            type=raw,value=latest
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v5
+        with:
+          context: ./apps/api
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          build-args: |
+            BUILD_DATE=${{ github.event.head_commit.timestamp }}
+            VCS_REF=${{ github.sha }}
+
+  deploy:
+    name: Deploy to Production
+    runs-on: ubuntu-latest
+    needs: build
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout code
@@ -30,206 +89,334 @@ jobs:
       - name: Configure SSH
         run: |
           mkdir -p ~/.ssh
-          cat > ~/.ssh/deploy_key << 'EOF'
-          ${{ secrets.VPS_SSH_KEY }}
-          EOF
+          chmod 700 ~/.ssh
+          echo "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          ssh-keyscan -H "${{ secrets.VPS_HOST }}" >> ~/.ssh/known_hosts
+          ssh-keyscan -H "${{ secrets.VPS_HOST }}" >> ~/.ssh/known_hosts 2>/dev/null
 
-      - name: Sync files to VPS
+      - name: Test SSH connection
         run: |
-          rsync -avz -e "ssh -i ~/.ssh/deploy_key" \
-            --exclude='.git' \
-            --exclude='node_modules' \
-            --exclude='.next' \
-            --exclude='apps/api/tmp' \
-            --exclude='apps/api/bin' \
-            --exclude='apps/api/server' \
-            --exclude='apps/api/coverage.out' \
-            --exclude='.env' \
-            ./ "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:~/ryva/"
+          ssh -i ~/.ssh/deploy_key \
+            -o ConnectTimeout=10 \
+            -o StrictHostKeyChecking=yes \
+            "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" \
+            "echo 'SSH connection successful'"
 
-      - name: Build new image
+      - name: Deploy backend with rolling update
+        id: deploy
         run: |
-          ssh -i ~/.ssh/deploy_key "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" << 'ENDSSH'
-            set -e
-            cd ~/ryva
+          ssh -i ~/.ssh/deploy_key \
+            -o ConnectTimeout=30 \
+            -o ServerAliveInterval=10 \
+            -o ServerAliveCountMax=3 \
+            "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" \
+            "bash -s" << 'ENDSSH'
+          set -euo pipefail
 
-            echo "Building new Docker image..."
-            docker compose build backend
+          # Configuration
+          IMAGE="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}"
+          PREV_IMAGE="ryva-backend:previous"
+          TARGET_INSTANCES=3
+          CANARY_INSTANCES=1
+          CPU_LIMIT=80
+          MEM_LIMIT=75
+          RESP_LIMIT=0.5
+          HEALTH_CHECK_RETRIES=${{ env.HEALTH_CHECK_RETRIES }}
+          HEALTH_CHECK_INTERVAL=${{ env.HEALTH_CHECK_INTERVAL }}
 
-            echo "Tagging previous image for rollback..."
-            docker tag ryva-backend:latest ryva-backend:previous 2>/dev/null || echo "No previous image to tag"
-          ENDSSH
+          cd ~/ryva || { echo "Failed to cd to ~/ryva"; exit 1; }
 
-      - name: Deploy with zero downtime (rolling update)
-        run: |
-          ssh -i ~/.ssh/deploy_key "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" << 'ENDSSH'
-            set -e
-            cd ~/ryva
+          # Logging function
+          log() {
+            echo "[$(date +'%Y-%m-%d %H:%M:%S')] $*"
+          }
 
-            echo "Starting Caddy reverse proxy..."
-            docker compose up -d caddy
+          # Rollback function
+          rollback() {
+            log "Initiating rollback..."
+            docker compose down backend 2>/dev/null || true
+            if docker image inspect "$PREV_IMAGE" >/dev/null 2>&1; then
+              docker tag "$PREV_IMAGE" ryva-backend:latest
+              docker compose up -d --scale backend=$TARGET_INSTANCES backend
+              log "Rollback complete - previous version restored"
+            else
+              log "No previous image found for rollback"
+            fi
+            exit 1
+          }
 
-            echo "Deploying backend with 3 instances for high availability..."
+          # Ensure Caddy is running
+          log "Ensuring Caddy reverse proxy is running..."
+          docker compose up -d caddy
 
-            # Scale up to 3 instances (rolling update)
-            docker compose up -d --scale backend=3 backend
+          # Pull new image
+          log "Pulling new image from registry: $IMAGE"
+          docker pull "$IMAGE" || { log "Failed to pull image"; exit 1; }
 
-            echo "Waiting for rolling update to start..."
-            sleep 10
+          # Tag current image for rollback
+          log "Tagging current image for potential rollback..."
+          if docker image inspect ryva-backend:latest >/dev/null 2>&1; then
+            docker tag ryva-backend:latest "$PREV_IMAGE"
+            log "Previous image tagged successfully"
+          else
+            log "No previous image to tag"
+          fi
 
-            # Wait for health checks to pass
-            echo "Waiting for all 3 instances to become healthy..."
-            for i in {1..45}; do
-              HEALTHY=$(docker compose ps backend | grep -c "healthy" || echo "0")
+          # Update compose file with new image
+          log "Updating docker-compose.yml with new image..."
+          sed -i.bak "s|image: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:.*|image: $IMAGE|" docker-compose.yml
 
-              if [ "$HEALTHY" -eq "3" ]; then
-                echo "✓ All 3 backend instances are healthy"
+          # Start canary deployment
+          log "Starting canary deployment (${CANARY_INSTANCES} instance)..."
+          docker compose up -d --scale backend=$CANARY_INSTANCES --no-recreate backend
+
+          sleep 5
+
+          # Wait for canary health
+          log "Checking canary instance health..."
+          for i in $(seq 1 $HEALTH_CHECK_RETRIES); do
+            HEALTHY=$(docker compose ps backend --format json 2>/dev/null | jq -r '.[] | select(.Health == "healthy") | .Name' | wc -l)
+            log "Health check attempt $i/$HEALTH_CHECK_RETRIES: $HEALTHY/$CANARY_INSTANCES healthy"
+
+            if [ "$HEALTHY" -ge "$CANARY_INSTANCES" ]; then
+              log "Canary instance is healthy"
+              break
+            fi
+
+            if [ "$i" -eq "$HEALTH_CHECK_RETRIES" ]; then
+              log "Canary health check failed after $HEALTH_CHECK_RETRIES attempts"
+              log "Container status:"
+              docker compose ps backend
+              log "Recent logs:"
+              docker compose logs backend --tail=50
+              rollback
+            fi
+
+            sleep $HEALTH_CHECK_INTERVAL
+          done
+
+          # Validate canary metrics
+          log "Validating canary metrics..."
+          CANARY_CONTAINER=$(docker compose ps -q backend | head -n 1)
+
+          CPU=$(docker stats "$CANARY_CONTAINER" --no-stream --format "{{.CPUPerc}}" | sed 's/%//')
+          MEM=$(docker stats "$CANARY_CONTAINER" --no-stream --format "{{.MemPerc}}" | sed 's/%//')
+
+          log "Canary metrics: CPU=${CPU}%, Memory=${MEM}%"
+
+          if (( $(echo "$CPU > $CPU_LIMIT" | bc -l) )) || (( $(echo "$MEM > $MEM_LIMIT" | bc -l) )); then
+            log "Canary metrics exceeded limits (CPU limit: ${CPU_LIMIT}%, Memory limit: ${MEM_LIMIT}%)"
+            rollback
+          fi
+
+          # Test API endpoint via load balancer
+          log "Testing API endpoint via load balancer..."
+          sleep 3
+          HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 -k https://api.ryva.dev/health || echo "000")
+          RESP_TIME=$(curl -s -o /dev/null -w "%{time_total}" --max-time 5 -k https://api.ryva.dev/health || echo "999")
+
+          log "API response: HTTP $HTTP_CODE, Response time: ${RESP_TIME}s"
+
+          if [ "$HTTP_CODE" != "200" ] || (( $(echo "$RESP_TIME > $RESP_LIMIT" | bc -l) )); then
+            log "API health check failed (Expected HTTP 200, Response time < ${RESP_LIMIT}s)"
+            rollback
+          fi
+
+          log "Canary validation passed successfully"
+
+          # Rolling deployment to target instances
+          log "Starting rolling deployment to $TARGET_INSTANCES instances..."
+          CURRENT=$CANARY_INSTANCES
+
+          for i in $(seq $((CANARY_INSTANCES + 1)) $TARGET_INSTANCES); do
+            log "Scaling to $i instances..."
+            docker compose up -d --scale backend=$i --no-recreate backend
+
+            sleep 5
+
+            # Wait for new instance health
+            for j in $(seq 1 $HEALTH_CHECK_RETRIES); do
+              HEALTHY=$(docker compose ps backend --format json 2>/dev/null | jq -r '.[] | select(.Health == "healthy") | .Name' | wc -l)
+              log "Instance $i health check attempt $j/$HEALTH_CHECK_RETRIES: $HEALTHY/$i healthy"
+
+              if [ "$HEALTHY" -ge "$i" ]; then
+                log "Instance $i is healthy"
                 break
               fi
 
-              if [ $i -eq 45 ]; then
-                echo "ERROR: Backend containers failed to become healthy after 90 seconds"
-                echo ""
-                echo "Container status:"
+              if [ "$j" -eq "$HEALTH_CHECK_RETRIES" ]; then
+                log "Instance $i health check failed"
+                log "Container status:"
                 docker compose ps backend
-                echo ""
-                echo "Recent logs:"
-                docker compose logs backend --tail=100
-                echo ""
-                echo "Attempting rollback..."
-                docker compose down backend
-                docker tag ryva-backend:previous ryva-backend:latest 2>/dev/null || echo "No previous image available"
-                docker compose up -d --scale backend=3 backend
-                exit 1
+                log "Recent logs:"
+                docker compose logs backend --tail=50
+                rollback
               fi
 
-              echo "Health check attempt $i/45 - $HEALTHY/3 containers healthy"
-              sleep 2
+              sleep $HEALTH_CHECK_INTERVAL
             done
 
-            echo "Cleaning up old containers..."
-            docker system prune -f --volumes=false
+            # Validate metrics for all containers
+            log "Validating metrics for all instances..."
+            ALL_HEALTHY=true
 
-            echo ""
-            echo "==================================="
-            echo "✓ Deployment complete!"
-            echo "==================================="
-            echo ""
+            for CONTAINER in $(docker compose ps -q backend); do
+              CPU=$(docker stats "$CONTAINER" --no-stream --format "{{.CPUPerc}}" | sed 's/%//')
+              MEM=$(docker stats "$CONTAINER" --no-stream --format "{{.MemPerc}}" | sed 's/%//')
+
+              if (( $(echo "$CPU > $CPU_LIMIT" | bc -l) )) || (( $(echo "$MEM > $MEM_LIMIT" | bc -l) )); then
+                log "Container $CONTAINER metrics exceeded: CPU=${CPU}%, Memory=${MEM}%"
+                ALL_HEALTHY=false
+                break
+              fi
+            done
+
+            if [ "$ALL_HEALTHY" = false ]; then
+              rollback
+            fi
+
+            CURRENT=$i
+          done
+
+          # Final validation
+          log "Running final validation..."
+          FINAL_HEALTHY=$(docker compose ps backend --format json 2>/dev/null | jq -r '.[] | select(.Health == "healthy") | .Name' | wc -l)
+
+          if [ "$FINAL_HEALTHY" -ne "$TARGET_INSTANCES" ]; then
+            log "Final health check failed: $FINAL_HEALTHY/$TARGET_INSTANCES healthy"
             docker compose ps backend
+            rollback
+          fi
+
+          log "Deployment successful - all $TARGET_INSTANCES instances healthy"
+
+          # Display deployment summary
+          log "==================================="
+          log "Deployment Summary"
+          log "==================================="
+          log "Running instances: $TARGET_INSTANCES"
+          log "Healthy instances: $FINAL_HEALTHY"
+          log ""
+          docker compose ps backend
+          log ""
+          log "Resource usage:"
+          docker stats --no-stream --format "table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}" $(docker compose ps backend -q)
+
+          # Cleanup old images
+          log "Cleaning up old images..."
+          docker image prune -f --filter "label=org.opencontainers.image.source=${{ github.repository }}" --filter "until=24h"
+          docker system prune -f --volumes=false
+
+          echo "DEPLOY_STATUS=success" >> "$GITHUB_ENV"
           ENDSSH
 
-      - name: Health check via Caddy
+      - name: Verify load balancer health
+        if: success()
         run: |
-          echo "Waiting for Caddy to initialize load balancing..."
+          echo "Waiting for load balancer to stabilize..."
           sleep 15
 
-          echo "Testing load balancing across 3 instances..."
+          echo "Testing load balancing across instances..."
 
-          # Try HTTPS health check multiple times to test load balancing
           SUCCESS_COUNT=0
           for i in {1..15}; do
             if curl -f -k -s "https://api.ryva.dev/health" >/dev/null 2>&1; then
               SUCCESS_COUNT=$((SUCCESS_COUNT + 1))
-              echo "✓ Request $i/15 successful"
+              echo "Request $i/15 successful"
             else
-              echo "✗ Request $i/15 failed"
+              echo "Request $i/15 failed"
             fi
             sleep 1
           done
 
           if [ "$SUCCESS_COUNT" -ge "12" ]; then
             echo ""
-            echo "✓ Load balancer health check passed ($SUCCESS_COUNT/15 successful)"
+            echo "Load balancer health check passed ($SUCCESS_COUNT/15 successful)"
             echo ""
             curl -s -k "https://api.ryva.dev/health" | head -n 5
             exit 0
-          fi
-
-          # Fallback to internal health check
-          echo ""
-          echo "HTTPS not fully available yet, checking internal health..."
-          HEALTH_CHECK=$(ssh -i ~/.ssh/deploy_key "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" \
-            "cd ~/ryva && docker compose ps backend | grep -c 'healthy' || echo '0'")
-
-          if [ "$HEALTH_CHECK" -eq "3" ]; then
-            echo "✓ All 3 backend instances are healthy internally"
+          else
             echo ""
-            echo "Note: HTTPS may take a few minutes to provision SSL certificate"
-            echo "Note: Load balancer got $SUCCESS_COUNT/15 successful requests"
-            exit 0
-          fi
+            echo "Warning: Load balancer health check had mixed results ($SUCCESS_COUNT/15 successful)"
+            echo "Checking internal health status..."
 
-          echo "✗ Health check failed - only $HEALTH_CHECK/3 instances healthy"
-          exit 1
+            INTERNAL_CHECK=$(ssh -i ~/.ssh/deploy_key "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" \
+              "cd ~/ryva && docker compose ps backend | grep -c 'healthy' || echo '0'")
 
-      - name: Verify scaling and deployment
-        run: |
-          ssh -i ~/.ssh/deploy_key "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" << 'ENDSSH'
-            cd ~/ryva
-
-            echo "==================================="
-            echo "=== Deployment Verification ==="
-            echo "==================================="
-            echo ""
-
-            # Count running backend containers
-            RUNNING=$(docker compose ps backend --status running | grep -c "backend" || echo "0")
-            HEALTHY=$(docker compose ps backend | grep -c "healthy" || echo "0")
-
-            echo "Backend Instances Status:"
-            echo "  • Running: $RUNNING/3"
-            echo "  • Healthy: $HEALTHY/3"
-            echo ""
-
-            if [ "$RUNNING" -ge "3" ] && [ "$HEALTHY" -ge "3" ]; then
-              echo "✓ Scaling verification passed - all 3 instances running and healthy"
+            if [ "$INTERNAL_CHECK" -eq "3" ]; then
+              echo "All 3 backend instances are healthy internally"
+              echo "Note: HTTPS may still be provisioning SSL certificate"
+              exit 0
             else
-              echo "✗ Warning: Expected 3 instances, found $RUNNING running and $HEALTHY healthy"
+              echo "Internal health check failed - only $INTERNAL_CHECK/3 instances healthy"
+              exit 1
             fi
+          fi
 
-            echo ""
-            echo "Container Details:"
-            docker compose ps backend
-
-            echo ""
-            echo "Resource Usage:"
-            docker stats --no-stream --format "table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}" $(docker compose ps backend -q)
-          ENDSSH
-
-      - name: Test API endpoints
+      - name: Run API endpoint tests
+        if: success()
         run: |
           echo "==================================="
-          echo "=== API Endpoint Tests ==="
+          echo "API Endpoint Tests"
           echo "==================================="
           echo ""
 
           # Test root endpoint
           echo -n "Testing root endpoint... "
           if curl -f -k -s "https://api.ryva.dev/" | grep -q "Ryva API"; then
-            echo "✓ OK"
+            echo "PASSED"
           else
-            echo "✗ FAILED"
+            echo "FAILED (non-critical)"
           fi
 
           # Test health endpoint
           echo -n "Testing health endpoint... "
           if curl -f -k -s "https://api.ryva.dev/health" | grep -q "healthy"; then
-            echo "✓ OK"
+            echo "PASSED"
           else
-            echo "✗ FAILED"
+            echo "FAILED"
+            exit 1
           fi
 
           echo ""
 
-      - name: Deployment Summary
+      - name: Create GitHub release
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG_NAME="prod-$(date +'%Y%m%d-%H%M%S')-${{ github.sha }}"
+
+          gh release create "$TAG_NAME" \
+            --title "Production Release ${TAG_NAME}" \
+            --notes "**Deployment Details**
+
+          - **Commit:** \`${{ github.sha }}\`
+          - **Image:** \`${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}\`
+          - **Instances:** 3 healthy backend containers
+          - **Strategy:** Canary + Rolling deployment
+          - **API:** https://api.ryva.dev
+          - **Deployed:** $(date +'%Y-%m-%d %H:%M:%S UTC')
+
+          **Deployment Process:**
+          1. Canary instance deployed and validated
+          2. Rolling update to 3 instances
+          3. Health checks passed for all instances
+          4. Metrics validated (CPU, Memory, Response time)
+          5. Load balancer health verified
+
+          **Changes in this release:**
+          $(git log --oneline -5)" \
+            --target "${{ github.sha }}"
+
+      - name: Deployment summary
         if: success()
         run: |
-          echo "## ✅ Deployment Successful" >> $GITHUB_STEP_SUMMARY
+          echo "## Deployment Successful" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "**Deployment Details:**" >> $GITHUB_STEP_SUMMARY
           echo "- Backend instances: **3** (load balanced with Caddy)" >> $GITHUB_STEP_SUMMARY
+          echo "- Deployment strategy: **Canary + Rolling update**" >> $GITHUB_STEP_SUMMARY
           echo "- API URL: https://api.ryva.dev" >> $GITHUB_STEP_SUMMARY
           echo "- Health Check: https://api.ryva.dev/health" >> $GITHUB_STEP_SUMMARY
           echo "- Commit: \`${{ github.sha }}\`" >> $GITHUB_STEP_SUMMARY
@@ -243,7 +430,7 @@ jobs:
           echo "# SSH into VPS (via Tailscale)" >> $GITHUB_STEP_SUMMARY
           echo "ssh ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "# Navigate to project" >> $GITHUB_STEP_SUMMARY
+          echo "# Navigate to project directory" >> $GITHUB_STEP_SUMMARY
           echo "cd ~/ryva" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "# View container status" >> $GITHUB_STEP_SUMMARY
@@ -258,10 +445,117 @@ jobs:
           echo "docker compose up -d --scale backend=3 backend" >> $GITHUB_STEP_SUMMARY
           echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
 
-      - name: Deployment Failed
+      - name: Notify Slack on success
+        if: success()
+        uses: slackapi/slack-github-action@v1.25.0
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        with:
+          payload: |
+            {
+              "text": "Backend deployment successful",
+              "blocks": [
+                {
+                  "type": "header",
+                  "text": {
+                    "type": "plain_text",
+                    "text": "Backend Deployment Successful"
+                  }
+                },
+                {
+                  "type": "section",
+                  "fields": [
+                    {
+                      "type": "mrkdwn",
+                      "text": "*Environment:*\nProduction"
+                    },
+                    {
+                      "type": "mrkdwn",
+                      "text": "*Commit:*\n<${{ github.event.head_commit.url }}|${{ github.sha }}>"
+                    },
+                    {
+                      "type": "mrkdwn",
+                      "text": "*Deployed By:*\n${{ github.actor }}"
+                    },
+                    {
+                      "type": "mrkdwn",
+                      "text": "*Instances:*\n3 healthy containers"
+                    }
+                  ]
+                },
+                {
+                  "type": "section",
+                  "text": {
+                    "type": "mrkdwn",
+                    "text": "*Status:* All health checks passed\n*Metrics:* CPU/Memory/Response within thresholds\n*URL:* <https://api.ryva.dev|api.ryva.dev>"
+                  }
+                },
+                {
+                  "type": "context",
+                  "elements": [
+                    {
+                      "type": "mrkdwn",
+                      "text": "Deployed with canary + rolling update strategy"
+                    }
+                  ]
+                }
+              ]
+            }
+
+      - name: Notify Slack on failure
+        if: failure()
+        uses: slackapi/slack-github-action@v1.25.0
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        with:
+          payload: |
+            {
+              "text": "Backend deployment failed",
+              "blocks": [
+                {
+                  "type": "header",
+                  "text": {
+                    "type": "plain_text",
+                    "text": "Backend Deployment Failed"
+                  }
+                },
+                {
+                  "type": "section",
+                  "fields": [
+                    {
+                      "type": "mrkdwn",
+                      "text": "*Environment:*\nProduction"
+                    },
+                    {
+                      "type": "mrkdwn",
+                      "text": "*Commit:*\n<${{ github.event.head_commit.url }}|${{ github.sha }}>"
+                    },
+                    {
+                      "type": "mrkdwn",
+                      "text": "*Deployed By:*\n${{ github.actor }}"
+                    },
+                    {
+                      "type": "mrkdwn",
+                      "text": "*Status:*\nRolled back to previous version"
+                    }
+                  ]
+                },
+                {
+                  "type": "section",
+                  "text": {
+                    "type": "mrkdwn",
+                    "text": "*Action Required:* Check <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|workflow logs> for details"
+                  }
+                }
+              ]
+            }
+
+      - name: Deployment failed summary
         if: failure()
         run: |
           echo "## Deployment Failed" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "The deployment was automatically rolled back to the previous version." >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "Check the logs above for details." >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY

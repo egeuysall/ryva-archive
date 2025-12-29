@@ -52,6 +52,11 @@ export default async function DocsPage() {
 
   return (
     <div className="space-y-8">
+      <div className="mb-8">
+        <h1 className="font-bold">Documentation</h1>
+        <p className="text-muted-foreground">Developer documentation for Ryva</p>
+      </div>
+      <Separator />
       {docStructure.map(category => (
         <div key={category.name} className="space-y-4">
           <h2 className="font-semibold pb-2">{formatCategoryName(category.name)}</h2>
