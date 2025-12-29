@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { MDXRemote } from 'next-mdx-remote/rsc';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
+import { Separator } from '@/components/ui/separator';
 
 interface PageProps {
   params: Promise<{
@@ -69,6 +70,7 @@ export default async function DocPage({ params }: PageProps) {
         <ArrowLeft size={16} />
         Back to Documentation
       </Link>
+      <Separator />
       <article>
         <MDXRemote source={content} />
       </article>

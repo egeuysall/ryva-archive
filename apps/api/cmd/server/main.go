@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"strings"
 	"syscall"
 	"time"
 
@@ -111,8 +110,7 @@ func main() {
 	// Create router with all handlers
 	r := router.New(
 		middleware.Config{
-			AllowedOrigins: getAllowedOrigins(),
-			IsDevelopment:  getEnvironment() == envDevelopment,
+			IsDevelopment: getEnvironment() == envDevelopment,
 		},
 		router.AuthMiddleware{
 			JWTSecret:   authConfig.JWTSecret,
@@ -181,29 +179,4 @@ func getEnvironment() string {
 		env = envDevelopment
 	}
 	return env
-}
-
-func getAllowedOrigins() []string {
-	origins := os.Getenv("ALLOWED_ORIGINS")
-
-	// If no origins specified, use defaults based on environment
-	if origins == "" {
-		env := getEnvironment()
-		if env == envDevelopment {
-			return []string{
-				"http://localhost:3000",
-				"http://localhost:3001",
-			}
-		}
-		// Production defaults - should be overridden via env var
-		return []string{}
-	}
-
-	// Split by comma and trim whitespace for multiple origins
-	originList := strings.Split(origins, ",")
-	for i, origin := range originList {
-		originList[i] = strings.TrimSpace(origin)
-	}
-
-	return originList
 }

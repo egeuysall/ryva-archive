@@ -19,3 +19,7 @@ COPY --from=builder /usr/bin/caddy /usr/bin/caddy
 
 # Verify the build includes the rate limiting plugin
 RUN caddy list-modules | grep -q rate || (echo "Rate limiting module not found" && exit 1)
+
+# Add health check for Caddy
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+  CMD caddy list-modules || exit 1

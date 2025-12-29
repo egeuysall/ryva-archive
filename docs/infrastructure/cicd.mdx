@@ -1,0 +1,241 @@
+# CI/CD Pipeline
+
+## Overview
+
+Ryva uses GitHub Actions for automated testing, building, and deployment. The pipeline ensures code quality, security, and reliable deployments across environments.
+
+## Workflow Architecture
+
+### Main Workflows
+
+- **API Deployment**: Automated Docker builds and GHCR pushes
+- **Frontend Deployment**: Vercel deployment integration
+- **Commit Linting**: Enforces conventional commit messages
+- **Migrations**: Database migration automation
+- **Web Workflow**: Main integration and deployment trigger
+
+## GitHub Actions Workflows
+
+### API Deployment Workflow
+
+File: `.github/workflows/deploy-backend.yml`
+
+```yaml
+name: Deploy Backend API
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/api/**'
+      - 'infra/caddy/**'
+      - 'docker-compose.yml'
+
+jobs:
+  test-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v4
+        with:
+          go-version: '1.25'
+
+      - name: Run tests
+        run: |
+          cd apps/api
+          go test -v ./...
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v2
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push to GHCR
+        run: |
+          IMAGE_TAG=ghcr.io/egeuysall/ryva-backend:${{ github.sha }}
+          docker build -t ryva-backend:latest ./apps/api
+          docker tag ryva-backend:latest $IMAGE_TAG
+          docker tag ryva-backend:latest ghcr.io/egeuysall/ryva-backend:latest
+          docker push $IMAGE_TAG
+          docker push ghcr.io/egeuysall/ryva-backend:latest
+```
+
+### Frontend Deployment Workflow
+
+File: `.github/workflows/deploy-frontend.yml`
+
+```yaml
+name: Deploy Frontend
+
+on:
+  workflow_run:
+    workflows: ['web']
+    types:
+      - completed
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Deploy to Vercel
+        uses: amondnet/vercel-action@v20
+        with:
+          vercel-token: ${{ secrets.VERCEL_TOKEN }}
+          working-directory: ./apps/web
+```
+
+## Testing Strategy
+
+### Backend Testing
+
+```yaml
+- name: Run unit tests
+  run: |
+    cd apps/api
+    go test -v -race -coverprofile=coverage.out ./...
+
+- name: Upload coverage
+  uses: codecov/codecov-action@v3
+  with:
+    file: ./apps/api/coverage.out
+    flags: backend
+```
+
+### Frontend Testing
+
+```yaml
+- name: Setup Node.js
+  uses: actions/setup-node@v4
+  with:
+    node-version: '18'
+    cache: 'npm'
+    cache-dependency-path: apps/web/package-lock.json
+
+- name: Install dependencies
+  run: |
+    cd apps/web
+    npm ci
+
+- name: Run tests
+  run: |
+    cd apps/web
+    npm run test
+```
+
+## Build and Deployment
+
+### Docker Build Process
+
+```yaml
+- name: Set up Docker Buildx
+  uses: docker/setup-buildx-action@v2
+
+- name: Cache Docker layers
+  uses: actions/cache@v3
+  with:
+    path: /tmp/.buildx-cache
+    key: ${{ runner.os }}-buildx-${{ github.sha }}
+    restore-keys: |
+      ${{ runner.os }}-buildx-
+
+- name: Build and push
+  uses: docker/build-push-action@v4
+  with:
+    context: ./apps/api
+    push: true
+    tags: |
+      ghcr.io/egeuysall/ryva-backend:latest
+      ghcr.io/egeuysall/ryva-backend:${{ github.sha }}
+    cache-from: type=local,src=/tmp/.buildx-cache
+```
+
+## Environment Management
+
+### Environment Variables
+
+```yaml
+- name: Setup environment
+  run: |
+    echo "APP_VERSION=${{ github.sha }}" >> $GITHUB_ENV
+    echo "BUILD_DATE=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> $GITHUB_ENV
+    echo "GIT_BRANCH=${{ github.ref_name }}" >> $GITHUB_ENV
+```
+
+### Secrets Management
+
+Repository secrets used in workflows:
+
+- `GITHUB_TOKEN`: GitHub authentication token
+- `VERCEL_TOKEN`: Vercel deployment token
+- `PROD_SSH_USER`: Production SSH username
+- `PROD_HOST`: Production server hostname
+- `DB_CONNECTION_STRING`: Production database connection
+
+## Quality Assurance
+
+### Code Quality Checks
+
+```yaml
+- name: Lint Go code
+  run: |
+    cd apps/api
+    golangci-lint run
+
+- name: Lint TypeScript code
+  run: |
+    cd apps/web
+    npm run lint
+
+- name: Type checking
+  run: |
+    cd apps/web
+    npm run typecheck
+```
+
+### Security Scanning
+
+```yaml
+- name: Run Trivy vulnerability scanner
+  uses: aquasecurity/trivy-action@master
+  with:
+    image-ref: ghcr.io/egeuysall/ryva-backend:${{ github.sha }}
+    format: 'sarif'
+    output: 'trivy-results.sarif'
+
+- name: Upload Trivy scan results
+  uses: github/codeql-action/upload-sarif@v2
+  with:
+    sarif_file: 'trivy-results.sarif'
+```
+
+## Best Practices
+
+### Workflow Optimization
+
+- **Conditional Execution**: Use proper conditionals
+- **Resource Efficiency**: Optimize runner usage
+- **Error Handling**: Implement proper error handling
+- **Logging**: Comprehensive logging for debugging
+
+### Security Best Practices
+
+- **Secret Management**: Never expose secrets in logs
+- **Principle of Least Privilege**: Minimal permissions
+- **Auditing**: Track all deployments and changes
+- **Scanning**: Regular security vulnerability scanning
+
+### Monitoring and Observability
+
+- **Deployment Metrics**: Track deployment success rates
+- **Performance Monitoring**: Monitor post-deployment performance
+- **Error Tracking**: Track and alert on errors
+- **Health Checks**: Continuous health verification

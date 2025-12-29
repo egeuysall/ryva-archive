@@ -1,0 +1,266 @@
+# Docker Configuration
+
+## Overview
+
+The Ryva infrastructure uses Docker containers for consistent deployment across environments. Each service has optimized Docker configurations with multi-stage builds and security best practices.
+
+## Container Architecture
+
+### Backend API Container
+
+- **Base Image**: `golang:1.25-alpine` for compilation
+- **Runtime Image**: `alpine:latest` for minimal production runtime
+- **Build Strategy**: Multi-stage for optimized image size
+- **Health Checks**: Built-in health monitoring
+- **Security**: Non-root user execution
+
+### Reverse Proxy Container
+
+- **Base Image**: `caddy:2.8-alpine`
+- **Configuration**: External Caddyfile mounting
+- **Certificates**: Automatic HTTPS with Let's Encrypt
+- **Logging**: Structured JSON logging
+- **Performance**: Optimized for high-throughput proxying
+
+## Dockerfiles
+
+### Backend Dockerfile
+
+Location: `apps/api/Dockerfile`
+
+```dockerfile
+# Build stage
+FROM golang:1.25-alpine AS builder
+WORKDIR /app
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o main ./cmd/server
+
+# Runtime stage
+FROM alpine:latest
+RUN apk --no-cache add ca-certificates tzdata
+WORKDIR /root/
+COPY --from=builder /app/main .
+COPY --from=builder /app/db/migrations ./migrations
+COPY --from=builder /app/db/seeds ./seeds
+EXPOSE 8080
+CMD ["./main"]
+```
+
+### Caddy Dockerfile
+
+Location: `infra/caddy/Dockerfile`
+
+```dockerfile
+FROM caddy:2.8-alpine
+# Copy custom Caddyfiles
+COPY Caddyfile /etc/caddy/Caddyfile
+COPY Caddyfile.local /etc/caddy/Caddyfile.local
+# Export port
+EXPOSE 80 443
+# Use default Caddy entrypoint
+```
+
+## Build Optimization
+
+### Multi-Stage Benefits
+
+- **Reduced Size**: Compilation artifacts not included
+- **Security**: Build tools not in runtime image
+- **Performance**: Smaller images = faster deployment
+- **Maintenance**: Cleaner runtime environment
+
+### Layer Caching
+
+- **Dependencies First**: Go modules cached separately
+- **Source Changes**: Code changes don't rebuild dependencies
+- **Config Changes**: Configuration changes rebuild appropriately
+- **Base Updates**: Security updates propagate efficiently
+
+## Environment Configuration
+
+### Development Environment
+
+```yaml
+# docker-compose.local.yml
+version: '3.8'
+services:
+  api:
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile
+    volumes:
+      - ./apps/api:/app # Live reload
+    environment:
+      - APP_ENV=development
+      - LOG_LEVEL=debug
+```
+
+### Production Environment
+
+```yaml
+# docker-compose.yml
+version: '3.8'
+services:
+  api:
+    image: ghcr.io/egeuysall/ryva-backend:latest
+    restart: unless-stopped
+    environment:
+      - APP_ENV=production
+      - LOG_LEVEL=info
+    deploy:
+      replicas: 3
+```
+
+## Container Registry
+
+### GitHub Container Registry (GHCR)
+
+```bash
+# Build and push
+docker build -t ghcr.io/egeuysall/ryva-backend:latest .
+docker push ghcr.io/egeuysall/ryva-backend:latest
+
+# Tag with git commit
+docker tag ghcr.io/egeuysall/ryva-backend:latest ghcr.io/egeuysall/ryva-backend:1f81b0a
+docker push ghcr.io/egeuysall/ryva-backend:1f81b0a
+```
+
+### Registry Configuration
+
+```yaml
+# docker-compose.yml
+services:
+  api:
+    image: ghcr.io/egeuysall/ryva-backend:${VERSION:-latest}
+    pull_policy: always
+```
+
+### Authentication
+
+```bash
+# Login to GHCR
+echo $GHCR_TOKEN | docker login ghcr.io -u USERNAME --password-stdin
+
+# Automated authentication in CI/CD
+uses: docker/login-action@v2
+with:
+  registry: ghcr.io
+  username: ${{ github.actor }}
+  password: ${{ secrets.GITHUB_TOKEN }}
+```
+
+## Health Monitoring
+
+### Health Check Implementation
+
+```dockerfile
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+  CMD curl -f http://localhost:8080/api/v1/health || exit 1
+```
+
+### Health Endpoint
+
+```go
+// In cmd/server/main.go
+func healthHandler(c *gin.Context) {
+    c.JSON(200, gin.H{
+        "status": "healthy",
+        "timestamp": time.Now(),
+        "version": os.Getenv("APP_VERSION"),
+    })
+}
+```
+
+## Security Configuration
+
+### Non-Root User
+
+```dockerfile
+FROM alpine:latest
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+USER appuser
+WORKDIR /home/appuser
+```
+
+### Minimal Attack Surface
+
+- **Alpine Linux**: Minimal base image
+- **Required Packages**: Only essential runtime dependencies
+- **No Shell**: Remove shell access if not needed
+- **Read-Only**: File system permissions where possible
+
+### Security Scanning
+
+```bash
+# Scan for vulnerabilities
+docker scan ryva-backend:latest
+
+# Check base image security
+docker run --rm -it aquasec/trivy image alpine:latest
+```
+
+## Performance Optimization
+
+### Build Performance
+
+- **Layer Caching**: Optimize Dockerfile layer order
+- **Parallel Builds**: Use `docker buildx` for parallel builds
+- **Build Cache**: Persistent build cache for faster rebuilds
+- **Remote Build**: Use cloud build services for large projects
+
+### Runtime Performance
+
+- **Resource Limits**: CPU and memory constraints
+- **Monitoring**: Resource usage tracking
+- **Optimization**: Regular image cleanup and optimization
+- **Updates**: Efficient base image updates
+
+## Debugging and Troubleshooting
+
+### Container Inspection
+
+```bash
+# View container logs
+docker logs -f ryva-api
+
+# Inspect running container
+docker inspect ryva-api
+
+# Execute commands in container
+docker exec -it ryva-api sh
+
+# View resource usage
+docker stats ryva-api
+```
+
+### Common Issues
+
+- **Port Conflicts**: Ensure unique port mapping
+- **Environment Variables**: Verify all required vars are set
+- **Network Connectivity**: Check container networking
+- **Volume Mounts**: Verify file permissions and paths
+
+## Best Practices
+
+### Development Best Practices
+
+- **Local Development**: Use bind mounts for live reload
+- **Consistent Environment**: Match production environment closely
+- **Testing**: Test Docker configurations in CI/CD
+- **Documentation**: Document all Docker configurations
+
+### Production Best Practices
+
+- **Image Tagging**: Use immutable tags for production
+- **Rollback Strategy**: Maintain previous image versions
+- **Monitoring**: Comprehensive container and application monitoring
+- **Automation**: Automate builds, pushes, and deployments
+
+### Security Best Practices
+
+- **Minimal Base Images**: Use Alpine or distroless images
+- **Regular Updates**: Keep base images updated
+- **Secret Management**: Never hardcode secrets in images
+- **Scanning**: Regular vulnerability scanning

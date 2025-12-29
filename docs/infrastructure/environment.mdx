@@ -1,0 +1,304 @@
+# Environment Setup
+
+## Overview
+
+Ryva uses multiple environments to ensure reliable development and deployment workflows. Each environment has specific configurations optimized for its purpose.
+
+## Environment Types
+
+### Development Environment
+
+- **Purpose**: Local development and testing
+- **Configuration**: Debug mode with hot reload
+- **Database**: Local PostgreSQL instance
+- **URLs**: `http://localhost:3000` (frontend), `http://localhost:4321` (API)
+- **Features**: Debug logging, live reload, mock services
+
+### Staging Environment
+
+- **Purpose**: Pre-production testing
+- **Configuration**: Production-like settings
+- **Database**: Staging PostgreSQL database
+- **URLs**: `https://staging.ryva.dev`
+- **Features**: Production data (anonymized), performance testing
+
+### Production Environment
+
+- **Purpose**: Live application serving
+- **Configuration**: Optimized for performance and security
+- **Database**: Production PostgreSQL with replication
+- **URLs**: `https://ryva.dev`
+- **Features**: Full monitoring, auto-scaling, security hardening
+
+## Local Development Setup
+
+### Prerequisites
+
+```bash
+# Required tools
+git
+docker
+docker-compose
+go 1.25+
+node 18+
+npm/pnpm
+```
+
+### Quick Start
+
+```bash
+# Clone repository
+git clone https://github.com/egeuysall/ryva.git
+cd ryva
+
+# Start development environment
+make dev-setup
+docker-compose.local.yml up --build -d
+
+# Install frontend dependencies
+cd apps/web
+npm install
+npm run dev
+```
+
+### Environment Configuration
+
+File: `.env.local` (created during setup)
+
+```bash
+# Database
+DB_HOST=localhost
+DB_PORT=5432
+DB_USER=ryva_dev
+DB_PASSWORD=dev_password
+DB_NAME=ryva_dev
+
+# API Configuration
+API_PORT=8080
+API_HOST=localhost
+LOG_LEVEL=debug
+
+# Frontend Configuration
+NEXT_PUBLIC_API_URL=http://localhost:4321
+NEXT_PUBLIC_APP_URL=http://localhost:3000
+
+# Authentication
+SUPABASE_URL=http://localhost:54321
+SUPABASE_ANON_KEY=your_supabase_anon_key
+```
+
+### Docker Compose Local
+
+File: `docker-compose.local.yml`
+
+```yaml
+version: '3.8'
+services:
+  api:
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile
+    ports:
+      - '8080:8080'
+    environment:
+      - APP_ENV=development
+      - LOG_LEVEL=debug
+    volumes:
+      - ./apps/api:/app # Live reload
+    depends_on:
+      - database
+
+  database:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_DB=ryva_dev
+      - POSTGRES_USER=ryva_dev
+      - POSTGRES_PASSWORD=dev_password
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  caddy:
+    build:
+      context: ./infra/caddy
+      dockerfile: Dockerfile
+    ports:
+      - '4321:80'
+    volumes:
+      - ./infra/caddy/Caddyfile.local:/etc/caddy/Caddyfile
+    depends_on:
+      - api
+
+volumes:
+  postgres_data:
+```
+
+## Staging Environment
+
+### Configuration Files
+
+File: `.env.staging`
+
+```bash
+# Application
+APP_ENV=staging
+APP_VERSION=${GIT_SHA}
+LOG_LEVEL=info
+
+# Database
+DB_HOST=staging-db.ryva.dev
+DB_PORT=5432
+DB_USER=ryva_staging
+DB_NAME=ryva_staging
+DB_SSL_MODE=require
+
+# External Services
+SUPABASE_URL=https://staging.supabase.co
+SUPABASE_ANON_KEY=${STAGING_SUPABASE_ANON_KEY}
+SUPABASE_SERVICE_KEY=${STAGING_SUPABASE_SERVICE_KEY}
+
+# Monitoring
+SENTRY_DSN=${STAGING_SENTRY_DSN}
+PROMETHEUS_ENABLED=true
+```
+
+## Production Environment
+
+### Security Configuration
+
+File: `.env.production`
+
+```bash
+# Application (automatically set by CI/CD)
+APP_ENV=production
+APP_VERSION=${GIT_SHA}
+LOG_LEVEL=warn
+
+# Database (from secrets)
+DB_HOST=prod-db.ryva.dev
+DB_PORT=5432
+DB_USER=ryva_prod
+DB_NAME=ryva_prod
+DB_SSL_MODE=require
+DB_MAX_CONNECTIONS=100
+
+# Security
+JWT_SECRET=${JWT_SECRET}
+JWT_EXPIRES_IN=24h
+BCRYPT_ROUNDS=12
+
+# External Services
+SUPABASE_URL=${PROD_SUPABASE_URL}
+SUPABASE_ANON_KEY=${PROD_SUPABASE_ANON_KEY}
+SUPABASE_SERVICE_KEY=${PROD_SUPABASE_SERVICE_KEY}
+
+# Monitoring & Observability
+SENTRY_DSN=${PROD_SENTRY_DSN}
+PROMETHEUS_ENABLED=true
+```
+
+## Environment Variables Management
+
+### Variable Categories
+
+```bash
+# Core Application
+APP_ENV
+APP_VERSION
+PORT
+HOST
+
+# Database Configuration
+DB_HOST
+DB_PORT
+DB_USER
+DB_PASSWORD
+DB_NAME
+DB_SSL_MODE
+
+# Cache Configuration
+REDIS_HOST
+REDIS_PORT
+REDIS_PASSWORD
+
+# Authentication
+JWT_SECRET
+JWT_EXPIRES_IN
+SUPABASE_URL
+SUPABASE_KEYS
+
+# External Integrations
+STRIPE_KEYS
+EMAIL_SERVICE
+FILE_STORAGE
+
+# Monitoring & Observability
+LOG_LEVEL
+SENTRY_DSN
+PROMETHEUS_CONFIG
+```
+
+### Secret Management
+
+```bash
+# Development: .env.local
+SUPABASE_ANON_KEY=local_dev_key
+
+# Staging: GitHub Secrets
+STAGING_SUPABASE_ANON_KEY=${{ secrets.STAGING_SUPABASE_ANON_KEY }}
+
+# Production: Environment-specific
+PROD_SUPABASE_ANON_KEY=${{ secrets.PROD_SUPABASE_ANON_KEY }}
+```
+
+## Development Workflow
+
+### Environment Switching
+
+```bash
+# Switch to development
+make dev-env
+
+# Switch to staging deployment
+make staging-deploy
+
+# Switch to production deployment
+make prod-deploy
+```
+
+### Environment Validation
+
+```bash
+# Validate environment configuration
+./scripts/validate-env.sh
+
+# Check required variables
+./scripts/check-env-vars.sh
+
+# Test database connectivity
+./scripts/test-db-connection.sh
+```
+
+## Best Practices
+
+### Configuration Management
+
+- **Environment-Specific Files**: Separate configs per environment
+- **Secret Separation**: Never commit secrets to version control
+- **Validation**: Validate all environment variables
+- **Documentation**: Document all configuration options
+
+### Security Considerations
+
+- **Least Privilege**: Minimal permissions per environment
+- **Network Isolation**: Environment network separation
+- **Secret Rotation**: Regular secret rotation policies
+- **Audit Logging**: Comprehensive access logging
+
+### Monitoring and Debugging
+
+- **Environment-Specific Logging**: Different log levels per environment
+- **Performance Monitoring**: Environment-aware monitoring
+- **Error Tracking**: Environment-specific error tracking
+- **Health Checks**: Comprehensive health verification

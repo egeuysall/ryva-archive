@@ -28,13 +28,13 @@ make setup-dev-auto
 
 The setup script will:
 
-- ✅ Verify all prerequisites (Node.js, Go, pnpm, Docker, etc.)
-- ✅ Check project structure integrity
-- ✅ Create .env files from examples (auto-creates in `--auto` mode)
-- ✅ Install dependencies (frontend + backend)
-- ✅ Set up git hooks (pre-commit, pre-push, commit-msg)
-- ✅ Optionally run build verification tests (skipped in `--auto` mode)
-- ✅ Provide a summary and quick reference guide
+- Verify all prerequisites (Node.js, Go, pnpm, Docker, etc.)
+- Check project structure integrity
+- Create .env files from examples (auto-creates in `--auto` mode)
+- Install dependencies (frontend + backend)
+- Set up git hooks (pre-commit, pre-push, commit-msg)
+- Optionally run build verification tests (skipped in `--auto` mode)
+- Provide a summary and quick reference guide
 
 **Options:**
 
@@ -74,14 +74,16 @@ Visit:
 
 - **Frontend**: http://localhost:3000
 - **API**: http://localhost:8080
+- **Docker (Local)**: http://localhost (via Caddy)
 
 ## Stack
 
 - **Frontend**: Next.js 16 (App Router), React 19, Tailwind CSS v4, TypeScript
-- **Backend**: Go 1.25.3 with Chi/Gorilla router, PostgreSQL
+- **Backend**: Go 1.25 with Chi/Gorilla router, PostgreSQL
 - **Database**: PostgreSQL (Supabase or self-hosted)
-- **Proxy**: Caddy
-- **Monitoring**: Sentry
+- **Infrastructure**: Docker, Caddy reverse proxy, GitHub Actions CI/CD
+- **Proxy**: Caddy with rate limiting and SSL
+- **Monitoring**: Sentry, health checks, logging
 - **Hot Reload**: Air (Go) + Next.js Fast Refresh
 
 ## Development
@@ -122,6 +124,26 @@ make lint            # Run golangci-lint
 make format          # Format with gofmt
 ```
 
+### Docker & Infrastructure
+
+```bash
+# Local development with Docker
+docker compose -f docker-compose.local.yml up -d
+curl http://localhost/health          # Test API via Caddy
+curl http://test.localhost           # Test Caddy directly
+
+# Production deployment
+docker compose up -d                   # Uses GHCR images
+docker compose ps                      # Check status
+docker compose logs -f                 # View logs
+
+# Infrastructure commands
+make docker-build     # Build all images
+make docker-up        # Start containers
+make docker-down      # Stop containers
+make docker-logs      # View logs
+```
+
 ## Project Structure
 
 ```
@@ -146,26 +168,34 @@ ryva/
 │       │   └── queries/     # Database queries
 │       └── Makefile      # Go-specific commands
 ├── infra/
-│   ├── caddy/           # Reverse proxy config
-│   └── sentry/          # Error tracking
+│   ├── caddy/           # Reverse proxy with rate limiting
+│   │   ├── Dockerfile   # Custom Caddy build
+│   │   ├── Caddyfile   # Production config
+│   │   └── Caddyfile.local # Development config
+│   └── sentry/          # Error tracking setup
 ├── docs/                # Documentation
+│   ├── infrastructure/  # Infrastructure docs
+│   ├── development/     # Development guides
+│   └── frontend/        # Frontend docs
 ├── scripts/             # Utility scripts
 ├── Makefile             # Root orchestration (primary interface)
-└── docker-compose.yml   # Container orchestration
+├── docker-compose.yml   # Production container orchestration
+└── docker-compose.local.yml # Local development
 ```
 
 ## Key Features
 
-- ✅ **Makefile-based build system** - Cross-language orchestration
-- ✅ **Hot reload** - Both frontend (Next.js) and backend (Air)
-- ✅ **Automatic migrations** - Run on API startup
-- ✅ **Pre-commit hooks** - Code quality + Conventional Commits enforcement
-- ✅ **Type-safe** - Strict TypeScript, explicit Go types
-- ✅ **Modular architecture** - Clean separation of concerns
-- ✅ **Docker ready** - Production deployment setup
-- ✅ **CI/CD** - Production-grade GitHub Actions workflows with 80% coverage
-- ✅ **State Management** - TanStack Query + Zustand
-- ✅ **Comprehensive Testing** - Vitest, Playwright, Go testing with 80% coverage
+- **Makefile-based build system** - Cross-language orchestration
+- **Hot reload** - Both frontend (Next.js) and backend (Air)
+- **Automatic migrations** - Run on API startup
+- **Pre-commit hooks** - Code quality + Conventional Commits enforcement
+- **Type-safe** - Strict TypeScript, explicit Go types
+- **Modular architecture** - Clean separation of concerns
+- **Docker ready** - Multi-stage builds with health checks
+- **Production Infrastructure** - Caddy proxy with edge-level rate limiting, SSL
+- **CI/CD** - Automated deployments with canary + rolling updates
+- **State Management** - TanStack Query + Zustand
+- **Comprehensive Testing** - Vitest, Playwright, Go testing with 80% coverage
 
 ## Architecture Principles
 
@@ -236,25 +266,25 @@ Every PR and push triggers:
 
 **API (Go):**
 
-- ✅ Linting (golangci-lint v2.3.0)
-- ✅ Unit & integration tests
-- ✅ 80% coverage enforcement
-- ✅ Security scanning (Gosec + govulncheck)
-- ✅ Binary build verification
+- Linting (golangci-lint v2.3.0)
+- Unit & integration tests
+- 80% coverage enforcement
+- Security scanning (Gosec + govulncheck)
+- Binary build verification
 
 **Web (Next.js):**
 
-- ✅ ESLint & Prettier checks
-- ✅ TypeScript type checking
-- ✅ Unit tests with 80% coverage
-- ✅ E2E tests (Playwright)
-- ✅ Production build verification
-- ✅ Security audits (pnpm audit)
+- ESLint & Prettier checks
+- TypeScript type checking
+- Unit tests with 80% coverage
+- E2E tests (Playwright)
+- Production build verification
+- Security audits (pnpm audit)
 
 **Commit Validation:**
 
-- ✅ Conventional Commits enforcement
-- ✅ PR title validation
+- Conventional Commits enforcement
+- PR title validation
 
 ### Branch Protection
 
@@ -323,12 +353,12 @@ git push origin feature/RYVA-123-my-feature
 
 Before merge:
 
-- ✅ At least 1 approval from code owner
-- ✅ All CI/CD checks pass (lint, test, build, security)
-- ✅ 80% test coverage maintained
-- ✅ No merge conflicts
-- ✅ All conversations resolved
-- ✅ Commit messages follow convention
+- At least 1 approval from code owner
+- All CI/CD checks pass (lint, test, build, security)
+- 80% test coverage maintained
+- No merge conflicts
+- All conversations resolved
+- Commit messages follow convention
 
 ## Release Process
 
@@ -447,6 +477,15 @@ This creates timestamped `.up.sql` and `.down.sql` files in `apps/api/db/migrati
 ## Docker
 
 ```bash
+# Local development
+docker compose -f docker-compose.local.yml up -d
+docker compose -f docker-compose.local.yml logs -f
+
+# Production
+docker compose up -d
+docker compose ps
+
+# Make commands
 make docker-build     # Build images
 make docker-up        # Start containers
 make docker-down      # Stop containers
@@ -459,6 +498,8 @@ make docker-logs      # View logs
 - **[Development Workflow](./.github/WORKFLOW.md)** - Complete workflow documentation
 - **[GitHub Rulesets](./.github/RULESETS.md)** - Repository governance setup
 - **[Setup Guide](./.github/SETUP.md)** - GitHub configuration walkthrough
+- **[Infrastructure Guide](./docs/infrastructure/README.md)** - Docker, Caddy, deployment
+- **[Docker Reference](./docs/infrastructure/docker.md)** - Container orchestration
 - **[State Management](./docs/STATE_MANAGEMENT.md)** - TanStack Query + Zustand
 - **[Testing Guide](./docs/TESTING.md)** - Comprehensive testing documentation
 
