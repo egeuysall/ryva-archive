@@ -1,10 +1,10 @@
-import { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { client } from '@/sanity/lib/client';
 import { paginatedPostsQuery } from '@/sanity/lib/queries';
 import { Post } from '@/sanity/lib/types';
 import { BlogPostList } from '@/modules/blog/components/blog-post-list';
+import { createPageMetadata } from '@/lib/metadata';
 import {
   Pagination,
   PaginationContent,
@@ -15,10 +15,14 @@ import {
   PaginationEllipsis,
 } from '@/components/ui/pagination';
 
-export const metadata: Metadata = {
+export const metadata = createPageMetadata({
   title: 'Blog',
-  description: 'Latest insights, updates, and resources from the Ryva team.',
-};
+  description:
+    'Latest insights, updates, and resources from the Ryva team. Developer guides, product updates, and industry trends.',
+  keywords: ['blog', 'articles', 'updates', 'developer insights', 'product news'],
+  ogImage: '/images/og-blog.png',
+  canonical: 'https://ryva.dev/blog',
+});
 
 export const revalidate = 60; // Revalidate every 60 seconds
 

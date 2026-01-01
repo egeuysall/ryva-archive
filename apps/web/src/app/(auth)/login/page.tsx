@@ -1,7 +1,13 @@
 import { GalleryVerticalEnd } from 'lucide-react';
 import Link from 'next/link';
+import type { Metadata } from 'next';
 
 import { LoginForm } from '@/modules/auth/components';
+
+export const metadata: Metadata = {
+  title: 'Login',
+  description: 'Sign in to your Ryva account',
+};
 
 export default function LoginPage() {
   return (

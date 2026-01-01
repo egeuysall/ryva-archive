@@ -1,4 +1,10 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = {
+  title: 'Dashboard',
+  description: 'Your Ryva workspace overview and activity dashboard',
+};
 
 export default function AppPage() {
   return (

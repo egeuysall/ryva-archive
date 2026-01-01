@@ -1,7 +1,13 @@
 import { GalleryVerticalEnd } from 'lucide-react';
 import Link from 'next/link';
+import type { Metadata } from 'next';
 
 import { SignupForm } from '@/modules/auth/components';
+
+export const metadata: Metadata = {
+  title: 'Sign Up',
+  description: 'Create your Ryva account and start building faster',
+};
 
 export default function SignupPage() {
   return (

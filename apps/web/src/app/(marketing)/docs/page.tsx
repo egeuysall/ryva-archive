@@ -3,6 +3,16 @@ import { readdir } from 'fs/promises';
 import { join } from 'path';
 import { Card } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
+import { createPageMetadata } from '@/lib/metadata';
+
+export const metadata = createPageMetadata({
+  title: 'Documentation',
+  description:
+    'Complete developer documentation for Ryva - guides, API references, tutorials, and best practices.',
+  keywords: ['documentation', 'developer guides', 'API reference', 'tutorials', 'developer tools'],
+  ogImage: '/images/og-docs.png',
+  canonical: 'https://ryva.dev/docs',
+});
 
 async function getDocStructure() {
   const docsPath = join(process.cwd(), '../../docs');
