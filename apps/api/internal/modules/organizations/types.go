@@ -39,7 +39,7 @@ type OrganizationMember struct {
 type CreateOrganizationRequest struct {
 	Name string  `json:"name" validate:"required,min=3,max=100"`
 	Slug *string `json:"slug,omitempty" validate:"omitempty,min=3,max=63,slug_format"`
-	Plan string  `json:"plan" validate:"required,oneof=free team enterprise"`
+	Plan string  `json:"plan" validate:"required,oneof=free personal team"`
 }
 
 // CreateOrganizationResponse represents the response after successfully creating an organization.
@@ -56,7 +56,7 @@ type CreateOrganizationResponse struct {
 type UpdateOrganizationRequest struct {
 	Name     *string        `json:"name,omitempty" validate:"omitempty,min=3,max=100"`
 	Slug     *string        `json:"slug,omitempty" validate:"omitempty,min=3,max=63,slug_format"`
-	Plan     *string        `json:"plan,omitempty" validate:"omitempty,oneof=free team enterprise"`
+	Plan     *string        `json:"plan,omitempty" validate:"omitempty,oneof=free personal team"`
 	Settings map[string]any `json:"settings,omitempty"`
 }
 

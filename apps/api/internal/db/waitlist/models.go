@@ -79,6 +79,7 @@ type OrganizationPlan string
 
 const (
 	OrganizationPlanFree       OrganizationPlan = "free"
+	OrganizationPlanPersonal   OrganizationPlan = "personal"
 	OrganizationPlanTeam       OrganizationPlan = "team"
 	OrganizationPlanEnterprise OrganizationPlan = "enterprise"
 )
@@ -121,6 +122,7 @@ func (ns NullOrganizationPlan) Value() (driver.Value, error) {
 func (e OrganizationPlan) Valid() bool {
 	switch e {
 	case OrganizationPlanFree,
+		OrganizationPlanPersonal,
 		OrganizationPlanTeam,
 		OrganizationPlanEnterprise:
 		return true
@@ -131,6 +133,7 @@ func (e OrganizationPlan) Valid() bool {
 func AllOrganizationPlanValues() []OrganizationPlan {
 	return []OrganizationPlan{
 		OrganizationPlanFree,
+		OrganizationPlanPersonal,
 		OrganizationPlanTeam,
 		OrganizationPlanEnterprise,
 	}

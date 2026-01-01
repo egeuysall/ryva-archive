@@ -1,4 +1,4 @@
-CREATE TYPE public.organization_plan AS ENUM ('free', 'team', 'enterprise');
+CREATE TYPE public.organization_plan AS ENUM ('free', 'personal', 'team', 'enterprise');
 CREATE TYPE public.organization_role AS ENUM ('owner', 'admin', 'member');
 CREATE TYPE public.invitation_status AS ENUM ('pending', 'accepted', 'expired', 'revoked');
 
@@ -32,7 +32,7 @@ CREATE TABLE public.organizations (
     ),
     CONSTRAINT slug_required_for_paid_plans CHECK (
         (plan = 'free' AND slug IS NULL) OR
-        (plan IN ('team', 'enterprise') AND slug IS NOT NULL)
+        (plan IN ('personal', 'team', 'enterprise') AND slug IS NOT NULL)
     )
 );
 
