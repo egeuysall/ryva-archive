@@ -64,3 +64,7 @@ vi.mock('@/components/ui/optimized-image', () => ({
 // Setup environment variables for tests
 // @ts-expect-error - NODE_ENV is read-only in type definitions but can be set in tests
 process.env.NODE_ENV = 'test';
+
+// Mock Supabase credentials for tests - never use real credentials in tests
+process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://mock-project.supabase.co';
+process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'mock-anon-key-for-tests';

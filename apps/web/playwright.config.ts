@@ -79,6 +79,9 @@ export default defineConfig({
     stderr: 'pipe',
     env: {
       NODE_NO_WARNINGS: '1',
+      // Use mock Supabase credentials for E2E tests
+      NEXT_PUBLIC_SUPABASE_URL: 'https://mock-project.supabase.co',
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: 'mock-anon-key-for-e2e-tests',
     },
   },
 });
