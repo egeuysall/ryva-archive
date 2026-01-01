@@ -7,7 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	httputil "github.com/egeuysall/ryva/internal/shared/http"
+	httputil "github.com/egeuysall/ryva/internal/shared/httputil"
 	"github.com/egeuysall/ryva/internal/shared/validator"
 
 	"github.com/stretchr/testify/assert"

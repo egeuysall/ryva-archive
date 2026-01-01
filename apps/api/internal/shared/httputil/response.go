@@ -1,5 +1,5 @@
-// Package http provides HTTP response utilities and error handling
-package http
+// Package httputil provides HTTP response utilities and error handling
+package httputil
 
 import (
 	"encoding/json"
@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/egeuysall/ryva/internal/shared/errors"
+	"github.com/egeuysall/ryva/internal/shared/apperrors"
 	"github.com/go-chi/chi/v5/middleware"
 )
 
@@ -142,7 +142,7 @@ func ServiceUnavailable(w http.ResponseWriter, r *http.Request, message string) 
 // This is the new recommended way to handle errors
 func RespondWithError(w http.ResponseWriter, r *http.Request, err error) {
 	// Try to convert to AppError
-	if appErr, ok := errors.AsAppError(err); ok {
+	if appErr, ok := apperrors.AsAppError(err); ok {
 		response := APIResponse{
 			Success: false,
 			Error: &APIError{

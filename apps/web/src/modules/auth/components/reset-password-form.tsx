@@ -9,13 +9,14 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Checkbox } from '@/components/ui/checkbox';
 import { toast } from 'sonner';
-import { CheckCircle2 } from 'lucide-react';
 
 export function ResetPasswordForm({ className, ...props }: React.ComponentPropsWithoutRef<'div'>) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -59,9 +60,6 @@ export function ResetPasswordForm({ className, ...props }: React.ComponentPropsW
       <div className={cn('flex flex-col gap-6', className)} {...props}>
         <Card>
           <CardHeader className="text-center">
-            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-chart-2/10">
-              <CheckCircle2 className="h-6 w-6 text-chart-2" />
-            </div>
             <CardTitle className="text-xl">Password reset successful</CardTitle>
             <CardDescription>
               Your password has been updated successfully. You will be redirected to the login page
@@ -104,12 +102,13 @@ export function ResetPasswordForm({ className, ...props }: React.ComponentPropsW
                 <Input
                   id="password"
                   name="password"
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
                   required
                   disabled={loading}
                   autoComplete="new-password"
                   minLength={6}
                   autoFocus
+                  placeholder="At least 6 characters"
                 />
               </div>
               <div className="grid gap-2">
@@ -117,13 +116,25 @@ export function ResetPasswordForm({ className, ...props }: React.ComponentPropsW
                 <Input
                   id="confirm-password"
                   name="confirm-password"
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
                   required
                   disabled={loading}
                   autoComplete="new-password"
                   minLength={6}
                 />
-                <p className="text-sm text-muted-foreground">Must be at least 6 characters long.</p>
+              </div>
+              <div className="flex items-center space-x-2">
+                <Checkbox
+                  id="show-password"
+                  checked={showPassword}
+                  onCheckedChange={checked => setShowPassword(checked === true)}
+                />
+                <label
+                  htmlFor="show-password"
+                  className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
+                >
+                  Show password
+                </label>
               </div>
               <Button type="submit" className="w-full" disabled={loading}>
                 {loading ? 'Updating password...' : 'Update password'}

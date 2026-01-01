@@ -1,4 +1,4 @@
-package http
+package httputil
 
 import (
 	"encoding/json"
@@ -7,7 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	apperrors "github.com/egeuysall/ryva/internal/shared/errors"
+	"github.com/egeuysall/ryva/internal/shared/apperrors"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

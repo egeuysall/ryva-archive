@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"github.com/egeuysall/ryva/internal/db/waitlist"
-	"github.com/egeuysall/ryva/internal/shared/errors"
+	"github.com/egeuysall/ryva/internal/shared/apperrors"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -26,7 +26,7 @@ func FromDB(dbEntry *waitlist.Waitlist) (*Entry, error) {
 	// Convert UUID
 	id, err := pgUUIDToUUID(dbEntry.ID)
 	if err != nil {
-		return nil, errors.Internal("failed to convert waitlist entry UUID").WithInternal(err)
+		return nil, apperrors.Internal("failed to convert waitlist entry UUID").WithInternal(err)
 	}
 	entry.ID = id
 
@@ -62,7 +62,7 @@ func pgUUIDToUUID(pgUUID pgtype.UUID) (uuid.UUID, error) {
 
 	id, err := uuid.FromBytes(pgUUID.Bytes[:])
 	if err != nil {
-		return uuid.Nil, errors.Internal("failed to parse UUID bytes").WithInternal(err)
+		return uuid.Nil, apperrors.Internal("failed to parse UUID bytes").WithInternal(err)
 	}
 
 	return id, nil

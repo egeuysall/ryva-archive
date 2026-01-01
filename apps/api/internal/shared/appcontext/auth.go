@@ -1,10 +1,10 @@
-// Package context provides context utilities for extracting authenticated user information.
-package context
+// Package appcontext provides context utilities for extracting authenticated user information.
+package appcontext
 
 import (
 	"context"
 
-	"github.com/egeuysall/ryva/internal/shared/errors"
+	"github.com/egeuysall/ryva/internal/shared/apperrors"
 	"github.com/egeuysall/ryva/internal/shared/middleware"
 	"github.com/google/uuid"
 )
@@ -14,12 +14,12 @@ import (
 func GetUserID(ctx context.Context) (uuid.UUID, error) {
 	userIDStr, ok := middleware.GetUserIDFromContext(ctx)
 	if !ok || userIDStr == "" {
-		return uuid.Nil, errors.Unauthorized("user ID not found in context")
+		return uuid.Nil, apperrors.Unauthorized("user ID not found in context")
 	}
 
 	userID, err := uuid.Parse(userIDStr)
 	if err != nil {
-		return uuid.Nil, errors.Unauthorized("invalid user ID format")
+		return uuid.Nil, apperrors.Unauthorized("invalid user ID format")
 	}
 
 	return userID, nil
@@ -30,7 +30,7 @@ func GetUserID(ctx context.Context) (uuid.UUID, error) {
 func GetUserEmail(ctx context.Context) (string, error) {
 	email, ok := middleware.GetUserEmailFromContext(ctx)
 	if !ok || email == "" {
-		return "", errors.Unauthorized("user email not found in context")
+		return "", apperrors.Unauthorized("user email not found in context")
 	}
 
 	return email, nil

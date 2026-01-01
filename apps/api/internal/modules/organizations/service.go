@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/egeuysall/ryva/internal/db/organizations"
-	"github.com/egeuysall/ryva/internal/shared/errors"
+	"github.com/egeuysall/ryva/internal/shared/apperrors"
 	"github.com/egeuysall/ryva/internal/shared/logger"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -41,7 +41,7 @@ func NewService(repo Repository) *Service {
 func (s *Service) CreateOrganization(ctx context.Context, userID uuid.UUID, req CreateOrganizationRequest) (*Organization, error) {
 	// Validate plan
 	if req.Plan != planFree && req.Plan != planTeam && req.Plan != planEnterprise {
-		return nil, errors.ValidationFailed("Invalid plan: must be one of free, team, enterprise").
+		return nil, apperrors.ValidationFailed("Invalid plan: must be one of free, team, enterprise").
 			WithDetails("plan", "must be one of: free, team, enterprise")
 	}
 
@@ -52,10 +52,10 @@ func (s *Service) CreateOrganization(ctx context.Context, userID uuid.UUID, req 
 			logger.Error(ctx, "Failed to check existing organizations", err, map[string]any{
 				"user_id": userID.String(),
 			})
-			return nil, errors.Internal("Failed to validate organization limit")
+			return nil, apperrors.Internal("Failed to validate organization limit")
 		}
 		if len(existingOrgs) > 0 {
-			return nil, errors.ValidationFailed("Free plan users can only create one organization").
+			return nil, apperrors.ValidationFailed("Free plan users can only create one organization").
 				WithDetails("plan", "upgrade to a paid plan to create more organizations")
 		}
 	}
@@ -64,13 +64,13 @@ func (s *Service) CreateOrganization(ctx context.Context, userID uuid.UUID, req 
 	if req.Plan == "free" {
 		// Free plan cannot have a slug
 		if req.Slug != nil && *req.Slug != "" {
-			return nil, errors.ValidationFailed("Free plan cannot have a subdomain").
+			return nil, apperrors.ValidationFailed("Free plan cannot have a subdomain").
 				WithDetails("slug", "subdomain is only available for team and enterprise plans")
 		}
 	} else {
 		// Team and Enterprise plans require a slug
 		if req.Slug == nil || *req.Slug == "" {
-			return nil, errors.ValidationFailed("Subdomain required").
+			return nil, apperrors.ValidationFailed("Subdomain required").
 				WithDetails("slug", "subdomain is required for team and enterprise plans")
 		}
 
@@ -85,10 +85,10 @@ func (s *Service) CreateOrganization(ctx context.Context, userID uuid.UUID, req 
 			logger.Error(ctx, "Failed to check if subdomain is reserved", err, map[string]any{
 				"slug": *req.Slug,
 			})
-			return nil, errors.Internal("Failed to validate subdomain")
+			return nil, apperrors.Internal("Failed to validate subdomain")
 		}
 		if reserved {
-			return nil, errors.ValidationFailed("Subdomain not available").
+			return nil, apperrors.ValidationFailed("Subdomain not available").
 				WithDetails("slug", "this subdomain is reserved")
 		}
 
@@ -98,10 +98,10 @@ func (s *Service) CreateOrganization(ctx context.Context, userID uuid.UUID, req 
 			logger.Error(ctx, "Failed to check if subdomain is available", err, map[string]any{
 				"slug": *req.Slug,
 			})
-			return nil, errors.Internal("Failed to validate subdomain")
+			return nil, apperrors.Internal("Failed to validate subdomain")
 		}
 		if !available {
-			return nil, errors.ValidationFailed("Subdomain not available").
+			return nil, apperrors.ValidationFailed("Subdomain not available").
 				WithDetails("slug", "this subdomain is already taken")
 		}
 	}
@@ -122,7 +122,7 @@ func (s *Service) CreateOrganization(ctx context.Context, userID uuid.UUID, req 
 	case "enterprise":
 		planEnum = organizations.OrganizationPlanEnterprise
 	default:
-		return nil, errors.ValidationFailed("Invalid plan").WithDetails("plan", "must be one of: free, team, enterprise")
+		return nil, apperrors.ValidationFailed("Invalid plan").WithDetails("plan", "must be one of: free, team, enterprise")
 	}
 
 	params := organizations.CreateOrganizationParams{
@@ -148,7 +148,7 @@ func (s *Service) CreateOrganization(ctx context.Context, userID uuid.UUID, req 
 			"plan":    req.Plan,
 			"slug":    req.Slug,
 		})
-		return nil, errors.Internal("Failed to create organization")
+		return nil, apperrors.Internal("Failed to create organization")
 	}
 
 	// Note: The creator is automatically added as owner via database trigger
@@ -172,11 +172,11 @@ func (s *Service) GetOrganization(ctx context.Context, userID, orgID uuid.UUID) 
 			"user_id":         userID.String(),
 			"organization_id": orgID.String(),
 		})
-		return nil, errors.Internal("Failed to verify organization access")
+		return nil, apperrors.Internal("Failed to verify organization access")
 	}
 
 	if !isMember {
-		return nil, errors.Forbidden("You do not have access to this organization")
+		return nil, apperrors.Forbidden("You do not have access to this organization")
 	}
 
 	org, err := s.repo.GetOrganizationByID(ctx, orgID)
@@ -184,7 +184,7 @@ func (s *Service) GetOrganization(ctx context.Context, userID, orgID uuid.UUID) 
 		logger.Error(ctx, "Failed to get organization", err, map[string]any{
 			"organization_id": orgID.String(),
 		})
-		return nil, errors.NotFound("Organization not found")
+		return nil, apperrors.NotFound("Organization not found")
 	}
 
 	return toDomainOrganization(org), nil
@@ -199,12 +199,12 @@ func (s *Service) UpdateOrganization(ctx context.Context, userID, orgID uuid.UUI
 		UserID:         pgtype.UUID{Bytes: userID, Valid: true},
 	})
 	if err != nil {
-		return nil, errors.Forbidden("You do not have access to this organization")
+		return nil, apperrors.Forbidden("You do not have access to this organization")
 	}
 
 	role := string(member.Role)
 	if role != roleOwner && role != roleAdmin {
-		return nil, errors.Forbidden("Only owners and admins can update organizations")
+		return nil, apperrors.Forbidden("Only owners and admins can update organizations")
 	}
 
 	// Validate and prepare update params
@@ -224,10 +224,10 @@ func (s *Service) UpdateOrganization(ctx context.Context, userID, orgID uuid.UUI
 
 		available, availErr := s.repo.IsSubdomainAvailable(ctx, *req.Slug)
 		if availErr != nil {
-			return nil, errors.Internal("Failed to validate subdomain")
+			return nil, apperrors.Internal("Failed to validate subdomain")
 		}
 		if !available {
-			return nil, errors.ValidationFailed("Subdomain not available").
+			return nil, apperrors.ValidationFailed("Subdomain not available").
 				WithDetails("slug", "this subdomain is already taken")
 		}
 
@@ -237,7 +237,7 @@ func (s *Service) UpdateOrganization(ctx context.Context, userID, orgID uuid.UUI
 	if req.Plan != nil {
 		// Only owners can change plans
 		if role != "owner" {
-			return nil, errors.Forbidden("Only organization owners can change plans")
+			return nil, apperrors.Forbidden("Only organization owners can change plans")
 		}
 		params.Plan = organizations.NullOrganizationPlan{
 			OrganizationPlan: organizations.OrganizationPlan(*req.Plan),
@@ -249,7 +249,7 @@ func (s *Service) UpdateOrganization(ctx context.Context, userID, orgID uuid.UUI
 	if req.Settings != nil {
 		settingsJSON, marshalErr := json.Marshal(req.Settings)
 		if marshalErr != nil {
-			return nil, errors.Internal("Failed to marshal settings")
+			return nil, apperrors.Internal("Failed to marshal settings")
 		}
 		params.Settings = settingsJSON
 	}
@@ -260,7 +260,7 @@ func (s *Service) UpdateOrganization(ctx context.Context, userID, orgID uuid.UUI
 			"organization_id": orgID.String(),
 			"user_id":         userID.String(),
 		})
-		return nil, errors.Internal("Failed to update organization")
+		return nil, apperrors.Internal("Failed to update organization")
 	}
 
 	logger.Info(ctx, "Organization updated successfully", map[string]any{
@@ -279,11 +279,11 @@ func (s *Service) DeleteOrganization(ctx context.Context, userID, orgID uuid.UUI
 		UserID:         pgtype.UUID{Bytes: userID, Valid: true},
 	})
 	if err != nil {
-		return errors.NotFound("Organization not found or you are not a member")
+		return apperrors.NotFound("Organization not found or you are not a member")
 	}
 
 	if string(member.Role) != roleOwner {
-		return errors.Forbidden("Only organization owners can delete organizations")
+		return apperrors.Forbidden("Only organization owners can delete organizations")
 	}
 
 	err = s.repo.SoftDeleteOrganization(ctx, orgID)
@@ -292,7 +292,7 @@ func (s *Service) DeleteOrganization(ctx context.Context, userID, orgID uuid.UUI
 			"organization_id": orgID.String(),
 			"user_id":         userID.String(),
 		})
-		return errors.Internal("Failed to delete organization")
+		return apperrors.Internal("Failed to delete organization")
 	}
 
 	logger.Info(ctx, "Organization deleted successfully", map[string]any{
@@ -310,7 +310,7 @@ func (s *Service) ListUserOrganizations(ctx context.Context, userID uuid.UUID) (
 		logger.Error(ctx, "Failed to list user organizations", err, map[string]any{
 			"user_id": userID.String(),
 		})
-		return nil, errors.Internal("Failed to list organizations")
+		return nil, apperrors.Internal("Failed to list organizations")
 	}
 
 	result := make([]Organization, len(orgs))
@@ -326,20 +326,20 @@ func (s *Service) ListUserOrganizations(ctx context.Context, userID uuid.UUID) (
 func validateSlug(slug string) error {
 	// Slug must be 3-63 characters
 	if len(slug) < 3 || len(slug) > 63 {
-		return errors.ValidationFailed("Invalid subdomain").
+		return apperrors.ValidationFailed("Invalid subdomain").
 			WithDetails("slug", "must be between 3 and 63 characters")
 	}
 
 	// Slug must match pattern: ^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$
 	slugPattern := regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$`)
 	if !slugPattern.MatchString(slug) {
-		return errors.ValidationFailed("Invalid subdomain").
+		return apperrors.ValidationFailed("Invalid subdomain").
 			WithDetails("slug", "must start and end with alphanumeric characters, and contain only lowercase letters, numbers, and hyphens")
 	}
 
 	// Must not start or end with hyphen (already validated by regex, but explicit check)
 	if strings.HasPrefix(slug, "-") || strings.HasSuffix(slug, "-") {
-		return errors.ValidationFailed("Invalid subdomain").
+		return apperrors.ValidationFailed("Invalid subdomain").
 			WithDetails("slug", "cannot start or end with a hyphen")
 	}
 

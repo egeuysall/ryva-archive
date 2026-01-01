@@ -5,7 +5,7 @@ import (
 	"errors"
 
 	"github.com/egeuysall/ryva/internal/db/auth"
-	apperrors "github.com/egeuysall/ryva/internal/shared/errors"
+	"github.com/egeuysall/ryva/internal/shared/apperrors"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"

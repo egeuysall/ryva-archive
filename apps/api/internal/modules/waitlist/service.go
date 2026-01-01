@@ -3,8 +3,8 @@ package waitlist
 import (
 	"context"
 
+	"github.com/egeuysall/ryva/internal/shared/apperrors"
 	"github.com/egeuysall/ryva/internal/shared/email"
-	"github.com/egeuysall/ryva/internal/shared/errors"
 	"github.com/egeuysall/ryva/internal/shared/logger"
 	"github.com/egeuysall/ryva/internal/shared/validator"
 )
@@ -43,12 +43,12 @@ func (s *Service) Join(ctx context.Context, req JoinWaitlistRequest) (*Data, err
 	existing, err := s.repo.GetByEmail(ctx, req.Email)
 	if err != nil {
 		// If it's not a NotFound error, return the error
-		if appErr, ok := errors.AsAppError(err); !ok || appErr.Code != errors.CodeNotFound {
+		if appErr, ok := apperrors.AsAppError(err); !ok || appErr.Code != apperrors.CodeNotFound {
 			return nil, err
 		}
 		// NotFound is expected - email doesn't exist, continue
 	} else if existing != nil {
-		return nil, errors.AlreadyExists("Email already registered in waitlist")
+		return nil, apperrors.AlreadyExists("Email already registered in waitlist")
 	}
 
 	// Prepare name

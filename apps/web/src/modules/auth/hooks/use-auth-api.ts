@@ -17,7 +17,7 @@ export const authKeys = {
 };
 
 // Get current user profile with organizations
-export function useUser() {
+export function useUser(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: authKeys.me,
     queryFn: async () => {
@@ -28,6 +28,7 @@ export function useUser() {
       return res.data;
     },
     retry: false,
+    enabled: options?.enabled ?? true,
   });
 }
 

@@ -13,8 +13,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/egeuysall/ryva/internal/shared/errors"
-	httputil "github.com/egeuysall/ryva/internal/shared/http"
+	"github.com/egeuysall/ryva/internal/shared/apperrors"
+	httputil "github.com/egeuysall/ryva/internal/shared/httputil"
 	"github.com/egeuysall/ryva/internal/shared/logger"
 	"github.com/golang-jwt/jwt/v5"
 )
@@ -102,7 +102,7 @@ func RequireAuth(config AuthConfig) func(http.Handler) http.Handler {
 					"path":   r.URL.Path,
 					"method": r.Method,
 				})
-				httputil.RespondWithError(w, r, errors.Unauthorized("authentication required"))
+				httputil.RespondWithError(w, r, apperrors.Unauthorized("authentication required"))
 				return
 			}
 
@@ -113,7 +113,7 @@ func RequireAuth(config AuthConfig) func(http.Handler) http.Handler {
 					"path":   r.URL.Path,
 					"method": r.Method,
 				})
-				httputil.RespondWithError(w, r, errors.Unauthorized("invalid authorization header format"))
+				httputil.RespondWithError(w, r, apperrors.Unauthorized("invalid authorization header format"))
 				return
 			}
 
@@ -127,7 +127,7 @@ func RequireAuth(config AuthConfig) func(http.Handler) http.Handler {
 					"path":   r.URL.Path,
 					"method": r.Method,
 				})
-				httputil.RespondWithError(w, r, errors.Unauthorized("invalid or expired token"))
+				httputil.RespondWithError(w, r, apperrors.Unauthorized("invalid or expired token"))
 				return
 			}
 
@@ -234,7 +234,7 @@ func getPublicKey(kid, supabaseURL string) (*rsa.PublicKey, error) {
 	if key, ok := publicKeyCache.Load(kid); ok {
 		pubKey, ok := key.(*rsa.PublicKey)
 		if !ok {
-			return nil, errors.Internal("cached key type assertion failed")
+			return nil, apperrors.Internal("cached key type assertion failed")
 		}
 		return pubKey, nil
 	}
@@ -287,12 +287,12 @@ func fetchJWKS(supabaseURL string) (*SupabaseJWKS, error) {
 
 	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, url, http.NoBody)
 	if err != nil {
-		return nil, errors.Internal("failed to create JWKS request").WithInternal(err)
+		return nil, apperrors.Internal("failed to create JWKS request").WithInternal(err)
 	}
 
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, errors.Internal("failed to fetch JWKS").WithInternal(err)
+		return nil, apperrors.Internal("failed to fetch JWKS").WithInternal(err)
 	}
 	defer func() {
 		if closeErr := resp.Body.Close(); closeErr != nil {
