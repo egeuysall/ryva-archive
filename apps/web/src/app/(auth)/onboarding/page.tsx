@@ -4,6 +4,12 @@ import { OnboardingFlow } from '@/modules/auth/components';
 import { siteConfig } from '@/lib/config';
 import { GalleryVerticalEnd } from 'lucide-react';
 import Link from 'next/link';
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = {
+  title: 'Welcome to Ryva',
+  description: 'Complete your profile setup and get started with Ryva',
+};
 
 async function checkOnboardingStatus(accessToken: string): Promise<boolean> {
   try {

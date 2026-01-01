@@ -1,5 +1,5 @@
-// Package errors provides custom error types and error handling utilities.
-package errors
+// Package apperrors provides custom error types and error handling utilities.
+package apperrors
 
 import (
 	"errors"

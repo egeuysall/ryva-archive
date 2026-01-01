@@ -1,21 +1,52 @@
 import { MetadataRoute } from 'next';
+import { readdir } from 'fs/promises';
+import { join } from 'path';
 import { client } from '@/sanity/lib/client';
+import { postsQuery } from '@/sanity/lib/queries';
+import { Post } from '@/sanity/lib/types';
 
-interface Post {
-  slug: { current: string };
-  publishedAt: string;
-  _updatedAt: string;
+const baseUrl = 'https://ryva.dev';
+
+async function getDocUrls() {
+  try {
+    const docsPath = join(process.cwd(), '..', '..', 'docs');
+    const categories = await readdir(docsPath, { withFileTypes: true });
+
+    const docUrls = await Promise.all(
+      categories
+        .filter(item => item.isDirectory())
+        .map(async category => {
+          const categoryPath = join(docsPath, category.name);
+          const files = await readdir(categoryPath);
+
+          return files
+            .filter(file => file.endsWith('.mdx'))
+            .map(file => ({
+              url: `${baseUrl}/docs/${category.name}/${file.replace('.mdx', '')}`,
+              lastModified: new Date(),
+              changeFrequency: 'weekly' as const,
+              priority: 0.7,
+            }));
+        })
+    );
+
+    return docUrls.flat();
+  } catch (error) {
+    console.error('Error reading docs for sitemap:', error);
+    return [];
+  }
 }
 
-async function getBlogPosts(): Promise<Post[]> {
+async function getBlogUrls() {
   try {
-    return await client.fetch(
-      `*[_type == "post" && defined(slug.current)] | order(publishedAt desc) {
-        slug,
-        publishedAt,
-        _updatedAt
-      }`
-    );
+    const posts: Post[] = await client.fetch(postsQuery);
+
+    return posts.map(post => ({
+      url: `${baseUrl}/blog/${post.slug.current}`,
+      lastModified: post.publishedAt ? new Date(post.publishedAt) : new Date(),
+      changeFrequency: 'monthly' as const,
+      priority: 0.6,
+    }));
   } catch (error) {
     console.error('Error fetching blog posts for sitemap:', error);
     return [];
@@ -23,23 +54,21 @@ async function getBlogPosts(): Promise<Post[]> {
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://ryva.dev';
-
-  const posts = await getBlogPosts();
-
-  const blogUrls: MetadataRoute.Sitemap = posts.map(post => ({
-    url: `${baseUrl}/blog/${post.slug.current}`,
-    lastModified: new Date(post._updatedAt || post.publishedAt),
-    changeFrequency: 'monthly',
-    priority: 0.7,
-  }));
+  const [docUrls, blogUrls] = await Promise.all([getDocUrls(), getBlogUrls()]);
 
   return [
+    // Static pages
     {
       url: baseUrl,
       lastModified: new Date(),
+      changeFrequency: 'daily',
+      priority: 1.0,
+    },
+    {
+      url: `${baseUrl}/docs`,
+      lastModified: new Date(),
       changeFrequency: 'weekly',
-      priority: 1,
+      priority: 0.9,
     },
     {
       url: `${baseUrl}/blog`,
@@ -47,6 +76,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: 'daily',
       priority: 0.8,
     },
+    // Documentation pages
+    ...docUrls,
+    // Blog posts
     ...blogUrls,
   ];
 }

@@ -5,6 +5,7 @@ import { Providers } from '@/lib/providers';
 import { fontSans, fontMono, fontSerif } from '@/lib/fonts';
 import { Toaster } from '@/components/ui/sonner';
 import { siteConfig } from '@/lib/config';
+import { generateOrganizationSchema, StructuredData } from '@/lib/structured-data';
 import '@/styles/globals.css';
 
 export const viewport: Viewport = {
@@ -91,8 +92,13 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const organizationSchema = generateOrganizationSchema();
+
   return (
     <html lang="en">
+      <head>
+        <StructuredData data={organizationSchema} />
+      </head>
       <body className={`${fontSans.variable} ${fontMono.variable} ${fontSerif.variable}`}>
         <Providers>{children}</Providers>
         <Toaster />

@@ -1,10 +1,5 @@
 import { redirect } from 'next/navigation';
 
-export const metadata = {
-  title: 'Documentation',
-  description: 'Developer documentation for Ryva',
-};
-
 export default function DocsLayout({ children }: { children: React.ReactNode }) {
   // Only allow access in non-production environments
   if (process.env.NODE_ENV === 'production') {

@@ -7,7 +7,12 @@ import { useUser } from '@/modules/auth/hooks/use-auth-api';
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { data: user, isLoading } = useUser();
+
+  // Don't check user session on reset-password page (uses temporary token from email)
+  const shouldCheckAuth = pathname !== '/reset-password' && pathname !== '/forgot-password';
+  const { data: user, isLoading } = useUser({
+    enabled: shouldCheckAuth,
+  });
 
   useEffect(() => {
     // Simple and robust auth redirect logic
@@ -59,7 +64,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
 
   // Show loading state while checking auth on login/signup pages
   const isAuthPage = pathname === '/login' || pathname === '/signup';
-  if (isAuthPage && (isLoading || user)) {
+  if (isAuthPage && shouldCheckAuth && (isLoading || user)) {
     return null; // Show nothing during auth check
   }
 

@@ -1,10 +1,11 @@
 import MDXLayout from '@/components/mdx-layout';
-import { Metadata } from 'next';
+import { createPageMetadata } from '@/lib/metadata';
 
-export const metadata: Metadata = {
+export const metadata = createPageMetadata({
   title: 'Terms of Service',
-  description: 'Terms of Service for Ryva',
-};
+  description: 'Read the terms and conditions for using Ryva platform and services.',
+  noIndex: true, // Legal pages typically not indexed
+});
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return <MDXLayout>{children}</MDXLayout>;

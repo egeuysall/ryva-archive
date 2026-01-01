@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/egeuysall/ryva/internal/db/organizations"
-	"github.com/egeuysall/ryva/internal/shared/errors"
+	"github.com/egeuysall/ryva/internal/shared/apperrors"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/stretchr/testify/assert"
@@ -209,7 +209,7 @@ func TestService_CreateOrganization(t *testing.T) {
 				// No setup needed as validation happens before repo calls
 			},
 			wantErr: true,
-			errType: errors.ValidationFailed(""),
+			errType: apperrors.ValidationFailed(""),
 		},
 		{
 			name:   "error - free plan with slug",
@@ -224,7 +224,7 @@ func TestService_CreateOrganization(t *testing.T) {
 				repo.On("ListUserOrganizations", ctx, userID).Return([]organizations.Organization{}, nil)
 			},
 			wantErr: true,
-			errType: errors.ValidationFailed(""),
+			errType: apperrors.ValidationFailed(""),
 		},
 		{
 			name:   "error - free plan limit exceeded",
@@ -243,7 +243,7 @@ func TestService_CreateOrganization(t *testing.T) {
 				repo.On("ListUserOrganizations", ctx, userID).Return([]organizations.Organization{existingOrg}, nil)
 			},
 			wantErr: true,
-			errType: errors.ValidationFailed(""),
+			errType: apperrors.ValidationFailed(""),
 		},
 		{
 			name:   "error - team plan without slug",
@@ -257,7 +257,7 @@ func TestService_CreateOrganization(t *testing.T) {
 				// No setup needed
 			},
 			wantErr: true,
-			errType: errors.ValidationFailed(""),
+			errType: apperrors.ValidationFailed(""),
 		},
 		{
 			name:   "error - reserved subdomain",
@@ -271,7 +271,7 @@ func TestService_CreateOrganization(t *testing.T) {
 				repo.On("IsSubdomainReserved", ctx, "admin").Return(true, nil)
 			},
 			wantErr: true,
-			errType: errors.ValidationFailed(""),
+			errType: apperrors.ValidationFailed(""),
 		},
 		{
 			name:   "error - subdomain already taken",
@@ -286,7 +286,7 @@ func TestService_CreateOrganization(t *testing.T) {
 				repo.On("IsSubdomainAvailable", ctx, "taken").Return(false, nil)
 			},
 			wantErr: true,
-			errType: errors.ValidationFailed(""),
+			errType: apperrors.ValidationFailed(""),
 		},
 		{
 			name:   "error - invalid slug format (too short)",
@@ -300,7 +300,7 @@ func TestService_CreateOrganization(t *testing.T) {
 				// No setup needed
 			},
 			wantErr: true,
-			errType: errors.ValidationFailed(""),
+			errType: apperrors.ValidationFailed(""),
 		},
 		{
 			name:   "error - invalid slug format (uppercase)",
@@ -314,7 +314,7 @@ func TestService_CreateOrganization(t *testing.T) {
 				// No setup needed
 			},
 			wantErr: true,
-			errType: errors.ValidationFailed(""),
+			errType: apperrors.ValidationFailed(""),
 		},
 	}
 
@@ -386,7 +386,7 @@ func TestService_GetOrganization(t *testing.T) {
 				repo.On("IsOrganizationMember", ctx, userID, orgID).Return(false, nil)
 			},
 			wantErr: true,
-			errType: errors.Forbidden(""),
+			errType: apperrors.Forbidden(""),
 		},
 		{
 			name:   "error - organization not found",
@@ -394,10 +394,10 @@ func TestService_GetOrganization(t *testing.T) {
 			orgID:  orgID,
 			setup: func(repo *MockRepository) {
 				repo.On("IsOrganizationMember", ctx, userID, orgID).Return(true, nil)
-				repo.On("GetOrganizationByID", ctx, orgID).Return(nil, errors.NotFound("not found"))
+				repo.On("GetOrganizationByID", ctx, orgID).Return(nil, apperrors.NotFound("not found"))
 			},
 			wantErr: true,
-			errType: errors.NotFound(""),
+			errType: apperrors.NotFound(""),
 		},
 	}
 
@@ -484,7 +484,7 @@ func TestService_UpdateOrganization(t *testing.T) {
 					Return(member, nil)
 			},
 			wantErr: true,
-			errType: errors.Forbidden(""),
+			errType: apperrors.Forbidden(""),
 		},
 		{
 			name:   "error - non-owner cannot change plan",
@@ -501,7 +501,7 @@ func TestService_UpdateOrganization(t *testing.T) {
 					Return(member, nil)
 			},
 			wantErr: true,
-			errType: errors.Forbidden(""),
+			errType: apperrors.Forbidden(""),
 		},
 	}
 
@@ -568,7 +568,7 @@ func TestService_DeleteOrganization(t *testing.T) {
 					Return(member, nil)
 			},
 			wantErr: true,
-			errType: errors.Forbidden(""),
+			errType: apperrors.Forbidden(""),
 		},
 	}
 

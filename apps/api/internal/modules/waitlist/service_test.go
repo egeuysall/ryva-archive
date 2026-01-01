@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
+	"github.com/egeuysall/ryva/internal/shared/apperrors"
 	"github.com/egeuysall/ryva/internal/shared/email"
-	"github.com/egeuysall/ryva/internal/shared/errors"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
@@ -48,7 +48,7 @@ func TestService_Join_Success(t *testing.T) {
 	name := "Test User"
 
 	// Mock GetByEmail to return not found
-	repo.On("GetByEmail", ctx, emailAddr).Return(nil, errors.NotFound("not found"))
+	repo.On("GetByEmail", ctx, emailAddr).Return(nil, apperrors.NotFound("not found"))
 
 	// Mock Create to return a new entry
 	entry := &Entry{
@@ -86,7 +86,7 @@ func TestService_Join_SuccessWithoutName(t *testing.T) {
 	emailAddr := "test@example.com"
 
 	// Mock GetByEmail to return not found
-	repo.On("GetByEmail", ctx, emailAddr).Return(nil, errors.NotFound("not found"))
+	repo.On("GetByEmail", ctx, emailAddr).Return(nil, apperrors.NotFound("not found"))
 
 	// Mock Create with nil name
 	entry := &Entry{
@@ -164,9 +164,9 @@ func TestService_Join_EmailAlreadyExists(t *testing.T) {
 	assert.Error(t, err)
 	assert.Nil(t, result)
 
-	appErr, ok := errors.AsAppError(err)
+	appErr, ok := apperrors.AsAppError(err)
 	assert.True(t, ok)
-	assert.Equal(t, errors.CodeAlreadyExists, appErr.Code)
+	assert.Equal(t, apperrors.CodeAlreadyExists, appErr.Code)
 	assert.Contains(t, appErr.Message, "already registered")
 
 	repo.AssertExpectations(t)
@@ -183,7 +183,7 @@ func TestService_Join_GetByEmailError(t *testing.T) {
 	emailAddr := "test@example.com"
 
 	// Mock GetByEmail to return a database error
-	repo.On("GetByEmail", ctx, emailAddr).Return(nil, errors.Internal("database error"))
+	repo.On("GetByEmail", ctx, emailAddr).Return(nil, apperrors.Internal("database error"))
 
 	req := JoinWaitlistRequest{
 		Email: emailAddr,
@@ -210,10 +210,10 @@ func TestService_Join_CreateError(t *testing.T) {
 	name := "Test User"
 
 	// Mock GetByEmail to return not found
-	repo.On("GetByEmail", ctx, emailAddr).Return(nil, errors.NotFound("not found"))
+	repo.On("GetByEmail", ctx, emailAddr).Return(nil, apperrors.NotFound("not found"))
 
 	// Mock Create to return an error
-	repo.On("Create", ctx, emailAddr, &name).Return(nil, errors.Internal("database error"))
+	repo.On("Create", ctx, emailAddr, &name).Return(nil, apperrors.Internal("database error"))
 
 	req := JoinWaitlistRequest{
 		Email: emailAddr,
@@ -239,7 +239,7 @@ func TestService_Join_CountError(t *testing.T) {
 	name := "Test User"
 
 	// Mock GetByEmail to return not found
-	repo.On("GetByEmail", ctx, emailAddr).Return(nil, errors.NotFound("not found"))
+	repo.On("GetByEmail", ctx, emailAddr).Return(nil, apperrors.NotFound("not found"))
 
 	// Mock Create to succeed
 	entry := &Entry{
@@ -250,7 +250,7 @@ func TestService_Join_CountError(t *testing.T) {
 	repo.On("Create", ctx, emailAddr, &name).Return(entry, nil)
 
 	// Mock Count to return an error
-	repo.On("Count", ctx).Return(int64(0), errors.Internal("count failed"))
+	repo.On("Count", ctx).Return(int64(0), apperrors.Internal("count failed"))
 
 	req := JoinWaitlistRequest{
 		Email: emailAddr,
@@ -279,7 +279,7 @@ func TestService_Join_EmailNormalization(t *testing.T) {
 	name := "Test User"
 
 	// Mock expects normalized email
-	repo.On("GetByEmail", ctx, normalizedEmail).Return(nil, errors.NotFound("not found"))
+	repo.On("GetByEmail", ctx, normalizedEmail).Return(nil, apperrors.NotFound("not found"))
 
 	entry := &Entry{
 		ID:    uuid.New(),

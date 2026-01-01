@@ -32,6 +32,7 @@ linters:
     - unparam
     - nakedret
     - prealloc
+
   settings:
     errcheck:
       check-type-assertions: true
@@ -41,29 +42,39 @@ linters:
         - fmt.Fprintln
         - fmt.Printf
         - fmt.Println
+
     govet:
       enable:
         - shadow
+
     gocyclo:
       min-complexity: 15
+
     dupl:
       threshold: 100
+
     goconst:
       min-len: 3
       min-occurrences: 3
+
     misspell:
       locale: US
+
     nakedret:
       max-func-lines: 30
+
     prealloc:
       simple: true
       range-loops: true
       for-loops: false
+
     unparam:
       check-exported: false
+
     gosec:
       excludes:
         - G104
+
     revive:
       confidence: 0.8
       rules:
@@ -91,6 +102,7 @@ linters:
         - name: unused-parameter
         - name: unreachable-code
         - name: redefines-builtin-id
+
     gocritic:
       enabled-tags:
         - diagnostic
@@ -101,7 +113,10 @@ linters:
       disabled-checks:
         - whyNoLint
         - unnamedResult
+
   exclusions:
+    paths:
+      - 'internal/db/'
     rules:
       - path: '_test\.go'
         linters:
@@ -110,10 +125,6 @@ linters:
           - dupl
           - gosec
           - goconst
-      - path: 'db/migrations/'
-        linters:
-          - goconst
-          - gochecknoglobals
 
 issues:
   max-issues-per-linter: 50

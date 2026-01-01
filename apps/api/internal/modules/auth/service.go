@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	apperrors "github.com/egeuysall/ryva/internal/shared/errors"
+	apperrors "github.com/egeuysall/ryva/internal/shared/apperrors"
 	"github.com/google/uuid"
 )
 

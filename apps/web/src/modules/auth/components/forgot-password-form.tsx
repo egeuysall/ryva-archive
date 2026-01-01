@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
@@ -9,11 +9,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
-import { ArrowLeft, Mail } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
+import HCaptcha from '@hcaptcha/react-hcaptcha';
 
 export function ForgotPasswordForm({ className, ...props }: React.ComponentPropsWithoutRef<'div'>) {
   const [loading, setLoading] = useState(false);
   const [emailSent, setEmailSent] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const captchaRef = useRef<HCaptcha>(null);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -22,13 +25,22 @@ export function ForgotPasswordForm({ className, ...props }: React.ComponentProps
     const formData = new FormData(e.currentTarget);
     const email = formData.get('email') as string;
 
+    if (!captchaToken) {
+      toast.error('Please complete the CAPTCHA challenge');
+      setLoading(false);
+      return;
+    }
+
     const supabase = createClient();
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo: `${window.location.origin}/reset-password`,
+      captchaToken,
     });
 
     if (error) {
       toast.error(error.message);
+      captchaRef.current?.resetCaptcha();
+      setCaptchaToken(null);
       setLoading(false);
     } else {
       setEmailSent(true);
@@ -41,9 +53,6 @@ export function ForgotPasswordForm({ className, ...props }: React.ComponentProps
       <div className={cn('flex flex-col gap-6', className)} {...props}>
         <Card>
           <CardHeader className="text-center">
-            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
-              <Mail className="h-6 w-6 text-primary" />
-            </div>
             <CardTitle className="text-xl">Check your email</CardTitle>
             <CardDescription>
               We&apos;ve sent you a password reset link. Please check your email and follow the
@@ -62,7 +71,11 @@ export function ForgotPasswordForm({ className, ...props }: React.ComponentProps
                 Didn&apos;t receive an email? Check your spam folder or{' '}
                 <button
                   type="button"
-                  onClick={() => setEmailSent(false)}
+                  onClick={() => {
+                    setEmailSent(false);
+                    setCaptchaToken(null);
+                    captchaRef.current?.resetCaptcha();
+                  }}
                   className="underline underline-offset-4 text-primary"
                 >
                   try again
@@ -112,7 +125,16 @@ export function ForgotPasswordForm({ className, ...props }: React.ComponentProps
                   autoFocus
                 />
               </div>
-              <Button type="submit" className="w-full" disabled={loading}>
+              <div>
+                <HCaptcha
+                  ref={captchaRef}
+                  sitekey={process.env.NEXT_PUBLIC_HCAPTCHA_SITE_KEY || ''}
+                  onVerify={token => setCaptchaToken(token)}
+                  onError={() => toast.error('CAPTCHA verification failed')}
+                  onExpire={() => setCaptchaToken(null)}
+                />
+              </div>
+              <Button type="submit" className="w-full" disabled={loading || !captchaToken}>
                 {loading ? 'Sending...' : 'Send reset link'}
               </Button>
               <Button asChild variant="ghost" className="w-full">

@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Checkbox } from '@/components/ui/checkbox';
 import { toast } from 'sonner';
 import Link from 'next/link';
 import { FaGoogle, FaGithub } from 'react-icons/fa';
@@ -19,6 +20,7 @@ export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRe
   const [loading, setLoading] = useState(false);
   const [oAuthLoading, setOAuthLoading] = useState<OAuthProvider | null>(null);
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
   const captchaRef = useRef<HCaptcha>(null);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -46,14 +48,11 @@ export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRe
 
     if (error) {
       toast.error(error.message);
-      // Reset CAPTCHA on error
       captchaRef.current?.resetCaptcha();
+      setCaptchaToken(null);
       setLoading(false);
     } else {
       toast.success('Welcome back!');
-      // Reset CAPTCHA after successful login
-      captchaRef.current?.resetCaptcha();
-      setCaptchaToken(null);
       router.push('/app');
       router.refresh();
     }
@@ -86,7 +85,7 @@ export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRe
         <CardContent>
           <form onSubmit={handleSubmit}>
             <div className="grid gap-6">
-              <div className="flex flex-col gap-4">
+              <div className="flex flex-col gap-3">
                 <Button
                   variant="outline"
                   className="w-full"
@@ -109,11 +108,11 @@ export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRe
                 </Button>
               </div>
               <div className="relative text-center text-sm after:absolute after:inset-0 after:top-1/2 after:z-0 after:flex after:items-center after:border-t after:border-border">
-                <span className="relative z-10 bg-card px-2 text-muted-foreground text-sm">
-                  Or continue with
+                <span className="relative z-10 bg-card px-2 text-muted-foreground">
+                  Or continue with email
                 </span>
               </div>
-              <div className="grid gap-6">
+              <div className="grid gap-4">
                 <div className="grid gap-2">
                   <Label htmlFor="email">Email</Label>
                   <Input
@@ -139,13 +138,28 @@ export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRe
                   <Input
                     id="password"
                     name="password"
-                    type="password"
+                    type={showPassword ? 'text' : 'password'}
                     required
                     disabled={loading}
                     autoComplete="current-password"
                   />
                 </div>
-                <div className="mt-4 mb-4">
+
+                <div className="flex items-center space-x-2">
+                  <Checkbox
+                    id="show-password"
+                    checked={showPassword}
+                    onCheckedChange={checked => setShowPassword(checked === true)}
+                  />
+                  <label
+                    htmlFor="show-password"
+                    className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
+                  >
+                    Show password
+                  </label>
+                </div>
+
+                <div>
                   <HCaptcha
                     ref={captchaRef}
                     sitekey={process.env.NEXT_PUBLIC_HCAPTCHA_SITE_KEY || ''}
@@ -154,13 +168,13 @@ export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRe
                     onExpire={() => setCaptchaToken(null)}
                   />
                 </div>
-                <Button type="submit" className="w-full" disabled={loading || !captchaToken}>
+                <Button type="submit" disabled={loading || !captchaToken} className="w-full">
                   {loading ? 'Signing in...' : 'Login'}
                 </Button>
               </div>
-              <div className="text-center text-muted-foreground text-sm">
+              <div className="text-center text-sm text-muted-foreground">
                 Don&apos;t have an account?{' '}
-                <Link href="/signup" className="underline underline-offset-4">
+                <Link href="/signup" className="underline underline-offset-4 text-primary">
                   Sign up
                 </Link>
               </div>

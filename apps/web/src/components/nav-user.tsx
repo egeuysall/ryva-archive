@@ -91,7 +91,7 @@ export function NavUser({
             <DropdownMenuItem asChild>
               <Link
                 href="/app/settings"
-                className="cursor-pointer text-muted-foreground no-underline transition-colors hover:!text-primary-foreground"
+                className="cursor-pointer text-muted-foreground no-underline transition-colors `hover:text-primary-foreground!"
               >
                 <Settings />
                 Settings

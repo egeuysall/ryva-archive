@@ -7,9 +7,9 @@ import (
 	"net/http"
 	"time"
 
-	appcontext "github.com/egeuysall/ryva/internal/shared/context"
-	"github.com/egeuysall/ryva/internal/shared/errors"
-	httputil "github.com/egeuysall/ryva/internal/shared/http"
+	appcontext "github.com/egeuysall/ryva/internal/shared/appcontext"
+	"github.com/egeuysall/ryva/internal/shared/apperrors"
+	httputil "github.com/egeuysall/ryva/internal/shared/httputil"
 	"github.com/egeuysall/ryva/internal/shared/logger"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -247,7 +247,7 @@ func (h *Handler) ListUserOrganizations(w http.ResponseWriter, r *http.Request) 
 // Helper functions
 
 func logError(ctx context.Context, message string, err error, fields map[string]any) {
-	if appErr, ok := errors.AsAppError(err); ok {
+	if appErr, ok := apperrors.AsAppError(err); ok {
 		if appErr.StatusCode >= 500 {
 			logger.Error(ctx, message, err, fields)
 		} else {

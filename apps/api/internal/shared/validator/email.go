@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/egeuysall/ryva/internal/shared/errors"
+	"github.com/egeuysall/ryva/internal/shared/apperrors"
 )
 
 const (
@@ -27,20 +27,20 @@ func Email(email string) (string, error) {
 
 	// Check if empty
 	if normalized == "" {
-		return "", errors.InvalidInput("Email is required")
+		return "", apperrors.InvalidInput("Email is required")
 	}
 
 	// Check length constraints
 	if len(normalized) < MinEmailLength {
-		return "", errors.InvalidInput("Email is too short")
+		return "", apperrors.InvalidInput("Email is too short")
 	}
 	if len(normalized) > MaxEmailLength {
-		return "", errors.InvalidInput("Email is too long")
+		return "", apperrors.InvalidInput("Email is too long")
 	}
 
 	// Validate format using regex
 	if !emailRegex.MatchString(normalized) {
-		return "", errors.InvalidEmail(normalized)
+		return "", apperrors.InvalidEmail(normalized)
 	}
 
 	return normalized, nil

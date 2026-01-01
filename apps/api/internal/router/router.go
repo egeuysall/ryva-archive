@@ -4,7 +4,7 @@ package router
 import (
 	"net/http"
 
-	httputil "github.com/egeuysall/ryva/internal/shared/http"
+	httputil "github.com/egeuysall/ryva/internal/shared/httputil"
 	"github.com/egeuysall/ryva/internal/shared/middleware"
 	"github.com/go-chi/chi/v5"
 )

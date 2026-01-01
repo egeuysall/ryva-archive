@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/egeuysall/ryva/internal/db/waitlist"
-	apperrors "github.com/egeuysall/ryva/internal/shared/errors"
+	"github.com/egeuysall/ryva/internal/shared/apperrors"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )

@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	apperrors "github.com/egeuysall/ryva/internal/shared/errors"
+	apperrors "github.com/egeuysall/ryva/internal/shared/apperrors"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
