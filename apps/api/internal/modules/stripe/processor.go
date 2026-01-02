@@ -690,7 +690,7 @@ func determinePlanFromSubscription(subscription *stripe.Subscription) dbbilling.
 
 	// Fallback to checking price IDs if needed
 	// In a real implementation, you'd maintain a mapping of price IDs to plans
-	if len(subscription.Items.Data) > 0 {
+	if subscription.Items != nil && len(subscription.Items.Data) > 0 {
 		priceID := subscription.Items.Data[0].Price.ID
 		// This is a placeholder - in production, map price IDs to plans
 		_ = priceID
