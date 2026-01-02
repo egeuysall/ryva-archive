@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { useRouter } from 'next/navigation';
-import { Check, AlertCircle } from 'lucide-react';
+import { Check } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -19,9 +19,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { cn } from '@/lib/utils';
-import { useOrganization } from '@/contexts/organization-context';
 
 interface UpgradeDialogProps {
   organizationId: string;

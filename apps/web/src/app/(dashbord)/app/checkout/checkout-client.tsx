@@ -4,9 +4,8 @@ import { useEffect, useState } from 'react';
 import { EmbeddedCheckoutProvider, EmbeddedCheckout } from '@stripe/react-stripe-js';
 import { loadStripe } from '@stripe/stripe-js';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Loader2, ArrowLeft, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient } from '@/lib/api/client';
 import Link from 'next/link';
@@ -31,39 +30,10 @@ const stripePromise = (() => {
   return loadStripe(key);
 })();
 
-const PLAN_DETAILS = {
-  personal: {
-    name: 'Personal Plan',
-    price: '$20',
-    interval: 'month',
-    features: [
-      '100 GB storage',
-      '10 GB bandwidth per month',
-      'Unlimited projects',
-      'Email support',
-    ],
-  },
-  team: {
-    name: 'Team Plan',
-    price: '$30',
-    interval: 'month',
-    features: [
-      '500 GB storage',
-      '50 GB bandwidth per month',
-      'Unlimited projects',
-      'Unlimited team members',
-      'Priority support',
-      'Advanced collaboration tools',
-    ],
-  },
-};
-
 export function CheckoutClient({ organizationId, plan }: CheckoutClientProps) {
   const [clientSecret, setClientSecret] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
-  const planDetails = PLAN_DETAILS[plan];
 
   useEffect(() => {
     const fetchClientSecret = async () => {
