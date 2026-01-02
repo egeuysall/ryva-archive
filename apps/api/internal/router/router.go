@@ -82,5 +82,23 @@ func registerAPIRoutes(r *chi.Mux, authConfig AuthMiddleware, handlers Handlers)
 				r.Delete("/{id}", handlers.Organizations.DeleteOrganization)
 			})
 		}
+
+		// Billing endpoints
+		if handlers.Billing != nil {
+			r.Route("/billing", func(r chi.Router) {
+				// Protected billing endpoints (require JWT)
+				r.Group(func(r chi.Router) {
+					r.Use(authMiddleware)
+
+					r.Post("/checkout", handlers.Billing.CreateCheckoutSession)
+					r.Post("/portal", handlers.Billing.CreateBillingPortalSession)
+					r.Get("/organizations/{id}/subscription", handlers.Billing.GetSubscriptionStatus)
+					r.Post("/organizations/{id}/subscription/cancel", handlers.Billing.CancelSubscription)
+				})
+
+				// Public webhook endpoint (no auth - verified by Stripe signature)
+				r.Post("/webhooks/stripe", handlers.Billing.HandleWebhook)
+			})
+		}
 	})
 }

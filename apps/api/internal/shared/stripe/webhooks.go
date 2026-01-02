@@ -36,6 +36,15 @@ func (h *WebhookHandler) VerifyWebhook(body []byte, signature string) (*stripe.E
 	return &event, nil
 }
 
+// VerifyWebhookSignature is a standalone helper to verify webhook signatures
+func VerifyWebhookSignature(body []byte, signature, webhookSecret string) (*stripe.Event, error) {
+	event, err := webhook.ConstructEvent(body, signature, webhookSecret)
+	if err != nil {
+		return nil, fmt.Errorf("failed to verify webhook signature: %w", err)
+	}
+	return &event, nil
+}
+
 // HandleWebhook processes incoming webhook requests
 func (h *WebhookHandler) HandleWebhook(w http.ResponseWriter, r *http.Request, handler EventHandler) error {
 	// Read body
