@@ -109,3 +109,8 @@ func (c *Client) GetPaymentMethod(ctx context.Context, paymentMethodID string, p
 func (c *Client) ListPaymentMethods(ctx context.Context, params *stripe.PaymentMethodListParams) stripe.Seq2[*stripe.PaymentMethod, error] {
 	return c.client.V1PaymentMethods.List(ctx, params)
 }
+
+// GetPrice retrieves a Stripe price by ID
+func (c *Client) GetPrice(ctx context.Context, priceID string, params *stripe.PriceRetrieveParams) (*stripe.Price, error) {
+	return c.client.V1Prices.Retrieve(ctx, priceID, params)
+}

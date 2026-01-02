@@ -639,6 +639,84 @@ func (q *Queries) ListUserInvitations(ctx context.Context, email string) ([]Invi
 	return items, nil
 }
 
+const listUserInvitationsDetailed = `-- name: ListUserInvitationsDetailed :many
+SELECT
+    i.id, i.organization_id, i.email, i.role, i.token, i.status, i.invited_by, i.accepted_by, i.expires_at, i.accepted_at, i.revoked_at, i.created_at, i.updated_at,
+    o.name as organization_name,
+    o.slug as organization_slug,
+    o.plan as organization_plan,
+    inviter.email as invited_by_email,
+    inviter.full_name as invited_by_name,
+    inviter.avatar_url as invited_by_avatar
+FROM public.invitations i
+INNER JOIN public.organizations o ON o.id = i.organization_id
+INNER JOIN public.users inviter ON inviter.id = i.invited_by
+WHERE i.email = $1 AND i.status = 'pending'
+ORDER BY i.created_at DESC
+`
+
+type ListUserInvitationsDetailedRow struct {
+	ID               pgtype.UUID        `json:"id"`
+	OrganizationID   pgtype.UUID        `json:"organization_id"`
+	Email            string             `json:"email"`
+	Role             OrganizationRole   `json:"role"`
+	Token            pgtype.UUID        `json:"token"`
+	Status           InvitationStatus   `json:"status"`
+	InvitedBy        pgtype.UUID        `json:"invited_by"`
+	AcceptedBy       pgtype.UUID        `json:"accepted_by"`
+	ExpiresAt        pgtype.Timestamptz `json:"expires_at"`
+	AcceptedAt       pgtype.Timestamptz `json:"accepted_at"`
+	RevokedAt        pgtype.Timestamptz `json:"revoked_at"`
+	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt        pgtype.Timestamptz `json:"updated_at"`
+	OrganizationName string             `json:"organization_name"`
+	OrganizationSlug pgtype.Text        `json:"organization_slug"`
+	OrganizationPlan OrganizationPlan   `json:"organization_plan"`
+	InvitedByEmail   string             `json:"invited_by_email"`
+	InvitedByName    pgtype.Text        `json:"invited_by_name"`
+	InvitedByAvatar  pgtype.Text        `json:"invited_by_avatar"`
+}
+
+func (q *Queries) ListUserInvitationsDetailed(ctx context.Context, email string) ([]ListUserInvitationsDetailedRow, error) {
+	rows, err := q.db.Query(ctx, listUserInvitationsDetailed, email)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListUserInvitationsDetailedRow{}
+	for rows.Next() {
+		var i ListUserInvitationsDetailedRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrganizationID,
+			&i.Email,
+			&i.Role,
+			&i.Token,
+			&i.Status,
+			&i.InvitedBy,
+			&i.AcceptedBy,
+			&i.ExpiresAt,
+			&i.AcceptedAt,
+			&i.RevokedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.OrganizationName,
+			&i.OrganizationSlug,
+			&i.OrganizationPlan,
+			&i.InvitedByEmail,
+			&i.InvitedByName,
+			&i.InvitedByAvatar,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const pendingInvitationExists = `-- name: PendingInvitationExists :one
 SELECT EXISTS(
     SELECT 1 FROM public.invitations

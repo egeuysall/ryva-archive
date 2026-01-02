@@ -24,6 +24,13 @@ export type {
   // Organization types
   CreateOrganizationRequest,
   CreateOrganizationResponse,
+  InviteMemberRequest,
+  InviteMemberResponse,
+  PendingInvitation,
+  ListPendingInvitationsResponse,
+  UserInvitation,
+  ListUserInvitationsResponse,
+  AcceptInvitationResponse,
 } from './types/organization';
 
 export type {
@@ -37,5 +44,5 @@ export type {
 
 // Zod schemas
 export { organizationMembershipSchema, userSchema } from './types/auth';
-export { createOrganizationSchema } from './types/organization';
+export { createOrganizationSchema, inviteMemberSchema } from './types/organization';
 export { checkoutSessionSchema, billingPortalSchema } from './types/billing';

@@ -11,6 +11,8 @@ import {
   useUpdateOrganization,
 } from '@/modules/organizations/hooks/use-organization-api';
 import { CreateOrganizationDialog } from '@/modules/organizations/components/create-organization-dialog';
+import { InviteMemberDialog } from '@/modules/organizations/components/invite-member-dialog';
+import { PendingInvitations } from '@/modules/organizations/components/pending-invitations';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -43,7 +45,7 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Building2, Plus, Trash2, Edit, Loader2 } from 'lucide-react';
+import { Building2, Plus, Trash2, Edit, Loader2, UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
 
 const editOrganizationSchema = z.object({
@@ -60,12 +62,17 @@ export function OrganizationsSettingsClient() {
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
+  const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
   const [orgToDelete, setOrgToDelete] = useState<string | null>(null);
   const [orgToEdit, setOrgToEdit] = useState<{
     id: string;
     name: string;
     slug: string | null;
     plan: string;
+  } | null>(null);
+  const [selectedOrgForInvite, setSelectedOrgForInvite] = useState<{
+    id: string;
+    name: string;
   } | null>(null);
 
   const form = useForm<EditOrganizationFormData>({
@@ -180,6 +187,18 @@ export function OrganizationsSettingsClient() {
     }
   };
 
+  const handleInviteClick = (org: { organization_id: string; organization_name: string }) => {
+    setSelectedOrgForInvite({
+      id: org.organization_id,
+      name: org.organization_name,
+    });
+    setInviteDialogOpen(true);
+  };
+
+  const canManageMembers = (role: string) => {
+    return role === 'owner' || role === 'admin';
+  };
+
   return (
     <>
       <div className="space-y-6">
@@ -222,78 +241,97 @@ export function OrganizationsSettingsClient() {
               const canDelete = org.role === 'owner';
 
               return (
-                <Card key={org.organization_id}>
-                  <CardHeader>
-                    <div className="flex items-start justify-between">
-                      <div className="flex items-start gap-4">
-                        <div className="flex h-12 w-12 items-center justify-center rounded-lg border bg-muted">
-                          <Building2 className="h-6 w-6" />
-                        </div>
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-2">
-                            <CardTitle className="text-xl">{org.organization_name}</CardTitle>
-                            {isActive && (
-                              <Badge variant="secondary" className="text-xs">
-                                Active
-                              </Badge>
-                            )}
+                <div key={org.organization_id} className="space-y-4">
+                  <Card>
+                    <CardHeader>
+                      <div className="flex items-start justify-between">
+                        <div className="flex items-start gap-4">
+                          <div className="flex h-12 w-12 items-center justify-center rounded-lg border bg-muted">
+                            <Building2 className="h-6 w-6" />
                           </div>
-                          <CardDescription className="flex items-center gap-4">
-                            <span className="capitalize">{org.role}</span>
-                            {org.organization_slug && (
-                              <span className="text-xs">{org.organization_slug}.ryva.dev</span>
-                            )}
-                          </CardDescription>
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-2">
+                              <CardTitle className="text-xl">{org.organization_name}</CardTitle>
+                              {isActive && (
+                                <Badge variant="secondary" className="text-xs">
+                                  Active
+                                </Badge>
+                              )}
+                            </div>
+                            <CardDescription className="flex items-center gap-4">
+                              <span className="capitalize">{org.role}</span>
+                              {org.organization_slug && (
+                                <span className="text-xs">{org.organization_slug}.ryva.dev</span>
+                              )}
+                            </CardDescription>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Badge variant={getPlanBadgeVariant(org.organization_plan)}>
+                            {org.organization_plan.charAt(0).toUpperCase() +
+                              org.organization_plan.slice(1)}
+                          </Badge>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <Badge variant={getPlanBadgeVariant(org.organization_plan)}>
-                          {org.organization_plan.charAt(0).toUpperCase() +
-                            org.organization_plan.slice(1)}
-                        </Badge>
-                      </div>
-                    </div>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="flex items-center justify-between">
-                      <div className="text-sm text-muted-foreground">
-                        Joined {new Date(org.joined_at).toLocaleDateString()}
-                      </div>
-                      <div className="flex gap-2">
-                        {!isActive && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setActiveOrganization(org)}
-                          >
-                            Switch to this organization
-                          </Button>
-                        )}
-                        {canDelete && (
-                          <>
-                            {org.organization_plan !== 'free' && (
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => handleEditClick(org)}
-                              >
-                                <Edit className="h-4 w-4" />
-                              </Button>
-                            )}
+                    </CardHeader>
+                    <CardContent>
+                      <div className="flex items-center justify-between">
+                        <div className="text-sm text-muted-foreground">
+                          Joined {new Date(org.joined_at).toLocaleDateString()}
+                        </div>
+                        <div className="flex gap-2">
+                          {canManageMembers(org.role) && (
                             <Button
-                              variant="destructive"
+                              variant="outline"
                               size="sm"
-                              onClick={() => handleDeleteClick(org.organization_id)}
-                              disabled={deleteOrganization.isPending}
+                              onClick={() => handleInviteClick(org)}
                             >
-                              <Trash2 className="h-4 w-4" />
+                              <UserPlus className="h-4 w-4 mr-2" />
+                              Invite Member
                             </Button>
-                          </>
-                        )}
+                          )}
+                          {!isActive && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setActiveOrganization(org)}
+                            >
+                              Switch to this organization
+                            </Button>
+                          )}
+                          {canDelete && (
+                            <>
+                              {org.organization_plan !== 'free' && (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => handleEditClick(org)}
+                                >
+                                  <Edit className="h-4 w-4" />
+                                </Button>
+                              )}
+                              <Button
+                                variant="destructive"
+                                size="sm"
+                                onClick={() => handleDeleteClick(org.organization_id)}
+                                disabled={deleteOrganization.isPending}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  </CardContent>
-                </Card>
+                    </CardContent>
+                  </Card>
+
+                  {canManageMembers(org.role) && (
+                    <PendingInvitations
+                      organizationId={org.organization_id}
+                      organizationName={org.organization_name}
+                    />
+                  )}
+                </div>
               );
             })
           )}
@@ -303,15 +341,13 @@ export function OrganizationsSettingsClient() {
           <Card>
             <CardHeader>
               <CardTitle>Organization Limits</CardTitle>
-              <CardDescription>Your current plan limitations</CardDescription>
+              <CardDescription>Your current organization limits</CardDescription>
             </CardHeader>
             <CardContent className="space-y-2">
               <span className="font-medium">
-                {organizations.length} / 1 <span className="text-muted-foreground">(Free)</span>
+                {organizations.length} / 10{' '}
+                <span className="text-muted-foreground">Organziations</span>
               </span>
-              <p className="text-sm text-muted-foreground">
-                Upgrade to a paid plan to create more organizations and unlock additional features.
-              </p>
             </CardContent>
           </Card>
         )}
@@ -423,6 +459,19 @@ export function OrganizationsSettingsClient() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {selectedOrgForInvite && (
+        <InviteMemberDialog
+          open={inviteDialogOpen}
+          onOpenChange={setInviteDialogOpen}
+          organizationId={selectedOrgForInvite.id}
+          organizationName={selectedOrgForInvite.name}
+          onSuccess={() => {
+            setInviteDialogOpen(false);
+            setSelectedOrgForInvite(null);
+          }}
+        />
+      )}
     </>
   );
 }

@@ -60,6 +60,7 @@ type Querier interface {
 	ListPendingInvitations(ctx context.Context, organizationID pgtype.UUID) ([]Invitation, error)
 	ListPendingInvitationsDetailed(ctx context.Context, organizationID pgtype.UUID) ([]ListPendingInvitationsDetailedRow, error)
 	ListUserInvitations(ctx context.Context, email string) ([]Invitation, error)
+	ListUserInvitationsDetailed(ctx context.Context, email string) ([]ListUserInvitationsDetailedRow, error)
 	ListUserMemberships(ctx context.Context, userID pgtype.UUID) ([]OrganizationMember, error)
 	ListUserOrganizations(ctx context.Context, userID pgtype.UUID) ([]Organization, error)
 	MemberExists(ctx context.Context, arg MemberExistsParams) (bool, error)

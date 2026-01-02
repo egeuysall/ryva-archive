@@ -244,6 +244,336 @@ func (h *Handler) ListUserOrganizations(w http.ResponseWriter, r *http.Request) 
 	httputil.OK(w, r, resp)
 }
 
+// InviteMember handles POST /api/v1/organizations/:id/invitations
+func (h *Handler) InviteMember(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	userID, err := appcontext.GetUserID(ctx)
+	if err != nil {
+		httputil.RespondWithError(w, r, err)
+		return
+	}
+
+	orgIDStr := chi.URLParam(r, "id")
+	orgID, err := uuid.Parse(orgIDStr)
+	if err != nil {
+		httputil.BadRequest(w, r, "Invalid organization ID")
+		return
+	}
+
+	var req InviteMemberRequest
+	if decodeErr := json.NewDecoder(r.Body).Decode(&req); decodeErr != nil {
+		logger.Warn(ctx, "Invalid request body", map[string]any{
+			"error":           decodeErr.Error(),
+			"user_id":         userID.String(),
+			"organization_id": orgID.String(),
+		})
+		httputil.BadRequest(w, r, "Invalid request body")
+		return
+	}
+
+	logger.Info(ctx, "Invite member request", map[string]any{
+		"user_id":         userID.String(),
+		"organization_id": orgID.String(),
+		"email":           req.Email,
+		"role":            req.Role,
+	})
+
+	invitation, err := h.service.InviteMember(ctx, userID, orgID, req)
+	if err != nil {
+		logError(ctx, "Failed to invite member", err, map[string]any{
+			"user_id":         userID.String(),
+			"organization_id": orgID.String(),
+			"email":           req.Email,
+		})
+		httputil.RespondWithError(w, r, err)
+		return
+	}
+
+	logger.Info(ctx, "Successfully invited member", map[string]any{
+		"invitation_id":   invitation.InvitationID,
+		"organization_id": orgID.String(),
+		"user_id":         userID.String(),
+		"email":           invitation.Email,
+	})
+
+	httputil.Created(w, r, invitation)
+}
+
+// ListPendingInvitations handles GET /api/v1/organizations/:id/invitations
+func (h *Handler) ListPendingInvitations(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	userID, err := appcontext.GetUserID(ctx)
+	if err != nil {
+		httputil.RespondWithError(w, r, err)
+		return
+	}
+
+	orgIDStr := chi.URLParam(r, "id")
+	orgID, err := uuid.Parse(orgIDStr)
+	if err != nil {
+		httputil.BadRequest(w, r, "Invalid organization ID")
+		return
+	}
+
+	logger.Info(ctx, "List pending invitations request", map[string]any{
+		"user_id":         userID.String(),
+		"organization_id": orgID.String(),
+	})
+
+	invitations, err := h.service.ListPendingInvitations(ctx, userID, orgID)
+	if err != nil {
+		logError(ctx, "Failed to list pending invitations", err, map[string]any{
+			"user_id":         userID.String(),
+			"organization_id": orgID.String(),
+		})
+		httputil.RespondWithError(w, r, err)
+		return
+	}
+
+	logger.Info(ctx, "Successfully listed pending invitations", map[string]any{
+		"organization_id": orgID.String(),
+		"user_id":         userID.String(),
+		"count":           invitations.Total,
+	})
+
+	httputil.OK(w, r, invitations)
+}
+
+// CancelInvitation handles DELETE /api/v1/organizations/:id/invitations/:invitationId
+func (h *Handler) CancelInvitation(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	userID, err := appcontext.GetUserID(ctx)
+	if err != nil {
+		httputil.RespondWithError(w, r, err)
+		return
+	}
+
+	orgIDStr := chi.URLParam(r, "id")
+	orgID, err := uuid.Parse(orgIDStr)
+	if err != nil {
+		httputil.BadRequest(w, r, "Invalid organization ID")
+		return
+	}
+
+	invitationIDStr := chi.URLParam(r, "invitationId")
+	invitationID, err := uuid.Parse(invitationIDStr)
+	if err != nil {
+		httputil.BadRequest(w, r, "Invalid invitation ID")
+		return
+	}
+
+	logger.Info(ctx, "Cancel invitation request", map[string]any{
+		"user_id":         userID.String(),
+		"organization_id": orgID.String(),
+		"invitation_id":   invitationID.String(),
+	})
+
+	err = h.service.CancelInvitation(ctx, userID, orgID, invitationID)
+	if err != nil {
+		logError(ctx, "Failed to cancel invitation", err, map[string]any{
+			"user_id":         userID.String(),
+			"organization_id": orgID.String(),
+			"invitation_id":   invitationID.String(),
+		})
+		httputil.RespondWithError(w, r, err)
+		return
+	}
+
+	logger.Info(ctx, "Successfully canceled invitation", map[string]any{
+		"invitation_id":   invitationID.String(),
+		"organization_id": orgID.String(),
+		"user_id":         userID.String(),
+	})
+
+	httputil.NoContent(w)
+}
+
+// ResendInvitation handles POST /api/v1/organizations/:id/invitations/:invitationId/resend
+func (h *Handler) ResendInvitation(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	userID, err := appcontext.GetUserID(ctx)
+	if err != nil {
+		httputil.RespondWithError(w, r, err)
+		return
+	}
+
+	orgIDStr := chi.URLParam(r, "id")
+	orgID, err := uuid.Parse(orgIDStr)
+	if err != nil {
+		httputil.BadRequest(w, r, "Invalid organization ID")
+		return
+	}
+
+	invitationIDStr := chi.URLParam(r, "invitationId")
+	invitationID, err := uuid.Parse(invitationIDStr)
+	if err != nil {
+		httputil.BadRequest(w, r, "Invalid invitation ID")
+		return
+	}
+
+	logger.Info(ctx, "Resend invitation request", map[string]any{
+		"user_id":         userID.String(),
+		"organization_id": orgID.String(),
+		"invitation_id":   invitationID.String(),
+	})
+
+	invitation, err := h.service.ResendInvitation(ctx, userID, orgID, invitationID)
+	if err != nil {
+		logError(ctx, "Failed to resend invitation", err, map[string]any{
+			"user_id":         userID.String(),
+			"organization_id": orgID.String(),
+			"invitation_id":   invitationID.String(),
+		})
+		httputil.RespondWithError(w, r, err)
+		return
+	}
+
+	logger.Info(ctx, "Successfully resent invitation", map[string]any{
+		"old_invitation_id": invitationID.String(),
+		"new_invitation_id": invitation.InvitationID,
+		"organization_id":   orgID.String(),
+		"user_id":           userID.String(),
+	})
+
+	httputil.OK(w, r, invitation)
+}
+
+// ListUserInvitations handles GET /api/v1/invitations
+func (h *Handler) ListUserInvitations(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	userID, err := appcontext.GetUserID(ctx)
+	if err != nil {
+		httputil.RespondWithError(w, r, err)
+		return
+	}
+
+	// Get user email from context (set by auth middleware)
+	userEmail, err := appcontext.GetUserEmail(ctx)
+	if err != nil {
+		httputil.RespondWithError(w, r, err)
+		return
+	}
+
+	logger.Info(ctx, "List user invitations request", map[string]any{
+		"user_id": userID.String(),
+		"email":   userEmail,
+	})
+
+	invitations, err := h.service.ListUserInvitations(ctx, userID, userEmail)
+	if err != nil {
+		logError(ctx, "Failed to list user invitations", err, map[string]any{
+			"user_id": userID.String(),
+		})
+		httputil.RespondWithError(w, r, err)
+		return
+	}
+
+	logger.Info(ctx, "Successfully listed user invitations", map[string]any{
+		"user_id": userID.String(),
+		"count":   invitations.Total,
+	})
+
+	httputil.OK(w, r, invitations)
+}
+
+// AcceptInvitation handles POST /api/v1/invitations/:id/accept
+func (h *Handler) AcceptInvitation(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	userID, err := appcontext.GetUserID(ctx)
+	if err != nil {
+		httputil.RespondWithError(w, r, err)
+		return
+	}
+
+	userEmail, err := appcontext.GetUserEmail(ctx)
+	if err != nil {
+		httputil.RespondWithError(w, r, err)
+		return
+	}
+
+	invitationIDStr := chi.URLParam(r, "id")
+	invitationID, err := uuid.Parse(invitationIDStr)
+	if err != nil {
+		httputil.BadRequest(w, r, "Invalid invitation ID")
+		return
+	}
+
+	logger.Info(ctx, "Accept invitation request", map[string]any{
+		"user_id":       userID.String(),
+		"invitation_id": invitationID.String(),
+	})
+
+	response, err := h.service.AcceptInvitation(ctx, userID, invitationID, userEmail)
+	if err != nil {
+		logError(ctx, "Failed to accept invitation", err, map[string]any{
+			"user_id":       userID.String(),
+			"invitation_id": invitationID.String(),
+		})
+		httputil.RespondWithError(w, r, err)
+		return
+	}
+
+	logger.Info(ctx, "Successfully accepted invitation", map[string]any{
+		"invitation_id":   invitationID.String(),
+		"user_id":         userID.String(),
+		"organization_id": response.OrganizationID,
+	})
+
+	httputil.OK(w, r, response)
+}
+
+// DeclineInvitation handles POST /api/v1/invitations/:id/decline
+func (h *Handler) DeclineInvitation(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	userID, err := appcontext.GetUserID(ctx)
+	if err != nil {
+		httputil.RespondWithError(w, r, err)
+		return
+	}
+
+	userEmail, err := appcontext.GetUserEmail(ctx)
+	if err != nil {
+		httputil.RespondWithError(w, r, err)
+		return
+	}
+
+	invitationIDStr := chi.URLParam(r, "id")
+	invitationID, err := uuid.Parse(invitationIDStr)
+	if err != nil {
+		httputil.BadRequest(w, r, "Invalid invitation ID")
+		return
+	}
+
+	logger.Info(ctx, "Decline invitation request", map[string]any{
+		"user_id":       userID.String(),
+		"invitation_id": invitationID.String(),
+	})
+
+	err = h.service.DeclineInvitation(ctx, userID, invitationID, userEmail)
+	if err != nil {
+		logError(ctx, "Failed to decline invitation", err, map[string]any{
+			"user_id":       userID.String(),
+			"invitation_id": invitationID.String(),
+		})
+		httputil.RespondWithError(w, r, err)
+		return
+	}
+
+	logger.Info(ctx, "Successfully declined invitation", map[string]any{
+		"invitation_id": invitationID.String(),
+		"user_id":       userID.String(),
+	})
+
+	httputil.NoContent(w)
+}
+
 // Helper functions
 
 func logError(ctx context.Context, message string, err error, fields map[string]any) {

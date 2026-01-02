@@ -32,6 +32,10 @@ export function BillingClient() {
   const [upgradeDialogOpen, setUpgradeDialogOpen] = useState(false);
   const { mutate: openBillingPortal, isPending: isOpeningPortal } = useCreateBillingPortalSession();
 
+  // Check if user has permission to manage billing (only owners and admins)
+  const canManageBilling =
+    activeOrganization?.role === 'owner' || activeOrganization?.role === 'admin';
+
   // Force cache refresh on mount to ensure fresh data after payment
   useEffect(() => {
     queryClient.invalidateQueries({ queryKey: authKeys.me });
@@ -122,6 +126,30 @@ export function BillingClient() {
   };
 
   const isPaidPlan = currentPlan && currentPlan !== 'free';
+
+  // Show permission denied message for members
+  if (!canManageBilling) {
+    return (
+      <div className="space-y-6">
+        <div className="space-y-2">
+          <h1 className="text-3xl font-bold">Billing</h1>
+          <p className="text-muted-foreground">Manage your subscription and billing settings</p>
+        </div>
+
+        <Card>
+          <CardContent className="pt-6">
+            <div className="flex flex-col items-center justify-center py-12 text-center">
+              <h3 className="text-lg font-semibold mb-2">Access Restricted</h3>
+              <p className="text-sm text-muted-foreground max-w-sm">
+                Only organization owners and admins can manage billing settings. Please contact an
+                owner or admin if you need to make changes.
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

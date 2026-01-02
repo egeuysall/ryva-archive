@@ -51,6 +51,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "dataloader": "^2.2.3",
+    "date-fns": "^4.1.0",
     "import-in-the-middle": "2.0.1",
     "lucide-react": "^0.562.0",
     "motion": "^12.23.26",

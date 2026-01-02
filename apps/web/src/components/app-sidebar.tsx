@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { LayoutDashboard, Settings, FolderKanban } from 'lucide-react';
+import { LayoutDashboard, Settings, FolderKanban, Mail } from 'lucide-react';
 
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
@@ -33,6 +33,11 @@ const navMain = [
         url: '/app/projects',
       },
     ],
+  },
+  {
+    title: 'Invitations',
+    url: '/app/invitations',
+    icon: Mail,
   },
   {
     title: 'Settings',

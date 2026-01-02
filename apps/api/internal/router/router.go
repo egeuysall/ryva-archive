@@ -80,6 +80,23 @@ func registerAPIRoutes(r *chi.Mux, authConfig AuthMiddleware, handlers Handlers)
 				r.Get("/{id}", handlers.Organizations.GetOrganization)
 				r.Patch("/{id}", handlers.Organizations.UpdateOrganization)
 				r.Delete("/{id}", handlers.Organizations.DeleteOrganization)
+
+				// Invitation endpoints
+				r.Get("/{id}/invitations", handlers.Organizations.ListPendingInvitations)
+				r.Post("/{id}/invitations", handlers.Organizations.InviteMember)
+				r.Delete("/{id}/invitations/{invitationId}", handlers.Organizations.CancelInvitation)
+				r.Post("/{id}/invitations/{invitationId}/resend", handlers.Organizations.ResendInvitation)
+			})
+		}
+
+		// User invitations endpoints (protected - requires JWT)
+		if handlers.Organizations != nil {
+			r.Route("/invitations", func(r chi.Router) {
+				r.Use(authMiddleware)
+
+				r.Get("/", handlers.Organizations.ListUserInvitations)
+				r.Post("/{id}/accept", handlers.Organizations.AcceptInvitation)
+				r.Post("/{id}/decline", handlers.Organizations.DeclineInvitation)
 			})
 		}
 
