@@ -10,8 +10,10 @@ import (
 	"syscall"
 	"time"
 
+	dbbilling "github.com/egeuysall/ryva/internal/db/billing"
 	"github.com/egeuysall/ryva/internal/db/organizations"
 	"github.com/egeuysall/ryva/internal/modules/auth"
+	"github.com/egeuysall/ryva/internal/modules/billing"
 	organizationsModule "github.com/egeuysall/ryva/internal/modules/organizations"
 	"github.com/egeuysall/ryva/internal/modules/waitlist"
 	"github.com/egeuysall/ryva/internal/router"
@@ -19,6 +21,7 @@ import (
 	"github.com/egeuysall/ryva/internal/shared/email"
 	"github.com/egeuysall/ryva/internal/shared/logger"
 	"github.com/egeuysall/ryva/internal/shared/middleware"
+	sharedstripe "github.com/egeuysall/ryva/internal/shared/stripe"
 	"github.com/getsentry/sentry-go"
 	"github.com/joho/godotenv"
 )
@@ -96,6 +99,19 @@ func main() {
 	orgHandler := organizationsModule.NewHandler(orgService)
 	log.Println("Organizations module initialized")
 
+	// Initialize billing module
+	billingQueries := dbbilling.New(dbPool)
+	billingRepo := billing.NewRepository(billingQueries)
+
+	stripeClient := sharedstripe.NewClient(&sharedstripe.Config{
+		SecretKey:     os.Getenv("STRIPE_SECRET_KEY"),
+		WebhookSecret: os.Getenv("STRIPE_WEBHOOK_SECRET"),
+	})
+
+	billingService := billing.NewService(billingRepo, stripeClient)
+	billingHandler := billing.NewHandler(billingService, os.Getenv("STRIPE_WEBHOOK_SECRET"))
+	log.Println("Billing module initialized")
+
 	// Validate auth configuration
 	authConfig := middleware.AuthConfig{
 		JWTSecret:   os.Getenv("JWT_SECRET"),
@@ -120,6 +136,7 @@ func main() {
 			Waitlist:      waitlistHandler,
 			Auth:          authHandler,
 			Organizations: orgHandler,
+			Billing:       billingHandler,
 		},
 	)
 

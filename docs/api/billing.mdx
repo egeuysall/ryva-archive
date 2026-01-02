@@ -1,0 +1,123 @@
+# Billing & Subscriptions
+
+Complete Stripe integration for subscriptions, payment methods, and webhooks.
+
+## Architecture
+
+**Database:** subscriptions, payment_methods, stripe_events tables
+**Layers:** Repository (SQLC) → Service (business logic) → Handler (HTTP) → Processor (webhooks)
+
+## API Endpoints
+
+### Protected (JWT Required)
+
+- `POST /v1/billing/checkout` - Create checkout session
+- `POST /v1/billing/portal` - Create portal session
+- `GET /v1/billing/organizations/{id}/subscription` - Get subscription
+- `POST /v1/billing/organizations/{id}/subscription/cancel` - Cancel subscription
+
+### Public
+
+- `POST /v1/billing/webhooks/stripe` - Stripe signature verified
+
+## Webhook Events
+
+### checkout.session.completed
+
+- Creates subscription record
+- Updates organization plan (free to paid)
+- Uses atomic transaction
+
+### customer.subscription.created
+
+- Creates/syncs subscription
+- Updates organization plan
+- Handles trial periods
+
+### customer.subscription.updated
+
+- Updates subscription status
+- Syncs billing period
+- Handles plan changes
+- Logs cancellation scheduling
+
+### customer.subscription.deleted
+
+- Marks subscription as canceled
+- Downgrades to free plan
+- Preserves subscription history
+
+### invoice.payment_succeeded
+
+- Updates status to active
+- Syncs period dates
+- Logs payment details
+
+### invoice.payment_failed
+
+- Updates status to past_due
+- Logs failure with attempt count
+- Triggers notification workflow
+
+## Event Processing
+
+### Transaction Safety
+
+All critical operations use database transactions:
+
+```go
+tx.Begin()
+billingTx.CreateSubscription(ctx, params)
+orgsTx.UpdateOrganizationPlan(ctx, params)
+tx.Commit() // Atomic
+```
+
+### Error Handling
+
+**Missing Subscriptions** - Gracefully skipped, returns 200 OK
+**Invalid Data** - Validates UUIDs, returns descriptive errors
+**Duplicate Events** - Checks stripe_events table, returns 200 OK
+
+## Configuration
+
+Required environment variables: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`
+
+Stripe Dashboard setup:
+
+1. Create products and recurring prices
+2. Configure webhook: `https://domain.com/v1/billing/webhooks/stripe`
+3. Select 6 events: checkout.session.completed, customer.subscription.\_, invoice.payment\_\_
+4. Copy webhook secret to env
+
+## Testing
+
+**Unit:** `go test ./internal/modules/stripe/... -v`
+**Webhooks:** `stripe listen --forward-to localhost:8080/v1/billing/webhooks/stripe`
+**Integration:** `JWT_TOKEN="..." ./scripts/test_stripe_integration.sh`
+
+## Status Mapping
+
+- active/trialing → Paid plan
+- past_due → Paid (grace period)
+- canceled/unpaid/incomplete → Free
+
+## Security
+
+- Protected endpoints require JWT
+- Webhooks verify Stripe signature (400 on invalid)
+- Only last4 digits stored, PCI handled by Stripe
+
+## Best Practices
+
+Always return 200 OK to webhooks (prevent retries), use structured logging, check stripe_events for idempotency.
+
+## Troubleshooting
+
+- Webhook not receiving: Check URL accessibility, Stripe Dashboard attempts, webhook secret
+- Signature failing: Use raw body, don't pre-parse, check timestamp (5 min)
+- Subscription not found: Webhook may arrive before checkout completes
+- Debug: `logger.SetLevel("debug")` and check Stripe Dashboard → Webhooks
+
+## Production
+
+Run migrations, set Stripe keys, configure webhook, test delivery, monitor MRR/churn/failures.

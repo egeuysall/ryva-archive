@@ -29,7 +29,15 @@ func NewWebhookHandler(client *Client) *WebhookHandler {
 
 // VerifyWebhook verifies and parses a Stripe webhook event
 func (h *WebhookHandler) VerifyWebhook(body []byte, signature string) (*stripe.Event, error) {
-	event, err := webhook.ConstructEvent(body, signature, h.webhookSecret)
+	// Use ConstructEventWithOptions to ignore API version mismatch
+	event, err := webhook.ConstructEventWithOptions(
+		body,
+		signature,
+		h.webhookSecret,
+		webhook.ConstructEventOptions{
+			IgnoreAPIVersionMismatch: true,
+		},
+	)
 	if err != nil {
 		return nil, fmt.Errorf("failed to verify webhook signature: %w", err)
 	}
@@ -38,7 +46,16 @@ func (h *WebhookHandler) VerifyWebhook(body []byte, signature string) (*stripe.E
 
 // VerifyWebhookSignature is a standalone helper to verify webhook signatures
 func VerifyWebhookSignature(body []byte, signature, webhookSecret string) (*stripe.Event, error) {
-	event, err := webhook.ConstructEvent(body, signature, webhookSecret)
+	// Use ConstructEventWithOptions to ignore API version mismatch
+	// This is safe because we handle the event data generically
+	event, err := webhook.ConstructEventWithOptions(
+		body,
+		signature,
+		webhookSecret,
+		webhook.ConstructEventOptions{
+			IgnoreAPIVersionMismatch: true,
+		},
+	)
 	if err != nil {
 		return nil, fmt.Errorf("failed to verify webhook signature: %w", err)
 	}
