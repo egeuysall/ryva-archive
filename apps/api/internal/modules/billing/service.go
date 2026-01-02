@@ -19,6 +19,13 @@ import (
 	"github.com/stripe/stripe-go/v84"
 )
 
+const (
+	// PlanPersonal represents the personal subscription plan
+	PlanPersonal = "personal"
+	// PlanTeam represents the team subscription plan
+	PlanTeam = "team"
+)
+
 // OrganizationRepository defines organization operations needed by billing service.
 type OrganizationRepository interface {
 	GetOrganizationByID(ctx context.Context, id uuid.UUID) (*dborgs.Organization, error)
@@ -241,6 +248,8 @@ func (s *Service) CancelSubscription(ctx context.Context, _, orgID uuid.UUID, re
 }
 
 // HandleSubscriptionCreated handles the subscription.created webhook event.
+//
+//nolint:gocyclo // Complex webhook processing with multiple validation steps
 func (s *Service) HandleSubscriptionCreated(ctx context.Context, subscription *stripe.Subscription) error {
 	// Extract organization ID from metadata
 	orgIDStr, ok := subscription.Metadata["organization_id"]
@@ -343,8 +352,8 @@ func (s *Service) HandleSubscriptionCreated(ctx context.Context, subscription *s
 				if len(candidateSlug) > 63 {
 					break
 				}
-				available, err := s.orgRepo.IsSubdomainAvailable(ctx, candidateSlug)
-				if err != nil {
+				available, availableErr := s.orgRepo.IsSubdomainAvailable(ctx, candidateSlug)
+				if availableErr != nil {
 					continue
 				}
 				if available {
@@ -557,23 +566,25 @@ func (s *Service) determinePlanFromPriceID(priceID string) string {
 		logger.Info(context.Background(), "Matched personal plan", map[string]any{
 			"price_id": priceID,
 		})
-		return "personal"
+		return PlanPersonal
 	case config.TeamPriceID:
 		logger.Info(context.Background(), "Matched team plan", map[string]any{
 			"price_id": priceID,
 		})
-		return "team"
+		return PlanTeam
 	default:
 		logger.Warn(context.Background(), "Unknown price ID, defaulting to team plan", map[string]any{
 			"price_id":          priceID,
 			"personal_price_id": config.PersonalPriceID,
 			"team_price_id":     config.TeamPriceID,
 		})
-		return "team"
+		return PlanTeam
 	}
 }
 
 // HandleCheckoutSessionCompleted processes checkout.session.completed webhook events.
+//
+//nolint:gocyclo // Complex webhook processing with multiple validation steps
 func (s *Service) HandleCheckoutSessionCompleted(ctx context.Context, session *stripe.CheckoutSession) error {
 	// Extract organization ID from metadata
 	orgIDStr, ok := session.Metadata["organization_id"]
@@ -672,8 +683,8 @@ func (s *Service) HandleCheckoutSessionCompleted(ctx context.Context, session *s
 				if len(candidateSlug) > 63 {
 					break
 				}
-				available, err := s.orgRepo.IsSubdomainAvailable(ctx, candidateSlug)
-				if err != nil {
+				available, availableErr := s.orgRepo.IsSubdomainAvailable(ctx, candidateSlug)
+				if availableErr != nil {
 					continue
 				}
 				if available {

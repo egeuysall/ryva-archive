@@ -2,6 +2,7 @@ package organizations
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -174,6 +175,7 @@ func TestService_CreateOrganization(t *testing.T) {
 				Plan: "team",
 			},
 			setup: func(repo *MockRepository) {
+				repo.On("ListUserOrganizations", ctx, userID).Return([]organizations.Organization{}, nil)
 				repo.On("IsSubdomainReserved", ctx, "test-team").Return(false, nil)
 				repo.On("IsSubdomainAvailable", ctx, "test-team").Return(true, nil)
 
@@ -218,13 +220,16 @@ func TestService_CreateOrganization(t *testing.T) {
 				Plan: "free",
 			},
 			setup: func(repo *MockRepository) {
-				// Mock ListUserOrganizations to return existing org
-				existingOrg := organizations.Organization{
-					ID:   pgtype.UUID{Bytes: uuid.New(), Valid: true},
-					Name: "Existing Org",
-					Plan: organizations.OrganizationPlanFree,
+				// Mock 10 existing organizations to hit the limit
+				existingOrgs := make([]organizations.Organization, 10)
+				for i := 0; i < 10; i++ {
+					existingOrgs[i] = organizations.Organization{
+						ID:   pgtype.UUID{Bytes: uuid.New(), Valid: true},
+						Name: fmt.Sprintf("Org %d", i+1),
+						Plan: organizations.OrganizationPlanFree,
+					}
 				}
-				repo.On("ListUserOrganizations", ctx, userID).Return([]organizations.Organization{existingOrg}, nil)
+				repo.On("ListUserOrganizations", ctx, userID).Return(existingOrgs, nil)
 			},
 			wantErr: true,
 			errType: apperrors.ValidationFailed(""),

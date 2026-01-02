@@ -203,6 +203,8 @@ func (s *Service) GetOrganization(ctx context.Context, userID, orgID uuid.UUID) 
 }
 
 // UpdateOrganization updates an organization
+//
+//nolint:gocyclo // Complex business logic with multiple validation steps
 func (s *Service) UpdateOrganization(ctx context.Context, userID, orgID uuid.UUID, req UpdateOrganizationRequest) (*Organization, error) {
 	// Check if user has permission (must be owner or admin)
 	// Get the member to check their role

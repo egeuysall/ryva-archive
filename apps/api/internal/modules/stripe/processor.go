@@ -61,6 +61,8 @@ func NewEventProcessor(
 
 // ProcessCheckoutSessionCompleted handles checkout.session.completed events.
 // It creates the subscription record and updates the organization plan.
+//
+//nolint:gocyclo // Complex webhook processing with multiple validation steps
 func (p *EventProcessorImpl) ProcessCheckoutSessionCompleted(ctx context.Context, session *stripe.CheckoutSession) error {
 	// Extract organization ID from metadata
 	orgIDStr, ok := session.Metadata["organization_id"]
@@ -157,8 +159,8 @@ func (p *EventProcessorImpl) ProcessCheckoutSessionCompleted(ctx context.Context
 				if len(candidateSlug) > 63 {
 					break
 				}
-				available, err := p.orgsRepo.IsSubdomainAvailable(ctx, candidateSlug)
-				if err != nil {
+				available, availableErr := p.orgsRepo.IsSubdomainAvailable(ctx, candidateSlug)
+				if availableErr != nil {
 					continue
 				}
 				if available {
