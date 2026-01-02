@@ -10,6 +10,7 @@ import (
 	dbbilling "github.com/egeuysall/ryva/internal/db/billing"
 	dborgs "github.com/egeuysall/ryva/internal/db/organizations"
 	"github.com/egeuysall/ryva/internal/shared/logger"
+	"github.com/egeuysall/ryva/internal/shared/stringutil"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -30,6 +31,8 @@ type BillingRepository interface {
 type OrganizationRepository interface {
 	GetOrganizationByID(ctx context.Context, id uuid.UUID) (*dborgs.Organization, error)
 	UpdateOrganizationPlan(ctx context.Context, params dborgs.UpdateOrganizationPlanParams) (*dborgs.Organization, error)
+	IsSubdomainReserved(ctx context.Context, slug string) (bool, error)
+	IsSubdomainAvailable(ctx context.Context, slug string) (bool, error)
 }
 
 // EventProcessorImpl implements EventProcessor for handling Stripe webhook events.
@@ -104,13 +107,75 @@ func (p *EventProcessorImpl) ProcessCheckoutSessionCompleted(ctx context.Context
 		return fmt.Errorf("failed to get organization: %w", err)
 	}
 
-	// Check if organization has a slug (required for paid plans)
-	if !org.Slug.Valid || org.Slug.String == "" {
-		logger.Error(ctx, "Organization missing slug required for paid plan", nil, map[string]any{
+	// Auto-generate slug if missing (upgrading from free to paid)
+	needsSlug := !org.Slug.Valid || org.Slug.String == ""
+	var generatedSlug string
+
+	if needsSlug {
+		logger.Info(ctx, "Generating slug for organization upgrade", map[string]any{
 			"organization_id":   orgID.String(),
 			"organization_name": org.Name,
 		})
-		return fmt.Errorf("organization must have a slug to upgrade to a paid plan")
+
+		// Generate slug from organization name
+		generatedSlug = stringutil.GenerateSlug(org.Name)
+		if generatedSlug == "" {
+			logger.Error(ctx, "Failed to generate valid slug from organization name", nil, map[string]any{
+				"organization_id":   orgID.String(),
+				"organization_name": org.Name,
+			})
+			return fmt.Errorf("could not generate a valid subdomain from organization name")
+		}
+
+		// Check if reserved
+		reserved, reservedErr := p.orgsRepo.IsSubdomainReserved(ctx, generatedSlug)
+		if reservedErr != nil {
+			logger.Error(ctx, "Failed to check if subdomain is reserved", reservedErr, map[string]any{
+				"slug": generatedSlug,
+			})
+			return fmt.Errorf("failed to validate subdomain: %w", reservedErr)
+		}
+		if reserved {
+			return fmt.Errorf("generated subdomain %s is reserved", generatedSlug)
+		}
+
+		// Check if available, try with numeric suffix if needed
+		available, availErr := p.orgsRepo.IsSubdomainAvailable(ctx, generatedSlug)
+		if availErr != nil {
+			logger.Error(ctx, "Failed to check if subdomain is available", availErr, map[string]any{
+				"slug": generatedSlug,
+			})
+			return fmt.Errorf("failed to validate subdomain: %w", availErr)
+		}
+
+		if !available {
+			// Try adding numeric suffix
+			baseSlug := generatedSlug
+			found := false
+			for i := 2; i <= 10; i++ {
+				candidateSlug := fmt.Sprintf("%s-%d", baseSlug, i)
+				if len(candidateSlug) > 63 {
+					break
+				}
+				available, err := p.orgsRepo.IsSubdomainAvailable(ctx, candidateSlug)
+				if err != nil {
+					continue
+				}
+				if available {
+					generatedSlug = candidateSlug
+					found = true
+					break
+				}
+			}
+			if !found {
+				return fmt.Errorf("subdomain %s and all numeric variants are taken", baseSlug)
+			}
+		}
+
+		logger.Info(ctx, "Generated slug for organization", map[string]any{
+			"organization_id": orgID.String(),
+			"slug":            generatedSlug,
+		})
 	}
 
 	// Start transaction for atomicity
@@ -128,10 +193,25 @@ func (p *EventProcessorImpl) ProcessCheckoutSessionCompleted(ctx context.Context
 	billingTx := dbbilling.New(tx)
 	orgsTx := dborgs.New(tx)
 
-	// Determine plan from subscription metadata or price
-	plan := dbbilling.OrganizationPlanTeam // Default
+	// Determine plan from subscription metadata
+	plan := dbbilling.OrganizationPlanTeam // Default fallback
 	if planStr, ok := session.Metadata["plan"]; ok {
-		plan = dbbilling.OrganizationPlan(planStr)
+		switch planStr {
+		case "personal":
+			plan = dbbilling.OrganizationPlanPersonal
+		case "team":
+			plan = dbbilling.OrganizationPlanTeam
+		case "enterprise":
+			plan = dbbilling.OrganizationPlanEnterprise
+		default:
+			logger.Warn(ctx, "Unknown plan in metadata, defaulting to team", map[string]any{
+				"plan": planStr,
+			})
+		}
+	} else {
+		logger.Warn(ctx, "No plan in session metadata, defaulting to team", map[string]any{
+			"session_id": session.ID,
+		})
 	}
 
 	// Create subscription record
@@ -159,19 +239,41 @@ func (p *EventProcessorImpl) ProcessCheckoutSessionCompleted(ctx context.Context
 		"plan":            string(plan),
 	})
 
-	// Update organization plan
-	_, err = orgsTx.UpdateOrganizationPlan(ctx, dborgs.UpdateOrganizationPlanParams{
-		ID:   pgtype.UUID{Bytes: orgID, Valid: true},
-		Plan: dborgs.OrganizationPlan(plan),
-	})
-	if err != nil {
-		return fmt.Errorf("failed to update organization plan: %w", err)
-	}
+	// Update organization plan and slug if needed
+	if needsSlug {
+		// Update both plan and slug
+		_, err = orgsTx.UpdateOrganization(ctx, dborgs.UpdateOrganizationParams{
+			ID: pgtype.UUID{Bytes: orgID, Valid: true},
+			Plan: dborgs.NullOrganizationPlan{
+				OrganizationPlan: dborgs.OrganizationPlan(plan),
+				Valid:            true,
+			},
+			Slug: pgtype.Text{String: generatedSlug, Valid: true},
+		})
+		if err != nil {
+			return fmt.Errorf("failed to update organization plan and slug: %w", err)
+		}
 
-	logger.Info(ctx, "Updated organization plan", map[string]any{
-		"organization_id": orgID.String(),
-		"plan":            string(plan),
-	})
+		logger.Info(ctx, "Updated organization plan and slug", map[string]any{
+			"organization_id": orgID.String(),
+			"plan":            string(plan),
+			"slug":            generatedSlug,
+		})
+	} else {
+		// Update plan only
+		_, err = orgsTx.UpdateOrganizationPlan(ctx, dborgs.UpdateOrganizationPlanParams{
+			ID:   pgtype.UUID{Bytes: orgID, Valid: true},
+			Plan: dborgs.OrganizationPlan(plan),
+		})
+		if err != nil {
+			return fmt.Errorf("failed to update organization plan: %w", err)
+		}
+
+		logger.Info(ctx, "Updated organization plan", map[string]any{
+			"organization_id": orgID.String(),
+			"plan":            string(plan),
+		})
+	}
 
 	// Commit transaction
 	if err := tx.Commit(ctx); err != nil {

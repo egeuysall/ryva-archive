@@ -49,6 +49,11 @@ func (c *Client) CreateCheckoutSession(ctx context.Context, params *stripe.Check
 	return c.client.V1CheckoutSessions.Create(ctx, params)
 }
 
+// GetCheckoutSession retrieves a Stripe Checkout session by ID
+func (c *Client) GetCheckoutSession(ctx context.Context, sessionID string) (*stripe.CheckoutSession, error) {
+	return c.client.V1CheckoutSessions.Retrieve(ctx, sessionID, nil)
+}
+
 // CreateCustomer creates a new Stripe customer
 func (c *Client) CreateCustomer(ctx context.Context, params *stripe.CustomerCreateParams) (*stripe.Customer, error) {
 	return c.client.V1Customers.Create(ctx, params)

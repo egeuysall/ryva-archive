@@ -99,3 +99,16 @@ type WebhookEvent struct {
 	Type string `json:"type"`
 	Data any    `json:"data"`
 }
+
+// VerifyCheckoutSessionResponse represents the response when verifying a checkout session.
+type VerifyCheckoutSessionResponse struct {
+	Valid          bool   `json:"valid"`
+	SessionID      string `json:"session_id"`
+	OrganizationID string `json:"organization_id"`
+	Plan           string `json:"plan"`
+	PaymentStatus  string `json:"payment_status"`
+	SubscriptionID string `json:"subscription_id,omitempty"`
+	CustomerEmail  string `json:"customer_email,omitempty"`
+	AmountTotal    int64  `json:"amount_total"`
+	Currency       string `json:"currency"`
+}

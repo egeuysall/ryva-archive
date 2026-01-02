@@ -83,6 +83,16 @@ func (m *MockOrganizationRepository) UpdateOrganizationPlan(ctx context.Context,
 	return args.Get(0).(*dborgs.Organization), args.Error(1)
 }
 
+func (m *MockOrganizationRepository) IsSubdomainReserved(ctx context.Context, slug string) (bool, error) {
+	args := m.Called(ctx, slug)
+	return args.Bool(0), args.Error(1)
+}
+
+func (m *MockOrganizationRepository) IsSubdomainAvailable(ctx context.Context, slug string) (bool, error) {
+	args := m.Called(ctx, slug)
+	return args.Bool(0), args.Error(1)
+}
+
 // MockPool is a mock implementation of pgxpool.Pool for testing
 type MockPool struct {
 	mock.Mock

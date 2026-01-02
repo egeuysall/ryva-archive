@@ -36,10 +36,10 @@ type OrganizationMember struct {
 // DTOs (Data Transfer Objects)
 
 // CreateOrganizationRequest represents the request payload for creating a new organization.
+// Slug is automatically generated from the organization name for paid plans.
 type CreateOrganizationRequest struct {
-	Name string  `json:"name" validate:"required,min=3,max=100"`
-	Slug *string `json:"slug,omitempty" validate:"omitempty,min=3,max=63,slug_format"`
-	Plan string  `json:"plan" validate:"required,oneof=free personal team"`
+	Name string `json:"name" validate:"required,min=3,max=100"`
+	Plan string `json:"plan" validate:"required,oneof=free personal team"`
 }
 
 // CreateOrganizationResponse represents the response after successfully creating an organization.
@@ -53,9 +53,10 @@ type CreateOrganizationResponse struct {
 }
 
 // UpdateOrganizationRequest represents the request payload for updating an organization.
+// Note: Slug cannot be updated after creation - it is immutable and auto-generated from the organization name.
 type UpdateOrganizationRequest struct {
 	Name     *string        `json:"name,omitempty" validate:"omitempty,min=3,max=100"`
-	Slug     *string        `json:"slug,omitempty" validate:"omitempty,min=3,max=63,slug_format"`
+	Slug     *string        `json:"slug,omitempty" validate:"omitempty,min=3,max=63,slug_format"` // Deprecated: Slug updates are blocked
 	Plan     *string        `json:"plan,omitempty" validate:"omitempty,oneof=free personal team"`
 	Settings map[string]any `json:"settings,omitempty"`
 }

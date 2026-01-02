@@ -94,6 +94,7 @@ func registerAPIRoutes(r *chi.Mux, authConfig AuthMiddleware, handlers Handlers)
 					r.Post("/portal", handlers.Billing.CreateBillingPortalSession)
 					r.Get("/organizations/{id}/subscription", handlers.Billing.GetSubscriptionStatus)
 					r.Post("/organizations/{id}/subscription/cancel", handlers.Billing.CancelSubscription)
+					r.Get("/session/{session_id}", handlers.Billing.VerifyCheckoutSession)
 				})
 
 				// Public webhook endpoint (no auth - verified by Stripe signature)

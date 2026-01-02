@@ -16,9 +16,10 @@ export function useCreateOrganization() {
       return response.data;
     },
     onSuccess: () => {
-      // Invalidate user query to refresh organizations list
-      queryClient.invalidateQueries({ queryKey: authKeys.me });
-      queryClient.invalidateQueries({ queryKey: [ORGANIZATIONS_KEY] });
+      // Delay invalidation to avoid immediate CORS preflight issues in dev
+      setTimeout(() => {
+        queryClient.invalidateQueries({ queryKey: authKeys.me });
+      }, 500);
     },
   });
 }
@@ -31,8 +32,10 @@ export function useDeleteOrganization() {
       await apiClient.delete(`/v1/organizations/${organizationId}`);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: authKeys.me });
-      queryClient.invalidateQueries({ queryKey: [ORGANIZATIONS_KEY] });
+      // Delay invalidation to avoid immediate CORS preflight issues in dev
+      setTimeout(() => {
+        queryClient.invalidateQueries({ queryKey: authKeys.me });
+      }, 500);
     },
   });
 }
@@ -41,6 +44,8 @@ export function useUpdateOrganization() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    retry: 1, // Retry once on failure
+    retryDelay: 1000, // Wait 1 second before retry
     mutationFn: async ({
       organizationId,
       data,
@@ -48,15 +53,30 @@ export function useUpdateOrganization() {
       organizationId: string;
       data: Partial<CreateOrganizationRequest>;
     }) => {
-      const response = await apiClient.patch<CreateOrganizationResponse>(
-        `/v1/organizations/${organizationId}`,
-        data
-      );
-      return response.data;
+      try {
+        const response = await apiClient.patch<CreateOrganizationResponse>(
+          `/v1/organizations/${organizationId}`,
+          data
+        );
+        return response.data;
+      } catch (error) {
+        // Log more details about the error
+        console.error('[UPDATE ORG] Mutation failed:', {
+          organizationId,
+          data,
+          error: error instanceof Error ? error.message : error,
+        });
+        throw error;
+      }
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: authKeys.me });
-      queryClient.invalidateQueries({ queryKey: [ORGANIZATIONS_KEY] });
+      // Delay invalidation to avoid immediate CORS preflight issues in dev
+      setTimeout(() => {
+        queryClient.invalidateQueries({ queryKey: authKeys.me });
+      }, 500);
+    },
+    onError: error => {
+      console.error('[UPDATE ORG] Mutation error:', error);
     },
   });
 }

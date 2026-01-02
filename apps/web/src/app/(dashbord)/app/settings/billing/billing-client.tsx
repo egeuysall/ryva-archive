@@ -7,9 +7,9 @@ import { useOrganization } from '@/contexts/organization-context';
 import {
   useSubscriptionStatus,
   useCreateBillingPortalSession,
-  PlanBadge,
   UpgradeDialog,
 } from '@/modules/billing';
+import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import {
@@ -90,18 +90,19 @@ export function BillingClient() {
     }
   };
 
-  const getStatusColor = (status: string) => {
+  const getStatusVariant = (
+    status: string
+  ): 'default' | 'secondary' | 'destructive' | 'outline' => {
     switch (status) {
       case 'active':
-        return 'text-green-600 dark:text-green-400';
-      case 'past_due':
-        return 'text-red-600 dark:text-red-400';
-      case 'canceled':
-        return 'text-orange-600 dark:text-orange-400';
       case 'trialing':
-        return 'text-blue-600 dark:text-blue-400';
+        return 'default'; // Primary/success state
+      case 'past_due':
+        return 'destructive'; // Error state
+      case 'canceled':
+        return 'secondary'; // Muted state
       default:
-        return 'text-gray-600 dark:text-gray-400';
+        return 'secondary'; // Fallback to muted
     }
   };
 
@@ -180,7 +181,9 @@ export function BillingClient() {
                 </div>
                 <div className="flex-1">
                   {currentPlan ? (
-                    <PlanBadge plan={currentPlan} />
+                    <Badge variant={currentPlan === 'team' ? 'default' : 'outline'}>
+                      {currentPlan.charAt(0).toUpperCase() + currentPlan.slice(1)}
+                    </Badge>
                   ) : (
                     <Skeleton className="h-6 w-20" />
                   )}
@@ -206,11 +209,9 @@ export function BillingClient() {
                           <Label className="text-sm font-medium">Status</Label>
                         </div>
                         <div className="flex-1">
-                          <span
-                            className={`text-sm font-medium ${getStatusColor(subscription.status)}`}
-                          >
+                          <Badge variant={getStatusVariant(subscription.status)}>
                             {getStatusText(subscription.status)}
-                          </span>
+                          </Badge>
                         </div>
                       </div>
 

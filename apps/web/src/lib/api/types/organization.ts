@@ -1,14 +1,9 @@
 import { z } from 'zod';
 
 // Organization creation schema
+// Note: Slug is automatically generated from the organization name on the backend for paid plans
 export const createOrganizationSchema = z.object({
   name: z.string().min(3).max(100),
-  slug: z
-    .string()
-    .min(3)
-    .max(63)
-    .regex(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/)
-    .optional(),
   plan: z.enum(['free', 'team', 'enterprise']).default('free'),
 });
 

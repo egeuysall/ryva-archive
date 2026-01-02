@@ -104,11 +104,13 @@ func main() {
 	billingRepo := billing.NewRepository(billingQueries)
 
 	stripeClient := sharedstripe.NewClient(&sharedstripe.Config{
-		SecretKey:     os.Getenv("STRIPE_SECRET_KEY"),
-		WebhookSecret: os.Getenv("STRIPE_WEBHOOK_SECRET"),
+		SecretKey:       os.Getenv("STRIPE_SECRET_KEY"),
+		WebhookSecret:   os.Getenv("STRIPE_WEBHOOK_SECRET"),
+		PersonalPriceID: os.Getenv("STRIPE_PERSONAL_PRICE_ID"),
+		TeamPriceID:     os.Getenv("STRIPE_TEAM_PRICE_ID"),
 	})
 
-	billingService := billing.NewService(billingRepo, stripeClient)
+	billingService := billing.NewService(billingRepo, orgRepo, orgQueries, stripeClient, dbPool)
 	billingHandler := billing.NewHandler(billingService, os.Getenv("STRIPE_WEBHOOK_SECRET"))
 	log.Println("Billing module initialized")
 

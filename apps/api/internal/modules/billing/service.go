@@ -2,34 +2,61 @@ package billing
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
 	dbbilling "github.com/egeuysall/ryva/internal/db/billing"
+	dborgs "github.com/egeuysall/ryva/internal/db/organizations"
 	"github.com/egeuysall/ryva/internal/shared/apperrors"
 	"github.com/egeuysall/ryva/internal/shared/logger"
+	"github.com/egeuysall/ryva/internal/shared/stringutil"
 	sharedstripe "github.com/egeuysall/ryva/internal/shared/stripe"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stripe/stripe-go/v84"
 )
+
+// OrganizationRepository defines organization operations needed by billing service.
+type OrganizationRepository interface {
+	GetOrganizationByID(ctx context.Context, id uuid.UUID) (*dborgs.Organization, error)
+	IsSubdomainReserved(ctx context.Context, slug string) (bool, error)
+	IsSubdomainAvailable(ctx context.Context, slug string) (bool, error)
+}
 
 // Service handles billing business logic.
 type Service struct {
 	repo         Repository
+	orgRepo      OrganizationRepository
+	orgQueries   *dborgs.Queries
 	stripeClient *sharedstripe.Client
+	pool         *pgxpool.Pool
 }
 
 // NewService creates a new billing service.
-func NewService(repo Repository, stripeClient *sharedstripe.Client) *Service {
+func NewService(repo Repository, orgRepo OrganizationRepository, orgQueries *dborgs.Queries, stripeClient *sharedstripe.Client, pool *pgxpool.Pool) *Service {
 	return &Service{
 		repo:         repo,
+		orgRepo:      orgRepo,
+		orgQueries:   orgQueries,
 		stripeClient: stripeClient,
+		pool:         pool,
 	}
 }
 
 // CreateCheckoutSession creates a Stripe Checkout session for a subscription upgrade.
 func (s *Service) CreateCheckoutSession(ctx context.Context, _ uuid.UUID, req CreateCheckoutSessionRequest) (*CreateCheckoutSessionResponse, error) {
+	// Determine plan from price ID
+	plan := s.determinePlanFromPriceID(req.PriceID)
+
+	logger.Info(ctx, "Creating checkout session", map[string]any{
+		"organization_id": req.OrganizationID,
+		"price_id":        req.PriceID,
+		"determined_plan": plan,
+	})
+
 	// Get or create Stripe customer
 	// Note: In a real implementation, you'd want to store stripe_customer_id on the organization
 	// For this example, we'll create a new customer
@@ -63,10 +90,12 @@ func (s *Service) CreateCheckoutSession(ctx context.Context, _ uuid.UUID, req Cr
 		ReturnURL: stripe.String(successURL),
 		Metadata: map[string]string{
 			"organization_id": req.OrganizationID,
+			"plan":            plan,
 		},
 		SubscriptionData: &stripe.CheckoutSessionCreateSubscriptionDataParams{
 			Metadata: map[string]string{
 				"organization_id": req.OrganizationID,
+				"plan":            plan,
 			},
 		},
 		BrandingSettings: &stripe.CheckoutSessionCreateBrandingSettingsParams{
@@ -216,7 +245,10 @@ func (s *Service) HandleSubscriptionCreated(ctx context.Context, subscription *s
 	// Extract organization ID from metadata
 	orgIDStr, ok := subscription.Metadata["organization_id"]
 	if !ok {
-		return fmt.Errorf("organization_id not found in subscription metadata")
+		logger.Warn(ctx, "organization_id not found in subscription metadata, skipping", map[string]any{
+			"subscription_id": subscription.ID,
+		})
+		return nil // Don't fail - this might be a subscription not created through our system
 	}
 
 	orgID, err := uuid.Parse(orgIDStr)
@@ -224,8 +256,127 @@ func (s *Service) HandleSubscriptionCreated(ctx context.Context, subscription *s
 		return fmt.Errorf("invalid organization_id in metadata: %w", err)
 	}
 
-	// Determine plan from price ID
-	plan := determinePlanFromPriceID(subscription.Items.Data[0].Price.ID)
+	// First check if this subscription already exists (might have been created by checkout.session.completed)
+	existing, err := s.repo.GetSubscriptionByStripeID(ctx, subscription.ID)
+	if err == nil && existing != nil {
+		logger.Info(ctx, "Subscription already exists, skipping creation", map[string]any{
+			"subscription_id": subscription.ID,
+			"organization_id": orgID.String(),
+		})
+		return nil
+	}
+
+	// Determine plan from metadata first (more reliable), fallback to price ID
+	var plan string
+	if planStr, ok := subscription.Metadata["plan"]; ok {
+		plan = planStr
+		logger.Info(ctx, "Using plan from subscription metadata", map[string]any{
+			"plan":            plan,
+			"subscription_id": subscription.ID,
+		})
+	} else {
+		// Fallback to determining from price ID
+		plan = s.determinePlanFromPriceID(subscription.Items.Data[0].Price.ID)
+		logger.Warn(ctx, "No plan in metadata, determined from price ID", map[string]any{
+			"plan":            plan,
+			"price_id":        subscription.Items.Data[0].Price.ID,
+			"subscription_id": subscription.ID,
+		})
+	}
+
+	// Verify organization exists
+	org, err := s.orgRepo.GetOrganizationByID(ctx, orgID)
+	if err != nil {
+		logger.Error(ctx, "Failed to get organization", err, map[string]any{
+			"organization_id": orgID.String(),
+		})
+		return fmt.Errorf("failed to get organization: %w", err)
+	}
+
+	// Auto-generate slug if missing (upgrading from free to paid)
+	needsSlug := !org.Slug.Valid || org.Slug.String == ""
+	var generatedSlug string
+
+	if needsSlug {
+		logger.Info(ctx, "Generating slug for organization upgrade (subscription.created)", map[string]any{
+			"organization_id":   orgID.String(),
+			"organization_name": org.Name,
+		})
+
+		// Generate slug from organization name
+		generatedSlug = stringutil.GenerateSlug(org.Name)
+		if generatedSlug == "" {
+			logger.Error(ctx, "Failed to generate valid slug from organization name", nil, map[string]any{
+				"organization_id":   orgID.String(),
+				"organization_name": org.Name,
+			})
+			return fmt.Errorf("could not generate a valid subdomain from organization name")
+		}
+
+		// Check if reserved
+		reserved, reservedErr := s.orgRepo.IsSubdomainReserved(ctx, generatedSlug)
+		if reservedErr != nil {
+			logger.Error(ctx, "Failed to check if subdomain is reserved", reservedErr, map[string]any{
+				"slug": generatedSlug,
+			})
+			return fmt.Errorf("failed to validate subdomain: %w", reservedErr)
+		}
+		if reserved {
+			return fmt.Errorf("generated subdomain %s is reserved", generatedSlug)
+		}
+
+		// Check if available, try with numeric suffix if needed
+		available, availErr := s.orgRepo.IsSubdomainAvailable(ctx, generatedSlug)
+		if availErr != nil {
+			logger.Error(ctx, "Failed to check if subdomain is available", availErr, map[string]any{
+				"slug": generatedSlug,
+			})
+			return fmt.Errorf("failed to validate subdomain: %w", availErr)
+		}
+
+		if !available {
+			// Try adding numeric suffix
+			baseSlug := generatedSlug
+			found := false
+			for i := 2; i <= 10; i++ {
+				candidateSlug := fmt.Sprintf("%s-%d", baseSlug, i)
+				if len(candidateSlug) > 63 {
+					break
+				}
+				available, err := s.orgRepo.IsSubdomainAvailable(ctx, candidateSlug)
+				if err != nil {
+					continue
+				}
+				if available {
+					generatedSlug = candidateSlug
+					found = true
+					break
+				}
+			}
+			if !found {
+				return fmt.Errorf("subdomain %s and all numeric variants are taken", baseSlug)
+			}
+		}
+
+		logger.Info(ctx, "Generated slug for organization", map[string]any{
+			"organization_id": orgID.String(),
+			"slug":            generatedSlug,
+		})
+	}
+
+	// Start transaction
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("failed to begin transaction: %w", err)
+	}
+	defer func() {
+		if rbErr := tx.Rollback(ctx); rbErr != nil && !errors.Is(rbErr, pgx.ErrTxClosed) {
+			logger.Error(ctx, "Failed to rollback transaction", rbErr, nil)
+		}
+	}()
+
+	billingTx := dbbilling.New(tx)
+	orgsTx := dborgs.New(tx)
 
 	// Create subscription in database
 	params := &dbbilling.CreateSubscriptionParams{
@@ -247,15 +398,64 @@ func (s *Service) HandleSubscriptionCreated(ctx context.Context, subscription *s
 		params.TrialEnd = pgtype.Timestamptz{Time: time.Unix(subscription.TrialEnd, 0), Valid: true}
 	}
 
-	_, err = s.repo.CreateSubscription(ctx, params)
+	sub, err := billingTx.CreateSubscription(ctx, *params)
 	if err != nil {
 		return fmt.Errorf("failed to create subscription in database: %w", err)
 	}
 
-	logger.Info(ctx, "Subscription created from webhook", map[string]any{
+	logger.Info(ctx, "Created subscription record", map[string]any{
+		"subscription_id": sub.ID,
+		"organization_id": orgID.String(),
+		"stripe_sub_id":   subscription.ID,
+		"plan":            plan,
+	})
+
+	// Update organization plan and slug if needed
+	if needsSlug {
+		// Update both plan and slug
+		_, err = orgsTx.UpdateOrganization(ctx, dborgs.UpdateOrganizationParams{
+			ID: pgtype.UUID{Bytes: orgID, Valid: true},
+			Plan: dborgs.NullOrganizationPlan{
+				OrganizationPlan: dborgs.OrganizationPlan(plan),
+				Valid:            true,
+			},
+			Slug: pgtype.Text{String: generatedSlug, Valid: true},
+		})
+		if err != nil {
+			return fmt.Errorf("failed to update organization plan and slug: %w", err)
+		}
+
+		logger.Info(ctx, "Updated organization plan and slug", map[string]any{
+			"organization_id": orgID.String(),
+			"plan":            plan,
+			"slug":            generatedSlug,
+		})
+	} else {
+		// Update plan only
+		_, err = orgsTx.UpdateOrganizationPlan(ctx, dborgs.UpdateOrganizationPlanParams{
+			ID:   pgtype.UUID{Bytes: orgID, Valid: true},
+			Plan: dborgs.OrganizationPlan(plan),
+		})
+		if err != nil {
+			return fmt.Errorf("failed to update organization plan: %w", err)
+		}
+
+		logger.Info(ctx, "Updated organization plan", map[string]any{
+			"organization_id": orgID.String(),
+			"plan":            plan,
+		})
+	}
+
+	// Commit transaction
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("failed to commit transaction: %w", err)
+	}
+
+	logger.Info(ctx, "Subscription created from webhook successfully", map[string]any{
 		"organization_id": orgID.String(),
 		"subscription_id": subscription.ID,
 		"plan":            plan,
+		"slug_generated":  needsSlug,
 	})
 
 	return nil
@@ -342,9 +542,394 @@ func toSubscriptionResponse(sub *dbbilling.Subscription) *GetSubscriptionRespons
 	return resp
 }
 
-func determinePlanFromPriceID(_ string) string {
-	// In a real implementation, you'd want to maintain a mapping of price IDs to plans
-	// or fetch this from your configuration
-	// For now, return a default
-	return "team"
+// determinePlanFromPriceID determines the organization plan from a Stripe price ID
+func (s *Service) determinePlanFromPriceID(priceID string) string {
+	config := s.stripeClient.Config()
+
+	logger.Info(context.Background(), "Determining plan from price ID", map[string]any{
+		"price_id":          priceID,
+		"personal_price_id": config.PersonalPriceID,
+		"team_price_id":     config.TeamPriceID,
+	})
+
+	switch priceID {
+	case config.PersonalPriceID:
+		logger.Info(context.Background(), "Matched personal plan", map[string]any{
+			"price_id": priceID,
+		})
+		return "personal"
+	case config.TeamPriceID:
+		logger.Info(context.Background(), "Matched team plan", map[string]any{
+			"price_id": priceID,
+		})
+		return "team"
+	default:
+		logger.Warn(context.Background(), "Unknown price ID, defaulting to team plan", map[string]any{
+			"price_id":          priceID,
+			"personal_price_id": config.PersonalPriceID,
+			"team_price_id":     config.TeamPriceID,
+		})
+		return "team"
+	}
+}
+
+// HandleCheckoutSessionCompleted processes checkout.session.completed webhook events.
+func (s *Service) HandleCheckoutSessionCompleted(ctx context.Context, session *stripe.CheckoutSession) error {
+	// Extract organization ID from metadata
+	orgIDStr, ok := session.Metadata["organization_id"]
+	if !ok {
+		return fmt.Errorf("organization_id not found in checkout session metadata")
+	}
+
+	orgID, err := uuid.Parse(orgIDStr)
+	if err != nil {
+		return fmt.Errorf("invalid organization_id in metadata: %w", err)
+	}
+
+	// Only process subscription mode checkouts
+	if session.Mode != stripe.CheckoutSessionModeSubscription {
+		logger.Info(ctx, "Skipping non-subscription checkout session", map[string]any{
+			"session_id":      session.ID,
+			"mode":            session.Mode,
+			"organization_id": orgID.String(),
+		})
+		return nil
+	}
+
+	// Get subscription ID from session
+	if session.Subscription == nil {
+		return fmt.Errorf("subscription not found in completed checkout session")
+	}
+
+	subscriptionID := session.Subscription.ID
+	customerID := session.Customer.ID
+
+	logger.Info(ctx, "Processing checkout session completed", map[string]any{
+		"session_id":       session.ID,
+		"organization_id":  orgID.String(),
+		"subscription_id":  subscriptionID,
+		"customer_id":      customerID,
+		"session_metadata": session.Metadata,
+	})
+
+	// Verify organization exists
+	org, err := s.orgRepo.GetOrganizationByID(ctx, orgID)
+	if err != nil {
+		logger.Error(ctx, "Failed to get organization", err, map[string]any{
+			"organization_id": orgID.String(),
+		})
+		return fmt.Errorf("failed to get organization: %w", err)
+	}
+
+	// Auto-generate slug if missing (upgrading from free to paid)
+	needsSlug := !org.Slug.Valid || org.Slug.String == ""
+	var generatedSlug string
+
+	if needsSlug {
+		logger.Info(ctx, "Generating slug for organization upgrade", map[string]any{
+			"organization_id":   orgID.String(),
+			"organization_name": org.Name,
+			"current_slug":      org.Slug,
+		})
+
+		// Generate slug from organization name
+		generatedSlug = stringutil.GenerateSlug(org.Name)
+		if generatedSlug == "" {
+			logger.Error(ctx, "Failed to generate valid slug from organization name", nil, map[string]any{
+				"organization_id":   orgID.String(),
+				"organization_name": org.Name,
+			})
+			return fmt.Errorf("could not generate a valid subdomain from organization name")
+		}
+
+		// Check if reserved
+		reserved, reservedErr := s.orgRepo.IsSubdomainReserved(ctx, generatedSlug)
+		if reservedErr != nil {
+			logger.Error(ctx, "Failed to check if subdomain is reserved", reservedErr, map[string]any{
+				"slug": generatedSlug,
+			})
+			return fmt.Errorf("failed to validate subdomain: %w", reservedErr)
+		}
+		if reserved {
+			return fmt.Errorf("generated subdomain %s is reserved", generatedSlug)
+		}
+
+		// Check if available, try with numeric suffix if needed
+		available, availErr := s.orgRepo.IsSubdomainAvailable(ctx, generatedSlug)
+		if availErr != nil {
+			logger.Error(ctx, "Failed to check if subdomain is available", availErr, map[string]any{
+				"slug": generatedSlug,
+			})
+			return fmt.Errorf("failed to validate subdomain: %w", availErr)
+		}
+
+		if !available {
+			// Try adding numeric suffix
+			baseSlug := generatedSlug
+			found := false
+			for i := 2; i <= 10; i++ {
+				candidateSlug := fmt.Sprintf("%s-%d", baseSlug, i)
+				if len(candidateSlug) > 63 {
+					break
+				}
+				available, err := s.orgRepo.IsSubdomainAvailable(ctx, candidateSlug)
+				if err != nil {
+					continue
+				}
+				if available {
+					generatedSlug = candidateSlug
+					found = true
+					break
+				}
+			}
+			if !found {
+				return fmt.Errorf("subdomain %s and all numeric variants are taken", baseSlug)
+			}
+		}
+
+		logger.Info(ctx, "Generated slug for organization", map[string]any{
+			"organization_id": orgID.String(),
+			"slug":            generatedSlug,
+		})
+	} else {
+		logger.Info(ctx, "Organization already has slug, skipping generation", map[string]any{
+			"organization_id": orgID.String(),
+			"existing_slug":   org.Slug.String,
+		})
+	}
+
+	// Start transaction for atomicity
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("failed to begin transaction: %w", err)
+	}
+	defer func() {
+		if rbErr := tx.Rollback(ctx); rbErr != nil && !errors.Is(rbErr, pgx.ErrTxClosed) {
+			logger.Error(ctx, "Failed to rollback transaction", rbErr, nil)
+		}
+	}()
+
+	// Create transaction-bound queries
+	billingTx := dbbilling.New(tx)
+	orgsTx := dborgs.New(tx)
+
+	// Determine plan from subscription metadata
+	plan := dbbilling.OrganizationPlanTeam // Default fallback
+	if planStr, ok := session.Metadata["plan"]; ok {
+		logger.Info(ctx, "Found plan in session metadata", map[string]any{
+			"plan":       planStr,
+			"session_id": session.ID,
+		})
+		switch planStr {
+		case "personal":
+			plan = dbbilling.OrganizationPlanPersonal
+			logger.Info(ctx, "Set plan to personal", nil)
+		case "team":
+			plan = dbbilling.OrganizationPlanTeam
+			logger.Info(ctx, "Set plan to team", nil)
+		case "enterprise":
+			plan = dbbilling.OrganizationPlanEnterprise
+			logger.Info(ctx, "Set plan to enterprise", nil)
+		default:
+			logger.Warn(ctx, "Unknown plan in metadata, defaulting to team", map[string]any{
+				"plan": planStr,
+			})
+		}
+	} else {
+		logger.Warn(ctx, "No plan in session metadata, defaulting to team", map[string]any{
+			"session_id":    session.ID,
+			"metadata_keys": fmt.Sprintf("%v", session.Metadata),
+			"all_metadata":  session.Metadata,
+		})
+	}
+
+	// Create subscription record
+	now := time.Now()
+	subParams := &dbbilling.CreateSubscriptionParams{
+		OrganizationID:       pgtype.UUID{Bytes: orgID, Valid: true},
+		StripeSubscriptionID: subscriptionID,
+		StripeCustomerID:     customerID,
+		Plan:                 plan,
+		Status:               dbbilling.SubscriptionStatusActive,
+		CurrentPeriodStart:   pgtype.Timestamptz{Time: now, Valid: true},
+		CurrentPeriodEnd:     pgtype.Timestamptz{Time: now.AddDate(0, 1, 0), Valid: true},
+		CancelAtPeriodEnd:    false,
+	}
+
+	subscription, err := billingTx.CreateSubscription(ctx, *subParams)
+	if err != nil {
+		return fmt.Errorf("failed to create subscription: %w", err)
+	}
+
+	logger.Info(ctx, "Created subscription record", map[string]any{
+		"subscription_id": subscription.ID,
+		"organization_id": orgID.String(),
+		"stripe_sub_id":   subscriptionID,
+		"plan":            string(plan),
+		"needs_slug":      needsSlug,
+		"generated_slug":  generatedSlug,
+	})
+
+	// Update organization plan and slug if needed
+	if needsSlug {
+		// Update both plan and slug
+		_, err = orgsTx.UpdateOrganization(ctx, dborgs.UpdateOrganizationParams{
+			ID: pgtype.UUID{Bytes: orgID, Valid: true},
+			Plan: dborgs.NullOrganizationPlan{
+				OrganizationPlan: dborgs.OrganizationPlan(plan),
+				Valid:            true,
+			},
+			Slug: pgtype.Text{String: generatedSlug, Valid: true},
+		})
+		if err != nil {
+			return fmt.Errorf("failed to update organization plan and slug: %w", err)
+		}
+
+		logger.Info(ctx, "Updated organization plan and slug", map[string]any{
+			"organization_id": orgID.String(),
+			"plan":            string(plan),
+			"slug":            generatedSlug,
+		})
+	} else {
+		// Update plan only
+		_, err = orgsTx.UpdateOrganizationPlan(ctx, dborgs.UpdateOrganizationPlanParams{
+			ID:   pgtype.UUID{Bytes: orgID, Valid: true},
+			Plan: dborgs.OrganizationPlan(plan),
+		})
+		if err != nil {
+			return fmt.Errorf("failed to update organization plan: %w", err)
+		}
+
+		logger.Info(ctx, "Updated organization plan", map[string]any{
+			"organization_id": orgID.String(),
+			"plan":            string(plan),
+		})
+	}
+
+	// Commit transaction
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("failed to commit transaction: %w", err)
+	}
+
+	logger.Info(ctx, "Successfully processed checkout session", map[string]any{
+		"session_id":      session.ID,
+		"organization_id": orgID.String(),
+		"subscription_id": subscriptionID,
+	})
+
+	return nil
+}
+
+// VerifyCheckoutSession verifies a checkout session and checks if it belongs to the current user.
+func (s *Service) VerifyCheckoutSession(ctx context.Context, userID uuid.UUID, sessionID string) (*VerifyCheckoutSessionResponse, error) {
+	logger.Info(ctx, "Verifying checkout session", map[string]any{
+		"user_id":    userID.String(),
+		"session_id": sessionID,
+	})
+
+	// Retrieve the session from Stripe
+	session, err := s.stripeClient.GetCheckoutSession(ctx, sessionID)
+	if err != nil {
+		logger.Error(ctx, "Failed to retrieve checkout session from Stripe", err, map[string]any{
+			"session_id": sessionID,
+		})
+		return nil, apperrors.InvalidInput("Invalid or expired session")
+	}
+
+	// Check payment status
+	if session.PaymentStatus != stripe.CheckoutSessionPaymentStatusPaid {
+		logger.Warn(ctx, "Checkout session payment not completed", map[string]any{
+			"session_id":     sessionID,
+			"payment_status": session.PaymentStatus,
+		})
+		return &VerifyCheckoutSessionResponse{
+			Valid:         false,
+			SessionID:     sessionID,
+			PaymentStatus: string(session.PaymentStatus),
+		}, nil
+	}
+
+	// Extract organization ID from metadata
+	orgIDStr, ok := session.Metadata["organization_id"]
+	if !ok {
+		logger.Error(ctx, "organization_id not found in session metadata", nil, map[string]any{
+			"session_id": sessionID,
+		})
+		return nil, apperrors.InvalidInput("Invalid session metadata")
+	}
+
+	orgID, err := uuid.Parse(orgIDStr)
+	if err != nil {
+		logger.Error(ctx, "Invalid organization_id in session metadata", err, map[string]any{
+			"session_id":      sessionID,
+			"organization_id": orgIDStr,
+		})
+		return nil, apperrors.InvalidInput("Invalid organization ID")
+	}
+
+	// Verify the organization belongs to the user
+	org, err := s.orgRepo.GetOrganizationByID(ctx, orgID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			logger.Warn(ctx, "Organization not found", map[string]any{
+				"organization_id": orgID.String(),
+				"session_id":      sessionID,
+			})
+			return nil, apperrors.NotFound("Organization not found")
+		}
+		logger.Error(ctx, "Failed to get organization", err, map[string]any{
+			"organization_id": orgID.String(),
+		})
+		return nil, apperrors.Internal("Failed to verify organization")
+	}
+
+	// Check if organization belongs to user
+	if uuid.UUID(org.CreatedBy.Bytes) != userID {
+		logger.Warn(ctx, "Organization does not belong to user", map[string]any{
+			"user_id":         userID.String(),
+			"organization_id": orgID.String(),
+			"created_by":      uuid.UUID(org.CreatedBy.Bytes).String(),
+		})
+		return nil, apperrors.Forbidden("You don't have access to this organization")
+	}
+
+	// Extract plan from metadata
+	plan, ok := session.Metadata["plan"]
+	if !ok {
+		logger.Warn(ctx, "plan not found in session metadata, using default", map[string]any{
+			"session_id": sessionID,
+		})
+		plan = "personal" // Default fallback
+	}
+
+	// Get subscription ID if available
+	subscriptionID := ""
+	if session.Subscription != nil {
+		subscriptionID = session.Subscription.ID
+	}
+
+	// Get customer email
+	customerEmail := ""
+	if session.CustomerDetails != nil {
+		customerEmail = session.CustomerDetails.Email
+	}
+
+	logger.Info(ctx, "Checkout session verified successfully", map[string]any{
+		"session_id":      sessionID,
+		"organization_id": orgID.String(),
+		"user_id":         userID.String(),
+		"payment_status":  session.PaymentStatus,
+	})
+
+	return &VerifyCheckoutSessionResponse{
+		Valid:          true,
+		SessionID:      sessionID,
+		OrganizationID: orgID.String(),
+		Plan:           plan,
+		PaymentStatus:  string(session.PaymentStatus),
+		SubscriptionID: subscriptionID,
+		CustomerEmail:  customerEmail,
+		AmountTotal:    session.AmountTotal,
+		Currency:       string(session.Currency),
+	}, nil
 }

@@ -3,6 +3,7 @@ package organizations
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"regexp"
 	"strings"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"github.com/egeuysall/ryva/internal/db/organizations"
 	"github.com/egeuysall/ryva/internal/shared/apperrors"
 	"github.com/egeuysall/ryva/internal/shared/logger"
+	"github.com/egeuysall/ryva/internal/shared/stringutil"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -45,71 +47,80 @@ func (s *Service) CreateOrganization(ctx context.Context, userID uuid.UUID, req 
 			WithDetails("plan", "must be one of: free, team, enterprise")
 	}
 
-	// Validate slug requirements based on plan
-	if req.Plan == planFree {
-		existingOrgs, err := s.repo.ListUserOrganizations(ctx, userID)
-		if err != nil {
-			logger.Error(ctx, "Failed to check existing organizations", err, map[string]any{
-				"user_id": userID.String(),
-			})
-			return nil, apperrors.Internal("Failed to validate organization limit")
-		}
-		if len(existingOrgs) > 0 {
-			return nil, apperrors.ValidationFailed("Free plan users can only create one organization").
-				WithDetails("plan", "upgrade to a paid plan to create more organizations")
-		}
+	// Check total organization limit per user (10 organizations maximum)
+	existingOrgs, err := s.repo.ListUserOrganizations(ctx, userID)
+	if err != nil {
+		logger.Error(ctx, "Failed to check existing organizations", err, map[string]any{
+			"user_id": userID.String(),
+		})
+		return nil, apperrors.Internal("Failed to validate organization limit")
+	}
+	if len(existingOrgs) >= 10 {
+		return nil, apperrors.ValidationFailed("Maximum 10 organizations per user").
+			WithDetails("limit", "you have reached the maximum number of organizations allowed per user")
 	}
 
-	// Validate slug requirements based on plan
-	if req.Plan == "free" {
-		// Free plan cannot have a slug
-		if req.Slug != nil && *req.Slug != "" {
-			return nil, apperrors.ValidationFailed("Free plan cannot have a subdomain").
-				WithDetails("slug", "subdomain is only available for team and enterprise plans")
-		}
-	} else {
-		// Team and Enterprise plans require a slug
-		if req.Slug == nil || *req.Slug == "" {
-			return nil, apperrors.ValidationFailed("Subdomain required").
-				WithDetails("slug", "subdomain is required for team and enterprise plans")
-		}
-
-		// Validate slug format
-		if err := validateSlug(*req.Slug); err != nil {
-			return nil, err
+	// Auto-generate slug for paid plans from organization name
+	var slugPgtype pgtype.Text
+	if req.Plan != planFree {
+		// Generate slug from name
+		generatedSlug := stringutil.GenerateSlug(req.Name)
+		if generatedSlug == "" {
+			return nil, apperrors.ValidationFailed("Could not generate a valid subdomain from organization name").
+				WithDetails("name", "please use a name with alphanumeric characters")
 		}
 
 		// Check if subdomain is reserved
-		reserved, err := s.repo.IsSubdomainReserved(ctx, *req.Slug)
-		if err != nil {
-			logger.Error(ctx, "Failed to check if subdomain is reserved", err, map[string]any{
-				"slug": *req.Slug,
+		reserved, reservedErr := s.repo.IsSubdomainReserved(ctx, generatedSlug)
+		if reservedErr != nil {
+			logger.Error(ctx, "Failed to check if subdomain is reserved", reservedErr, map[string]any{
+				"slug": generatedSlug,
 			})
 			return nil, apperrors.Internal("Failed to validate subdomain")
 		}
 		if reserved {
 			return nil, apperrors.ValidationFailed("Subdomain not available").
-				WithDetails("slug", "this subdomain is reserved")
+				WithDetails("slug", "the generated subdomain is reserved, please use a different organization name")
 		}
 
 		// Check if subdomain is available (not already taken)
-		available, err := s.repo.IsSubdomainAvailable(ctx, *req.Slug)
-		if err != nil {
-			logger.Error(ctx, "Failed to check if subdomain is available", err, map[string]any{
-				"slug": *req.Slug,
+		available, availErr := s.repo.IsSubdomainAvailable(ctx, generatedSlug)
+		if availErr != nil {
+			logger.Error(ctx, "Failed to check if subdomain is available", availErr, map[string]any{
+				"slug": generatedSlug,
 			})
 			return nil, apperrors.Internal("Failed to validate subdomain")
 		}
 		if !available {
-			return nil, apperrors.ValidationFailed("Subdomain not available").
-				WithDetails("slug", "this subdomain is already taken")
+			// Try adding a numeric suffix
+			baseSlug := generatedSlug
+			found := false
+			for i := 2; i <= 10; i++ {
+				candidateSlug := fmt.Sprintf("%s-%d", baseSlug, i)
+				if len(candidateSlug) > 63 {
+					break
+				}
+				available, availErr := s.repo.IsSubdomainAvailable(ctx, candidateSlug)
+				if availErr != nil {
+					continue
+				}
+				if available {
+					generatedSlug = candidateSlug
+					found = true
+					break
+				}
+			}
+			if !found {
+				return nil, apperrors.ValidationFailed("Subdomain not available").
+					WithDetails("slug", "the generated subdomain is already taken, please use a different organization name")
+			}
 		}
-	}
 
-	// Create organization
-	var slugPgtype pgtype.Text
-	if req.Slug != nil && *req.Slug != "" {
-		slugPgtype = pgtype.Text{String: *req.Slug, Valid: true}
+		slugPgtype = pgtype.Text{String: generatedSlug, Valid: true}
+		logger.Info(ctx, "Generated slug for organization", map[string]any{
+			"name": req.Name,
+			"slug": generatedSlug,
+		})
 	}
 
 	// Explicitly convert plan to OrganizationPlan enum
@@ -143,10 +154,11 @@ func (s *Service) CreateOrganization(ctx context.Context, userID uuid.UUID, req 
 	org, err := s.repo.CreateOrganization(ctx, params)
 	if err != nil {
 		logger.Error(ctx, "Failed to create organization", err, map[string]any{
-			"user_id": userID.String(),
-			"name":    req.Name,
-			"plan":    req.Plan,
-			"slug":    req.Slug,
+			"user_id":    userID.String(),
+			"name":       req.Name,
+			"plan":       req.Plan,
+			"slug_valid": slugPgtype.Valid,
+			"slug_value": slugPgtype.String,
 		})
 		return nil, apperrors.Internal("Failed to create organization")
 	}
@@ -207,31 +219,107 @@ func (s *Service) UpdateOrganization(ctx context.Context, userID, orgID uuid.UUI
 		return nil, apperrors.Forbidden("Only owners and admins can update organizations")
 	}
 
+	// Get current organization
+	currentOrg, err := s.repo.GetOrganizationByID(ctx, orgID)
+	if err != nil {
+		return nil, apperrors.Internal("Failed to get organization")
+	}
+
 	// Validate and prepare update params
 	params := organizations.UpdateOrganizationParams{
 		ID: pgtype.UUID{Bytes: orgID, Valid: true},
 	}
 
-	if req.Name != nil {
+	// If name is being updated and org has a slug (paid plan), regenerate slug
+	if req.Name != nil && *req.Name != currentOrg.Name {
 		params.Name = pgtype.Text{String: *req.Name, Valid: true}
+
+		// If organization has a slug (paid plan), regenerate it from new name
+		if currentOrg.Slug.Valid && currentOrg.Slug.String != "" {
+			logger.Info(ctx, "Regenerating slug for name change", map[string]any{
+				"organization_id": orgID.String(),
+				"old_name":        currentOrg.Name,
+				"new_name":        *req.Name,
+				"old_slug":        currentOrg.Slug.String,
+			})
+
+			// Generate new slug from new name
+			newSlug := stringutil.GenerateSlug(*req.Name)
+			if newSlug == "" {
+				return nil, apperrors.ValidationFailed("Could not generate a valid subdomain from organization name").
+					WithDetails("name", "please use a name with alphanumeric characters")
+			}
+
+			// Check if new slug is different from current slug
+			if newSlug != currentOrg.Slug.String {
+				// Check if reserved
+				reserved, reservedErr := s.repo.IsSubdomainReserved(ctx, newSlug)
+				if reservedErr != nil {
+					logger.Error(ctx, "Failed to check if subdomain is reserved", reservedErr, map[string]any{
+						"slug": newSlug,
+					})
+					return nil, apperrors.Internal("Failed to validate subdomain")
+				}
+				if reserved {
+					return nil, apperrors.ValidationFailed("Cannot use this organization name").
+						WithDetails("name", "the generated subdomain is reserved, please use a different name")
+				}
+
+				// Check if available
+				available, availErr := s.repo.IsSubdomainAvailable(ctx, newSlug)
+				if availErr != nil {
+					logger.Error(ctx, "Failed to check if subdomain is available", availErr, map[string]any{
+						"slug": newSlug,
+					})
+					return nil, apperrors.Internal("Failed to validate subdomain")
+				}
+
+				if !available {
+					// Try adding numeric suffix
+					baseSlug := newSlug
+					found := false
+					for i := 2; i <= 10; i++ {
+						candidateSlug := fmt.Sprintf("%s-%d", baseSlug, i)
+						if len(candidateSlug) > 63 {
+							break
+						}
+						available, availErr := s.repo.IsSubdomainAvailable(ctx, candidateSlug)
+						if availErr != nil {
+							continue
+						}
+						if available {
+							newSlug = candidateSlug
+							found = true
+							break
+						}
+					}
+					if !found {
+						return nil, apperrors.ValidationFailed("Cannot use this organization name").
+							WithDetails("name", "the generated subdomain and all variations are already taken, please use a different name")
+					}
+				}
+
+				// Set new slug
+				params.Slug = pgtype.Text{String: newSlug, Valid: true}
+
+				logger.Info(ctx, "Generated new slug for organization", map[string]any{
+					"organization_id": orgID.String(),
+					"old_slug":        currentOrg.Slug.String,
+					"new_slug":        newSlug,
+				})
+			} else {
+				logger.Info(ctx, "Slug unchanged (same as before)", map[string]any{
+					"organization_id": orgID.String(),
+					"slug":            newSlug,
+				})
+			}
+		}
 	}
 
-	// Validate slug if being updated
+	// Block manual slug updates - slugs are auto-generated from name
 	if req.Slug != nil {
-		if validationErr := validateSlug(*req.Slug); validationErr != nil {
-			return nil, validationErr
-		}
-
-		available, availErr := s.repo.IsSubdomainAvailable(ctx, *req.Slug)
-		if availErr != nil {
-			return nil, apperrors.Internal("Failed to validate subdomain")
-		}
-		if !available {
-			return nil, apperrors.ValidationFailed("Subdomain not available").
-				WithDetails("slug", "this subdomain is already taken")
-		}
-
-		params.Slug = pgtype.Text{String: *req.Slug, Valid: true}
+		return nil, apperrors.ValidationFailed("Subdomain cannot be changed manually").
+			WithDetails("slug", "organization subdomain is automatically generated from the name")
 	}
 
 	if req.Plan != nil {
@@ -266,6 +354,8 @@ func (s *Service) UpdateOrganization(ctx context.Context, userID, orgID uuid.UUI
 	logger.Info(ctx, "Organization updated successfully", map[string]any{
 		"organization_id": orgID.String(),
 		"user_id":         userID.String(),
+		"name_changed":    req.Name != nil,
+		"slug_updated":    params.Slug.Valid,
 	})
 
 	return toDomainOrganization(org), nil

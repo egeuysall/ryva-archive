@@ -4,7 +4,7 @@ import { z } from 'zod';
 export const organizationMembershipSchema = z.object({
   organization_id: z.string().uuid(),
   organization_name: z.string(),
-  organization_slug: z.string().nullable().optional(),
+  organization_slug: z.string().nullable(),
   organization_plan: z.string(),
   role: z.enum(['owner', 'admin', 'member']),
   joined_at: z.string(),

@@ -46,5 +46,6 @@ type BillingHandler interface {
 	CreateBillingPortalSession(w http.ResponseWriter, r *http.Request)
 	GetSubscriptionStatus(w http.ResponseWriter, r *http.Request)
 	CancelSubscription(w http.ResponseWriter, r *http.Request)
+	VerifyCheckoutSession(w http.ResponseWriter, r *http.Request)
 	HandleWebhook(w http.ResponseWriter, r *http.Request)
 }

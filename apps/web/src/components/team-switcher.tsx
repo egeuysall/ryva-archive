@@ -4,7 +4,7 @@ import * as React from 'react';
 import { ChevronsUpDown, Plus, Building2 } from 'lucide-react';
 import { useOrganization } from '@/contexts/organization-context';
 import { CreateOrganizationDialog } from '@/modules/organizations/components/create-organization-dialog';
-import { PlanBadge } from '@/modules/billing';
+import { Badge } from '@/components/ui/badge';
 import type { OrganizationMembership } from '@/lib/api/types';
 
 import {
@@ -121,10 +121,13 @@ export function TeamSwitcher() {
                   </div>
                   <div className="flex flex-1 items-center gap-2">
                     <span className="flex-1">{org.organization_name}</span>
-                    <PlanBadge
-                      plan={org.organization_plan as 'free' | 'personal' | 'team' | 'enterprise'}
+                    <Badge
+                      variant={org.organization_plan === 'team' ? 'default' : 'outline'}
                       className="text-xs"
-                    />
+                    >
+                      {org.organization_plan.charAt(0).toUpperCase() +
+                        org.organization_plan.slice(1)}
+                    </Badge>
                   </div>
                   {index < 9 && <DropdownMenuShortcut>⌘{index + 1}</DropdownMenuShortcut>}
                 </DropdownMenuItem>

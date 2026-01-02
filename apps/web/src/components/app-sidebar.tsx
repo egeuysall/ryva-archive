@@ -55,8 +55,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   // Transform user data for NavUser
   const user = userData
     ? {
-        name: userData.full_name || userData.email.split('@')[0],
-        email: userData.email,
+        name: userData.full_name || (userData.email ? userData.email.split('@')[0] : 'User'),
+        email: userData.email || '',
         avatar:
           userData.avatar_url && userData.avatar_url.trim() !== ''
             ? userData.avatar_url

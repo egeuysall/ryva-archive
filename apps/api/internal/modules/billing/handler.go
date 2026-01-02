@@ -226,6 +226,46 @@ func (h *Handler) CancelSubscription(w http.ResponseWriter, r *http.Request) {
 	httputil.OK(w, r, resp)
 }
 
+// VerifyCheckoutSession handles GET /api/v1/billing/session/:session_id
+func (h *Handler) VerifyCheckoutSession(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	userID, err := appcontext.GetUserID(ctx)
+	if err != nil {
+		httputil.RespondWithError(w, r, err)
+		return
+	}
+
+	sessionID := chi.URLParam(r, "session_id")
+	if sessionID == "" {
+		httputil.BadRequest(w, r, "Missing session_id parameter")
+		return
+	}
+
+	logger.Info(ctx, "Verify checkout session request", map[string]any{
+		"user_id":    userID.String(),
+		"session_id": sessionID,
+	})
+
+	resp, err := h.service.VerifyCheckoutSession(ctx, userID, sessionID)
+	if err != nil {
+		logError(ctx, "Failed to verify checkout session", err, map[string]any{
+			"user_id":    userID.String(),
+			"session_id": sessionID,
+		})
+		httputil.RespondWithError(w, r, err)
+		return
+	}
+
+	logger.Info(ctx, "Successfully verified checkout session", map[string]any{
+		"user_id":    userID.String(),
+		"session_id": sessionID,
+		"valid":      resp.Valid,
+	})
+
+	httputil.OK(w, r, resp)
+}
+
 // HandleWebhook handles POST /api/v1/webhooks/stripe
 func (h *Handler) HandleWebhook(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
@@ -312,6 +352,13 @@ func (h *Handler) HandleWebhook(w http.ResponseWriter, r *http.Request) {
 // processWebhookEvent processes different types of Stripe webhook events.
 func (h *Handler) processWebhookEvent(ctx context.Context, event *stripe.Event) error {
 	switch event.Type {
+	case "checkout.session.completed":
+		var session stripe.CheckoutSession
+		if err := json.Unmarshal(event.Data.Raw, &session); err != nil {
+			return apperrors.Internal("Failed to parse checkout session data")
+		}
+		return h.service.HandleCheckoutSessionCompleted(ctx, &session)
+
 	case "customer.subscription.created":
 		var subscription stripe.Subscription
 		if err := json.Unmarshal(event.Data.Raw, &subscription); err != nil {

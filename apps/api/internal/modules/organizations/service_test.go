@@ -142,7 +142,6 @@ func TestService_CreateOrganization(t *testing.T) {
 			req: CreateOrganizationRequest{
 				Name: "Test Organization",
 				Plan: "free",
-				Slug: nil,
 			},
 			setup: func(repo *MockRepository) {
 				// Mock ListUserOrganizations to return empty list (no existing orgs for free plan check)
@@ -168,12 +167,11 @@ func TestService_CreateOrganization(t *testing.T) {
 			wantErr: false,
 		},
 		{
-			name:   "success - team plan with slug",
+			name:   "success - team plan with auto-generated slug",
 			userID: userID,
 			req: CreateOrganizationRequest{
 				Name: "Test Team",
 				Plan: "team",
-				Slug: stringPtr("test-team"),
 			},
 			setup: func(repo *MockRepository) {
 				repo.On("IsSubdomainReserved", ctx, "test-team").Return(false, nil)
@@ -211,21 +209,7 @@ func TestService_CreateOrganization(t *testing.T) {
 			wantErr: true,
 			errType: apperrors.ValidationFailed(""),
 		},
-		{
-			name:   "error - free plan with slug",
-			userID: userID,
-			req: CreateOrganizationRequest{
-				Name: "Test Org",
-				Plan: "free",
-				Slug: stringPtr("not-allowed"),
-			},
-			setup: func(repo *MockRepository) {
-				// Mock ListUserOrganizations to return empty list
-				repo.On("ListUserOrganizations", ctx, userID).Return([]organizations.Organization{}, nil)
-			},
-			wantErr: true,
-			errType: apperrors.ValidationFailed(""),
-		},
+
 		{
 			name:   "error - free plan limit exceeded",
 			userID: userID,
@@ -245,27 +229,13 @@ func TestService_CreateOrganization(t *testing.T) {
 			wantErr: true,
 			errType: apperrors.ValidationFailed(""),
 		},
+
 		{
-			name:   "error - team plan without slug",
+			name:   "error - reserved subdomain (auto-generated)",
 			userID: userID,
 			req: CreateOrganizationRequest{
-				Name: "Test Team",
+				Name: "Admin",
 				Plan: "team",
-				Slug: nil,
-			},
-			setup: func(_ *MockRepository) {
-				// No setup needed
-			},
-			wantErr: true,
-			errType: apperrors.ValidationFailed(""),
-		},
-		{
-			name:   "error - reserved subdomain",
-			userID: userID,
-			req: CreateOrganizationRequest{
-				Name: "Admin Org",
-				Plan: "team",
-				Slug: stringPtr("admin"),
 			},
 			setup: func(repo *MockRepository) {
 				repo.On("IsSubdomainReserved", ctx, "admin").Return(true, nil)
@@ -274,44 +244,32 @@ func TestService_CreateOrganization(t *testing.T) {
 			errType: apperrors.ValidationFailed(""),
 		},
 		{
-			name:   "error - subdomain already taken",
+			name:   "error - subdomain already taken (all attempts)",
 			userID: userID,
 			req: CreateOrganizationRequest{
 				Name: "Test Team",
 				Plan: "team",
-				Slug: stringPtr("taken"),
 			},
 			setup: func(repo *MockRepository) {
-				repo.On("IsSubdomainReserved", ctx, "taken").Return(false, nil)
-				repo.On("IsSubdomainAvailable", ctx, "taken").Return(false, nil)
+				repo.On("IsSubdomainReserved", ctx, "test-team").Return(false, nil)
+				repo.On("IsSubdomainAvailable", ctx, "test-team").Return(false, nil)
+				// Mock all retry attempts as unavailable
+				for i := 2; i <= 10; i++ {
+					repo.On("IsSubdomainAvailable", ctx, mock.Anything).Return(false, nil)
+				}
 			},
 			wantErr: true,
 			errType: apperrors.ValidationFailed(""),
 		},
 		{
-			name:   "error - invalid slug format (too short)",
+			name:   "error - name generates invalid slug (too short)",
 			userID: userID,
 			req: CreateOrganizationRequest{
-				Name: "Test Team",
+				Name: "A!",
 				Plan: "team",
-				Slug: stringPtr("ab"),
 			},
 			setup: func(_ *MockRepository) {
-				// No setup needed
-			},
-			wantErr: true,
-			errType: apperrors.ValidationFailed(""),
-		},
-		{
-			name:   "error - invalid slug format (uppercase)",
-			userID: userID,
-			req: CreateOrganizationRequest{
-				Name: "Test Team",
-				Plan: "team",
-				Slug: stringPtr("TestTeam"),
-			},
-			setup: func(_ *MockRepository) {
-				// No setup needed
+				// No setup needed - slug generation will fail
 			},
 			wantErr: true,
 			errType: apperrors.ValidationFailed(""),
@@ -454,10 +412,26 @@ func TestService_UpdateOrganization(t *testing.T) {
 				repo.On("GetOrganizationMember", ctx, mock.AnythingOfType("organizations.GetOrganizationMemberParams")).
 					Return(member, nil)
 
-				org := &organizations.Organization{
+				currentOrg := &organizations.Organization{
+					ID:        pgtype.UUID{Bytes: orgID, Valid: true},
+					Name:      "Old Name",
+					Slug:      pgtype.Text{String: "old-name", Valid: true},
+					Plan:      organizations.OrganizationPlanTeam,
+					Settings:  []byte("{}"),
+					CreatedAt: pgtype.Timestamptz{Time: now, Valid: true},
+					UpdatedAt: pgtype.Timestamptz{Time: now, Valid: true},
+				}
+				repo.On("GetOrganizationByID", ctx, orgID).
+					Return(currentOrg, nil)
+
+				// Mock slug validation
+				repo.On("IsSubdomainReserved", ctx, "new-name").Return(false, nil)
+				repo.On("IsSubdomainAvailable", ctx, "new-name").Return(true, nil)
+
+				updatedOrg := &organizations.Organization{
 					ID:        pgtype.UUID{Bytes: orgID, Valid: true},
 					Name:      "New Name",
-					Slug:      pgtype.Text{String: "test", Valid: true},
+					Slug:      pgtype.Text{String: "new-name", Valid: true},
 					Plan:      organizations.OrganizationPlanTeam,
 					Settings:  []byte("{}"),
 					CreatedAt: pgtype.Timestamptz{Time: now, Valid: true},
@@ -465,7 +439,7 @@ func TestService_UpdateOrganization(t *testing.T) {
 				}
 
 				repo.On("UpdateOrganization", ctx, mock.AnythingOfType("organizations.UpdateOrganizationParams")).
-					Return(org, nil)
+					Return(updatedOrg, nil)
 			},
 			wantErr: false,
 		},
@@ -482,6 +456,7 @@ func TestService_UpdateOrganization(t *testing.T) {
 				}
 				repo.On("GetOrganizationMember", ctx, mock.AnythingOfType("organizations.GetOrganizationMemberParams")).
 					Return(member, nil)
+				// No need to mock GetOrganizationByID - we return early with Forbidden error
 			},
 			wantErr: true,
 			errType: apperrors.Forbidden(""),
@@ -499,6 +474,18 @@ func TestService_UpdateOrganization(t *testing.T) {
 				}
 				repo.On("GetOrganizationMember", ctx, mock.AnythingOfType("organizations.GetOrganizationMemberParams")).
 					Return(member, nil)
+
+				currentOrg := &organizations.Organization{
+					ID:        pgtype.UUID{Bytes: orgID, Valid: true},
+					Name:      "Old Name",
+					Slug:      pgtype.Text{String: "old-name", Valid: true},
+					Plan:      organizations.OrganizationPlanTeam,
+					Settings:  []byte("{}"),
+					CreatedAt: pgtype.Timestamptz{Time: now, Valid: true},
+					UpdatedAt: pgtype.Timestamptz{Time: now, Valid: true},
+				}
+				repo.On("GetOrganizationByID", ctx, orgID).
+					Return(currentOrg, nil)
 			},
 			wantErr: true,
 			errType: apperrors.Forbidden(""),

@@ -78,7 +78,7 @@ export function CheckoutClient({ organizationId, plan }: CheckoutClientProps) {
             plan === 'personal'
               ? process.env.NEXT_PUBLIC_STRIPE_PRICE_PERSONAL
               : process.env.NEXT_PUBLIC_STRIPE_PRICE_TEAM,
-          success_url: `${window.location.origin}/app/billing/success?organization_id=${organizationId}`,
+          success_url: `${window.location.origin}/app/billing/success?session_id={CHECKOUT_SESSION_ID}`,
           cancel_url: `${window.location.origin}/app/checkout?organization_id=${organizationId}&plan=${plan}`,
         });
 

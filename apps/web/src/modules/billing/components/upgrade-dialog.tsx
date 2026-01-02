@@ -77,21 +77,8 @@ export function UpgradeDialog({
   onOpenChange,
 }: UpgradeDialogProps) {
   const router = useRouter();
-  const { activeOrganization } = useOrganization();
-
-  // Check if organization has a slug (required for paid plans)
-  const hasSlug =
-    activeOrganization?.organization_slug != null && activeOrganization.organization_slug !== '';
-  const needsSlug = currentPlan === 'free' && !hasSlug;
 
   const handleSelectPlan = (plan: PlanType) => {
-    if (needsSlug) {
-      // Redirect to organization settings to set slug first
-      router.push('/app/settings/organizations');
-      onOpenChange(false);
-      return;
-    }
-
     // Navigate to embedded checkout page
     router.push(`/app/checkout?organization_id=${organizationId}&plan=${plan}`);
     onOpenChange(false);
@@ -115,29 +102,6 @@ export function UpgradeDialog({
             Choose a plan that fits your needs. You can upgrade or downgrade at any time.
           </DialogDescription>
         </DialogHeader>
-
-        {needsSlug && (
-          <Alert variant="destructive">
-            <AlertCircle className="h-4 w-4" />
-            <AlertTitle>Organization Slug Required</AlertTitle>
-            <AlertDescription>
-              You need to set a unique slug for your organization before upgrading to a paid plan.
-              This slug will be used for your custom domain (e.g., yourslug.ryva.dev).
-              <div className="mt-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    router.push('/app/settings/organizations');
-                    onOpenChange(false);
-                  }}
-                >
-                  Go to Organization Settings
-                </Button>
-              </div>
-            </AlertDescription>
-          </Alert>
-        )}
 
         <div className="grid gap-6 md:grid-cols-2">
           {(Object.entries(plans) as [PlanType, PlanDetails][]).map(([planKey, plan]) => {
@@ -186,15 +150,9 @@ export function UpgradeDialog({
                     className="w-full"
                     variant={plan.popular ? 'default' : 'outline'}
                     onClick={() => handleSelectPlan(planKey)}
-                    disabled={isCurrent || needsSlug}
+                    disabled={isCurrent}
                   >
-                    {isCurrent
-                      ? 'Current Plan'
-                      : needsSlug
-                        ? 'Set Slug First'
-                        : isDowngrade
-                          ? 'Downgrade'
-                          : 'Select Plan'}
+                    {isCurrent ? 'Current Plan' : isDowngrade ? 'Downgrade' : 'Select Plan'}
                   </Button>
                 </CardFooter>
               </Card>
