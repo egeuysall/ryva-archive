@@ -243,6 +243,7 @@ func TestService_CreateOrganization(t *testing.T) {
 				Plan: "team",
 			},
 			setup: func(repo *MockRepository) {
+				repo.On("ListUserOrganizations", ctx, userID).Return([]organizations.Organization{}, nil)
 				repo.On("IsSubdomainReserved", ctx, "admin").Return(true, nil)
 			},
 			wantErr: true,
@@ -256,6 +257,7 @@ func TestService_CreateOrganization(t *testing.T) {
 				Plan: "team",
 			},
 			setup: func(repo *MockRepository) {
+				repo.On("ListUserOrganizations", ctx, userID).Return([]organizations.Organization{}, nil)
 				repo.On("IsSubdomainReserved", ctx, "test-team").Return(false, nil)
 				repo.On("IsSubdomainAvailable", ctx, "test-team").Return(false, nil)
 				// Mock all retry attempts as unavailable
@@ -273,8 +275,8 @@ func TestService_CreateOrganization(t *testing.T) {
 				Name: "A!",
 				Plan: "team",
 			},
-			setup: func(_ *MockRepository) {
-				// No setup needed - slug generation will fail
+			setup: func(repo *MockRepository) {
+				repo.On("ListUserOrganizations", ctx, userID).Return([]organizations.Organization{}, nil)
 			},
 			wantErr: true,
 			errType: apperrors.ValidationFailed(""),
