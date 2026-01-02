@@ -105,11 +105,70 @@ export function CheckoutClient({ organizationId, plan }: CheckoutClientProps) {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-[600px] items-center justify-center">
-        <div className="text-center">
-          <Loader2 className="mx-auto h-12 w-12 animate-spin text-primary" />
-          <p className="mt-4 text-lg font-medium">Initializing secure checkout...</p>
-          <p className="mt-2 text-sm text-muted-foreground">This will only take a moment</p>
+      <div className="mx-auto w-full max-w-6xl space-y-6 py-8">
+        {/* Header Skeleton */}
+        <div className="flex items-center justify-between">
+          <div className="h-9 w-32 animate-pulse rounded-md bg-muted" />
+          <div className="h-4 w-48 animate-pulse rounded bg-muted" />
+        </div>
+
+        {/* Checkout Form Skeleton */}
+        <div className="w-full space-y-6 rounded-lg border bg-card p-8">
+          {/* Logo/Header */}
+          <div className="flex items-center justify-between border-b pb-6">
+            <div className="h-8 w-24 animate-pulse rounded bg-muted" />
+            <div className="h-6 w-20 animate-pulse rounded bg-muted" />
+          </div>
+
+          {/* Contact Information */}
+          <div className="space-y-3">
+            <div className="h-5 w-32 animate-pulse rounded bg-muted" />
+            <div className="h-10 w-full animate-pulse rounded-md bg-muted" />
+          </div>
+
+          {/* Payment Details */}
+          <div className="space-y-3">
+            <div className="h-5 w-40 animate-pulse rounded bg-muted" />
+            <div className="h-10 w-full animate-pulse rounded-md bg-muted" />
+            <div className="grid grid-cols-2 gap-4">
+              <div className="h-10 animate-pulse rounded-md bg-muted" />
+              <div className="h-10 animate-pulse rounded-md bg-muted" />
+            </div>
+          </div>
+
+          {/* Billing Address */}
+          <div className="space-y-3">
+            <div className="h-5 w-36 animate-pulse rounded bg-muted" />
+            <div className="h-10 w-full animate-pulse rounded-md bg-muted" />
+            <div className="grid grid-cols-2 gap-4">
+              <div className="h-10 animate-pulse rounded-md bg-muted" />
+              <div className="h-10 animate-pulse rounded-md bg-muted" />
+            </div>
+          </div>
+
+          {/* Order Summary */}
+          <div className="space-y-3 rounded-lg bg-muted/50 p-4">
+            <div className="flex justify-between">
+              <div className="h-4 w-24 animate-pulse rounded bg-muted" />
+              <div className="h-4 w-16 animate-pulse rounded bg-muted" />
+            </div>
+            <div className="flex justify-between">
+              <div className="h-4 w-20 animate-pulse rounded bg-muted" />
+              <div className="h-4 w-12 animate-pulse rounded bg-muted" />
+            </div>
+            <div className="flex justify-between border-t pt-3">
+              <div className="h-5 w-16 animate-pulse rounded bg-muted" />
+              <div className="h-5 w-20 animate-pulse rounded bg-muted" />
+            </div>
+          </div>
+
+          {/* Submit Button */}
+          <div className="h-12 w-full animate-pulse rounded-md bg-primary/20" />
+
+          {/* Footer Text */}
+          <div className="flex items-center justify-center gap-2">
+            <div className="h-3 w-48 animate-pulse rounded bg-muted" />
+          </div>
         </div>
       </div>
     );
@@ -117,91 +176,50 @@ export function CheckoutClient({ organizationId, plan }: CheckoutClientProps) {
 
   if (error || !clientSecret) {
     return (
-      <div className="mx-auto max-w-2xl space-y-6">
-        <Alert variant="destructive">
-          <AlertDescription>{error || 'Failed to initialize checkout'}</AlertDescription>
-        </Alert>
-        <div className="flex gap-4">
-          <Button variant="outline" asChild>
-            <Link href="/app/settings/billing">
-              <ArrowLeft className="mr-2 h-4 w-4" />
-              Back to Billing
-            </Link>
-          </Button>
-          <Button
-            onClick={() => {
-              setIsLoading(true);
-              setError(null);
-              window.location.reload();
-            }}
-          >
-            Try Again
-          </Button>
+      <div className="mx-auto flex min-h-[70vh] w-full max-w-2xl items-center justify-center py-8">
+        <div className="w-full space-y-6">
+          <Alert variant="destructive">
+            <AlertDescription>{error || 'Failed to initialize checkout'}</AlertDescription>
+          </Alert>
+          <div className="flex gap-4">
+            <Button variant="outline" asChild>
+              <Link href="/app/settings/billing">
+                <ArrowLeft className="mr-2 h-4 w-4" />
+                Back to Billing
+              </Link>
+            </Button>
+            <Button
+              onClick={() => {
+                setIsLoading(true);
+                setError(null);
+                window.location.reload();
+              }}
+            >
+              Try Again
+            </Button>
+          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="grid gap-8 lg:grid-cols-4">
-      {/* Plan Summary Sidebar */}
-      <div className="lg:col-span-1">
-        <div className="sticky top-8 space-y-6">
-          <div>
-            <Button variant="ghost" size="sm" asChild className="mb-4">
-              <Link href="/app/settings/billing">
-                <ArrowLeft className="mr-2 h-4 w-4" />
-                Back to Billing
-              </Link>
-            </Button>
-            <h1 className="text-2xl font-bold">Complete Your Subscription</h1>
-            <p className="mt-2 text-sm text-muted-foreground">Secure checkout powered by Stripe</p>
-          </div>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>{planDetails.name}</CardTitle>
-              <CardDescription>
-                <span className="text-2xl font-bold text-foreground">{planDetails.price}</span>
-                <span className="text-muted-foreground">/{planDetails.interval}</span>
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-3">
-                <p className="text-sm font-medium">What&apos;s included:</p>
-                <ul className="space-y-2">
-                  {planDetails.features.map((feature, index) => (
-                    <li key={index} className="flex items-start gap-2 text-sm">
-                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-green-600 dark:text-green-500" />
-                      <span>{feature}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-muted bg-muted/50">
-            <CardContent className="pt-6">
-              <div className="space-y-2 text-sm">
-                <p className="font-medium">Secure Payment</p>
-                <p className="text-muted-foreground">
-                  Your payment information is encrypted and secure. We never see or store your card
-                  details.
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+    <div className="mx-auto w-full space-y-6 py-8">
+      {/* Back Button */}
+      <div className="flex items-center justify-between">
+        <Button variant="ghost" size="sm" asChild>
+          <Link href="/app/settings/billing">
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Back to Billing
+          </Link>
+        </Button>
       </div>
 
-      {/* Embedded Checkout Form - Full Desktop Width */}
-      <div className="lg:col-span-3">
-        <div className="w-full min-w-[600px] lg:min-w-0">
-          <EmbeddedCheckoutProvider stripe={stripePromise} options={{ clientSecret }}>
-            <EmbeddedCheckout />
-          </EmbeddedCheckoutProvider>
-        </div>
+      {/* Embedded Checkout Form - Full Width */}
+      <div className="w-full overflow-hidden rounded-lg border bg-card p-8">
+        <EmbeddedCheckoutProvider stripe={stripePromise} options={{ clientSecret }}>
+          <EmbeddedCheckout />
+        </EmbeddedCheckoutProvider>
       </div>
     </div>
   );

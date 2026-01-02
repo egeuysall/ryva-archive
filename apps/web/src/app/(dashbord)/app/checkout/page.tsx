@@ -32,9 +32,5 @@ export default async function CheckoutPage({ searchParams }: CheckoutPageProps) 
     redirect('/app/settings/billing');
   }
 
-  return (
-    <div className="container max-w-4xl py-8">
-      <CheckoutClient organizationId={organizationId} plan={plan} />
-    </div>
-  );
+  return <CheckoutClient organizationId={organizationId} plan={plan} />;
 }

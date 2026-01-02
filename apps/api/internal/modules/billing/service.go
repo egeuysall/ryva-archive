@@ -71,7 +71,7 @@ func (s *Service) CreateCheckoutSession(ctx context.Context, _ uuid.UUID, req Cr
 		},
 		BrandingSettings: &stripe.CheckoutSessionCreateBrandingSettingsParams{
 			DisplayName:     stripe.String("Ryva"),
-			BackgroundColor: stripe.String("#0a0a0a"),
+			BackgroundColor: stripe.String("#131313"),
 			ButtonColor:     stripe.String("#0279B8"),
 			BorderStyle:     stripe.String(stripe.CheckoutSessionBrandingSettingsBorderStyleRounded),
 			FontFamily:      stripe.String("inter"),
