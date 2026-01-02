@@ -174,10 +174,13 @@ func (p *EventProcessorImpl) ProcessSubscriptionCreated(ctx context.Context, sub
 	// Extract organization ID from metadata
 	orgIDStr, ok := subscription.Metadata["organization_id"]
 	if !ok {
-		logger.Warn(ctx, "organization_id not found in subscription metadata, skipping", map[string]any{
+		logData := map[string]any{
 			"subscription_id": subscription.ID,
-			"customer_id":     subscription.Customer.ID,
-		})
+		}
+		if subscription.Customer != nil {
+			logData["customer_id"] = subscription.Customer.ID
+		}
+		logger.Warn(ctx, "organization_id not found in subscription metadata, skipping", logData)
 		return nil
 	}
 
