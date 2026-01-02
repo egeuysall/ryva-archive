@@ -39,6 +39,8 @@
     "@sanity/image-url": "^2.0.2",
     "@sanity/vision": "^5.1.0",
     "@sentry/nextjs": "^10.32.1",
+    "@stripe/react-stripe-js": "^5.4.1",
+    "@stripe/stripe-js": "^8.6.0",
     "@supabase/ssr": "^0.8.0",
     "@supabase/supabase-js": "^2.89.0",
     "@tailwindcss/typography": "^0.5.19",

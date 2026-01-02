@@ -2,7 +2,8 @@ version: '2'
 sql:
   # Waitlist domain - defines common settings as anchor
   - &common-settings
-    schema: 'db/schema'
+    schema:
+      - 'db/schema/waitlist.sql'
     queries: 'db/queries/waitlist'
     engine: 'postgresql'
     gen:
@@ -29,6 +30,9 @@ sql:
 
   # Auth domain (users)
   - <<: *common-settings
+    schema:
+      - 'db/schema/auth.sql'
+      - 'db/schema/organizations.sql'
     queries: 'db/queries/auth'
     gen:
       go:
@@ -45,11 +49,34 @@ sql:
 
   # Organizations domain (organizations, members, invitations)
   - <<: *common-settings
+    schema:
+      - 'db/schema/auth.sql'
+      - 'db/schema/organizations.sql'
     queries: 'db/queries/organizations'
     gen:
       go:
         package: 'organizations'
         out: 'internal/db/organizations'
+        sql_package: 'pgx/v5'
+        emit_json_tags: true
+        emit_prepared_queries: false
+        emit_interface: true
+        emit_exact_table_names: false
+        emit_empty_slices: true
+        emit_enum_valid_method: true
+        emit_all_enum_values: true
+
+  # Billing domain (subscriptions, payment_methods, stripe_events)
+  - <<: *common-settings
+    schema:
+      - 'db/schema/auth.sql'
+      - 'db/schema/organizations.sql'
+      - 'db/schema/billing.sql'
+    queries: 'db/queries/billing'
+    gen:
+      go:
+        package: 'billing'
+        out: 'internal/db/billing'
         sql_package: 'pgx/v5'
         emit_json_tags: true
         emit_prepared_queries: false
