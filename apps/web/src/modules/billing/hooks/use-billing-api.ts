@@ -26,7 +26,8 @@ interface CreateBillingPortalInput {
 }
 
 // Map plan names to Stripe price IDs
-// These should be set via environment variables in production
+// The backend has the authoritative price IDs and will use them
+// Frontend sends the plan name, backend maps to the correct price_id
 const PRICE_IDS = {
   personal: process.env.NEXT_PUBLIC_STRIPE_PRICE_PERSONAL || 'price_personal',
   team: process.env.NEXT_PUBLIC_STRIPE_PRICE_TEAM || 'price_team',
@@ -38,14 +39,14 @@ const PRICE_IDS = {
 export function useCreateCheckoutSession() {
   return useMutation({
     mutationFn: async ({ organizationId, plan }: CreateCheckoutSessionInput) => {
-      const successUrl = `${window.location.origin}/app/settings/organizations?checkout=success`;
-      const cancelUrl = `${window.location.origin}/app/settings/organizations?checkout=cancel`;
+      const successUrl = `${window.location.origin}/app/billing/success`;
+      const cancelUrl = `${window.location.origin}/app/billing/cancel`;
 
       const requestBody: CheckoutSessionRequest = {
-        organizationId,
-        priceId: PRICE_IDS[plan],
-        successUrl,
-        cancelUrl,
+        organization_id: organizationId,
+        price_id: PRICE_IDS[plan],
+        success_url: successUrl,
+        cancel_url: cancelUrl,
       };
 
       const response = await apiClient.post<CheckoutSessionResponse>(
@@ -88,8 +89,8 @@ export function useCreateBillingPortalSession() {
       const returnUrl = `${window.location.origin}/app/settings/organizations`;
 
       const requestBody: BillingPortalRequest = {
-        organizationId,
-        returnUrl,
+        organization_id: organizationId,
+        return_url: returnUrl,
       };
 
       const response = await apiClient.post<BillingPortalResponse>(

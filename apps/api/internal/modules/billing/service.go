@@ -49,19 +49,18 @@ func (s *Service) CreateCheckoutSession(ctx context.Context, _ uuid.UUID, req Cr
 
 	// Create checkout session
 	successURL := req.SuccessURL
-	cancelURL := req.CancelURL
 
 	params := &stripe.CheckoutSessionCreateParams{
 		Customer: stripe.String(customer.ID),
 		Mode:     stripe.String(string(stripe.CheckoutSessionModeSubscription)),
+		UIMode:   stripe.String("embedded"),
 		LineItems: []*stripe.CheckoutSessionCreateLineItemParams{
 			{
 				Price:    stripe.String(req.PriceID),
 				Quantity: stripe.Int64(1),
 			},
 		},
-		SuccessURL: stripe.String(successURL),
-		CancelURL:  stripe.String(cancelURL),
+		ReturnURL: stripe.String(successURL),
 		Metadata: map[string]string{
 			"organization_id": req.OrganizationID,
 		},
@@ -69,6 +68,13 @@ func (s *Service) CreateCheckoutSession(ctx context.Context, _ uuid.UUID, req Cr
 			Metadata: map[string]string{
 				"organization_id": req.OrganizationID,
 			},
+		},
+		BrandingSettings: &stripe.CheckoutSessionCreateBrandingSettingsParams{
+			DisplayName:     stripe.String("Ryva"),
+			BackgroundColor: stripe.String("#0a0a0a"),
+			ButtonColor:     stripe.String("#0279B8"),
+			BorderStyle:     stripe.String(stripe.CheckoutSessionBrandingSettingsBorderStyleRounded),
+			FontFamily:      stripe.String("inter"),
 		},
 	}
 
@@ -87,8 +93,9 @@ func (s *Service) CreateCheckoutSession(ctx context.Context, _ uuid.UUID, req Cr
 	})
 
 	return &CreateCheckoutSessionResponse{
-		SessionID:  session.ID,
-		SessionURL: session.URL,
+		SessionID:    session.ID,
+		SessionURL:   session.URL,
+		ClientSecret: session.ClientSecret,
 	}, nil
 }
 

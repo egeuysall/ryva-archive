@@ -95,6 +95,24 @@ func (p *EventProcessorImpl) ProcessCheckoutSessionCompleted(ctx context.Context
 		"customer_id":     customerID,
 	})
 
+	// Verify organization exists and has required fields for paid plans
+	org, err := p.orgsRepo.GetOrganizationByID(ctx, orgID)
+	if err != nil {
+		logger.Error(ctx, "Failed to get organization", err, map[string]any{
+			"organization_id": orgID.String(),
+		})
+		return fmt.Errorf("failed to get organization: %w", err)
+	}
+
+	// Check if organization has a slug (required for paid plans)
+	if !org.Slug.Valid || org.Slug.String == "" {
+		logger.Error(ctx, "Organization missing slug required for paid plan", nil, map[string]any{
+			"organization_id":   orgID.String(),
+			"organization_name": org.Name,
+		})
+		return fmt.Errorf("organization must have a slug to upgrade to a paid plan")
+	}
+
 	// Start transaction for atomicity
 	tx, err := p.pool.Begin(ctx)
 	if err != nil {
@@ -228,6 +246,24 @@ func (p *EventProcessorImpl) syncExistingSubscriptionStatus(ctx context.Context,
 
 // createNewSubscription creates a new subscription and updates organization plan.
 func (p *EventProcessorImpl) createNewSubscription(ctx context.Context, subscription *stripe.Subscription, orgID uuid.UUID) error {
+	// Verify organization exists and has required fields for paid plans
+	org, err := p.orgsRepo.GetOrganizationByID(ctx, orgID)
+	if err != nil {
+		logger.Error(ctx, "Failed to get organization", err, map[string]any{
+			"organization_id": orgID.String(),
+		})
+		return fmt.Errorf("failed to get organization: %w", err)
+	}
+
+	// Check if organization has a slug (required for paid plans)
+	if !org.Slug.Valid || org.Slug.String == "" {
+		logger.Error(ctx, "Organization missing slug required for paid plan", nil, map[string]any{
+			"organization_id":   orgID.String(),
+			"organization_name": org.Name,
+		})
+		return fmt.Errorf("organization must have a slug to upgrade to a paid plan")
+	}
+
 	// Start transaction
 	tx, err := p.pool.Begin(ctx)
 	if err != nil {
