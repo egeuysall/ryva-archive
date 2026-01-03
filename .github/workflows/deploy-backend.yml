@@ -158,7 +158,7 @@ jobs:
           # Configuration
           IMAGE="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}"
           EXPECTED_TAG="${{ github.sha }}"
-          PREV_IMAGE="ryva-backend:previous"
+
           TARGET_INSTANCES=3
           CANARY_INSTANCES=1
           CPU_LIMIT=80
@@ -238,26 +238,34 @@ jobs:
           rollback() {
             log "Initiating rollback..."
 
-            docker compose -f docker-compose.yml down backend 2>/dev/null || true
-            if docker image inspect "$PREV_IMAGE" >/dev/null 2>&1; then
-              # Extract the full GHCR image reference from previous image
-              PREV_FULL_IMAGE=$(docker inspect "$PREV_IMAGE" --format='{{index .RepoDigests 0}}' 2>/dev/null || docker inspect "$PREV_IMAGE" --format='{{index .RepoTags 0}}')
-              log "Rolling back to previous image: $PREV_FULL_IMAGE"
+            # Get the previous commit SHA from git history
+            PREV_COMMIT=$(git rev-parse HEAD~1 2>/dev/null || echo "")
 
-              # Pull the previous image if it's a GHCR reference
-              if echo "$PREV_FULL_IMAGE" | grep -q "ghcr.io"; then
-                docker pull "$PREV_FULL_IMAGE" || true
-              fi
+            if [ -n "$PREV_COMMIT" ]; then
+              PREV_IMAGE_FULL="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:$PREV_COMMIT"
+              PREV_CADDY_IMAGE="${{ env.REGISTRY }}/${{ github.repository_owner }}/ryva-caddy:$PREV_COMMIT"
+              log "Rolling back to previous commit images:"
+              log "  Backend: $PREV_IMAGE_FULL"
+              log "  Caddy: $PREV_CADDY_IMAGE"
 
-              # Extract SHA tag from the GHCR image
-              PREV_TAG=$(echo "$PREV_FULL_IMAGE" | grep -oP '(?<=:)[^:]+$' || echo "latest")
+              # Stop current backend containers
+              docker compose -f docker-compose.yml down backend 2>/dev/null || true
+
+              # Pull previous images
+              docker pull "$PREV_IMAGE_FULL" 2>/dev/null || log "Warning: Could not pull previous backend image"
+              docker pull "$PREV_CADDY_IMAGE" 2>/dev/null || log "Warning: Could not pull previous caddy image"
+
+              # Update .env.compose with previous commit SHA
               echo "GITHUB_REPOSITORY_OWNER=${{ github.repository_owner }}" > .env.compose
-              echo "IMAGE_TAG=$PREV_TAG" >> .env.compose
-              echo "CADDY_IMAGE_TAG=${{ github.sha }}" >> .env.compose
-              docker compose -f docker-compose.yml --env-file .env.compose up -d --scale backend=$TARGET_INSTANCES --no-build backend
-              log "Rollback complete - previous version restored"
+              echo "IMAGE_TAG=$PREV_COMMIT" >> .env.compose
+              echo "CADDY_IMAGE_TAG=$PREV_COMMIT" >> .env.compose
+
+              # Start previous version
+              docker compose -f docker-compose.yml --env-file .env.compose up -d --scale backend=$TARGET_INSTANCES --no-build backend caddy
+              log "Rollback complete - previous version restored (commit: $PREV_COMMIT)"
             else
-              log "No previous image found for rollback"
+              log "ERROR: Could not determine previous commit for rollback"
+              log "Keeping current state for manual intervention"
             fi
             exit 1
           }
@@ -281,27 +289,6 @@ jobs:
 
           log "Pulling caddy image from registry: $CADDY_IMAGE"
           docker pull "$CADDY_IMAGE" || { log "Failed to pull caddy image"; exit 1; }
-
-          # Tag current image for rollback BEFORE cleanup (save the currently running SHA image)
-          log "Tagging current image for potential rollback..."
-          CURRENT_CONTAINERS=$(docker compose -f docker-compose.yml ps -q backend 2>/dev/null | head -n 1)
-          if [ -n "$CURRENT_CONTAINERS" ]; then
-            # Get the actual image ID (SHA) from the running container
-            CURRENT_IMAGE_ID=$(docker inspect "$CURRENT_CONTAINERS" --format='{{.Image}}' 2>/dev/null || echo "")
-            CURRENT_IMAGE_NAME=$(docker inspect "$CURRENT_CONTAINERS" --format='{{.Config.Image}}' 2>/dev/null || echo "")
-
-            if [ -n "$CURRENT_IMAGE_ID" ]; then
-              # Tag using the image ID (SHA) which is always valid
-              docker tag "$CURRENT_IMAGE_ID" "$PREV_IMAGE" 2>/dev/null || {
-                log "Warning: Could not tag image for rollback, but continuing..."
-              }
-              log "Previous image tagged for rollback: $CURRENT_IMAGE_NAME (ID: $CURRENT_IMAGE_ID)"
-            else
-              log "No valid current image found to tag for rollback"
-            fi
-          else
-            log "No existing containers found - first deployment or all containers down"
-          fi
 
           # Ensure Caddy is running (using pre-pulled image from GHCR)
           log "Ensuring Caddy reverse proxy is running..."
