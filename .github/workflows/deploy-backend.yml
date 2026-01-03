@@ -185,8 +185,9 @@ jobs:
             log "Initiating rollback..."
             docker compose down backend 2>/dev/null || true
             if docker image inspect "$PREV_IMAGE" >/dev/null 2>&1; then
-              docker tag "$PREV_IMAGE" ryva-backend:latest
-              docker compose up -d --scale backend=$TARGET_INSTANCES backend
+              docker tag "$PREV_IMAGE" "ghcr.io/${{ github.repository_owner }}/ryva-backend:latest"
+              export GITHUB_REPOSITORY_OWNER="${{ github.repository_owner }}"
+              docker compose up -d --scale backend=$TARGET_INSTANCES --pull never backend
               log "Rollback complete - previous version restored"
             else
               log "No previous image found for rollback"
@@ -204,16 +205,21 @@ jobs:
 
           # Tag current image for rollback
           log "Tagging current image for potential rollback..."
-          if docker image inspect ryva-backend:latest >/dev/null 2>&1; then
-            docker tag ryva-backend:latest "$PREV_IMAGE"
+          CURRENT_IMAGE="ghcr.io/${{ github.repository_owner }}/ryva-backend:latest"
+          if docker image inspect "$CURRENT_IMAGE" >/dev/null 2>&1; then
+            docker tag "$CURRENT_IMAGE" "$PREV_IMAGE"
             log "Previous image tagged successfully"
           else
             log "No previous image to tag"
           fi
 
-          # Update compose file with new image
-          log "Updating docker-compose.yml with new image..."
-          sed -i.bak "s|image: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:.*|image: $IMAGE|" docker-compose.yml
+          # Tag the pulled image locally to ensure Docker Compose uses it
+          log "Tagging pulled image for Docker Compose..."
+          docker tag "$IMAGE" "ghcr.io/${{ github.repository_owner }}/ryva-backend:latest"
+
+          # Remove any old local tags that might interfere
+          log "Cleaning up old local tags..."
+          docker images --filter=reference='ryva-backend' --format '{{.Repository}}:{{.Tag}}' | grep -v 'previous' | xargs -r docker rmi -f 2>/dev/null || true
 
           # Get list of existing backend containers to remove them one by one
           EXISTING_CONTAINERS=$(docker compose ps -q backend 2>/dev/null || echo "")
@@ -231,8 +237,10 @@ jobs:
             docker rm "$FIRST_CONTAINER" 2>/dev/null || true
           fi
 
-          # Start canary with --force-recreate to guarantee new image
-          docker compose up -d --scale backend=$CANARY_INSTANCES --force-recreate backend
+          # Start canary with --force-recreate and --pull never (we already pulled and tagged)
+          # Set GITHUB_REPOSITORY_OWNER env var for docker-compose.yml
+          export GITHUB_REPOSITORY_OWNER="${{ github.repository_owner }}"
+          docker compose up -d --scale backend=$CANARY_INSTANCES --force-recreate --pull never backend
 
           sleep 5
 
@@ -317,7 +325,8 @@ jobs:
 
             # Scale up with force-recreate to ensure new image
             log "Scaling to $i instances with force-recreate..."
-            docker compose up -d --scale backend=$i --force-recreate backend
+            export GITHUB_REPOSITORY_OWNER="${{ github.repository_owner }}"
+            docker compose up -d --scale backend=$i --force-recreate --pull never backend
 
             sleep 5
 
