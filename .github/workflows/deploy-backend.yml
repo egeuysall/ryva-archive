@@ -185,14 +185,21 @@ jobs:
             log "Initiating rollback..."
             docker compose down backend 2>/dev/null || true
             if docker image inspect "$PREV_IMAGE" >/dev/null 2>&1; then
-              # Extract the SHA tag from the previous image for rollback
-              PREV_TAG=$(docker inspect "$PREV_IMAGE" --format='{{index .RepoTags 0}}' | cut -d':' -f2)
-              log "Rolling back to image tag: $PREV_TAG"
-              echo "GITHUB_REPOSITORY_OWNER=${{ github.repository_owner }}" > .env.compose
-              echo "IMAGE_TAG=$PREV_TAG" >> .env.compose
-              docker compose --env-file .env.compose pull backend
-              docker compose --env-file .env.compose up -d --scale backend=$TARGET_INSTANCES --no-build backend
-              log "Rollback complete - previous version restored"
+              # Get the full image name with registry path
+              PREV_FULL_IMAGE=$(docker inspect "$PREV_IMAGE" --format='{{index .RepoTags 0}}' 2>/dev/null || echo "")
+              if [ -n "$PREV_FULL_IMAGE" ] && echo "$PREV_FULL_IMAGE" | grep -q "ghcr.io"; then
+                # Extract just the SHA from the full GHCR image path
+                PREV_TAG=$(echo "$PREV_FULL_IMAGE" | cut -d':' -f2)
+                log "Rolling back to image: $PREV_FULL_IMAGE (tag: $PREV_TAG)"
+                echo "GITHUB_REPOSITORY_OWNER=${{ github.repository_owner }}" > .env.compose
+                echo "IMAGE_TAG=$PREV_TAG" >> .env.compose
+                # Pull the previous image
+                docker pull "$PREV_FULL_IMAGE" || log "Warning: Could not pull previous image, using cached"
+                docker compose --env-file .env.compose up -d --scale backend=$TARGET_INSTANCES --no-build backend
+                log "Rollback complete - previous version restored"
+              else
+                log "ERROR: Could not extract valid GHCR image from $PREV_IMAGE"
+              fi
             else
               log "No previous image found for rollback"
             fi
@@ -216,16 +223,21 @@ jobs:
           log "Ensuring Caddy reverse proxy is running..."
           docker compose --env-file .env.compose up -d --no-build caddy
 
-          # Tag current image for rollback BEFORE cleanup (save the currently running SHA image)
+          # Tag current image for rollback (save the currently running GHCR image)
           log "Tagging current image for potential rollback..."
           CURRENT_CONTAINERS=$(docker compose ps -q backend 2>/dev/null | head -n 1)
           if [ -n "$CURRENT_CONTAINERS" ]; then
             CURRENT_IMAGE=$(docker inspect "$CURRENT_CONTAINERS" --format='{{.Config.Image}}' 2>/dev/null || echo "")
-            if [ -n "$CURRENT_IMAGE" ] && docker image inspect "$CURRENT_IMAGE" >/dev/null 2>&1; then
-              docker tag "$CURRENT_IMAGE" "$PREV_IMAGE"
-              log "Previous image tagged for rollback: $CURRENT_IMAGE"
+            if [ -n "$CURRENT_IMAGE" ] && echo "$CURRENT_IMAGE" | grep -q "ghcr.io"; then
+              # Only tag if it's a valid GHCR image
+              if docker image inspect "$CURRENT_IMAGE" >/dev/null 2>&1; then
+                docker tag "$CURRENT_IMAGE" "$PREV_IMAGE"
+                log "Previous image tagged for rollback: $CURRENT_IMAGE"
+              else
+                log "Warning: Current image not found locally, skipping rollback tag"
+              fi
             else
-              log "No valid current image found to tag for rollback"
+              log "Warning: Current image is not from GHCR registry: $CURRENT_IMAGE"
             fi
           else
             log "No existing containers found - first deployment or all containers down"
