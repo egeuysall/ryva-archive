@@ -185,8 +185,10 @@ jobs:
             log "Initiating rollback..."
             docker compose down backend 2>/dev/null || true
             if docker image inspect "$PREV_IMAGE" >/dev/null 2>&1; then
-              docker tag "$PREV_IMAGE" "ghcr.io/${{ github.repository_owner }}/ryva-backend:latest"
+              # Extract the SHA tag from the previous image for rollback
+              PREV_TAG=$(docker inspect "$PREV_IMAGE" --format='{{index .RepoTags 0}}' | cut -d':' -f2)
               export GITHUB_REPOSITORY_OWNER="${{ github.repository_owner }}"
+              export IMAGE_TAG="$PREV_TAG"
               docker compose up -d --scale backend=$TARGET_INSTANCES --pull never backend
               log "Rollback complete - previous version restored"
             else
@@ -203,23 +205,20 @@ jobs:
           log "Pulling new image from registry: $IMAGE"
           docker pull "$IMAGE" || { log "Failed to pull image"; exit 1; }
 
-          # Tag current image for rollback
+          # Tag current image for rollback (save the currently running SHA image)
           log "Tagging current image for potential rollback..."
-          CURRENT_IMAGE="ghcr.io/${{ github.repository_owner }}/ryva-backend:latest"
-          if docker image inspect "$CURRENT_IMAGE" >/dev/null 2>&1; then
-            docker tag "$CURRENT_IMAGE" "$PREV_IMAGE"
-            log "Previous image tagged successfully"
+          CURRENT_CONTAINERS=$(docker compose ps -q backend 2>/dev/null | head -n 1)
+          if [ -n "$CURRENT_CONTAINERS" ]; then
+            CURRENT_IMAGE=$(docker inspect "$CURRENT_CONTAINERS" --format='{{.Config.Image}}' 2>/dev/null || echo "")
+            if [ -n "$CURRENT_IMAGE" ] && docker image inspect "$CURRENT_IMAGE" >/dev/null 2>&1; then
+              docker tag "$CURRENT_IMAGE" "$PREV_IMAGE"
+              log "Previous image tagged for rollback: $CURRENT_IMAGE"
+            else
+              log "No valid current image found to tag for rollback"
+            fi
           else
-            log "No previous image to tag"
+            log "No existing containers found - first deployment or all containers down"
           fi
-
-          # Tag the pulled SHA image as :latest for Docker Compose
-          log "Tagging pulled image as :latest for Docker Compose..."
-          docker tag "$IMAGE" "ghcr.io/${{ github.repository_owner }}/ryva-backend:latest"
-
-          # Remove any stale local tags that might interfere
-          log "Cleaning up stale local tags..."
-          docker images --filter=reference='ryva-backend' --format '{{.Repository}}:{{.Tag}}' | grep -v 'previous' | xargs -r docker rmi -f 2>/dev/null || true
 
           # Get list of existing backend containers to remove them one by one
           EXISTING_CONTAINERS=$(docker compose ps -q backend 2>/dev/null || echo "")
@@ -237,9 +236,10 @@ jobs:
             docker rm "$FIRST_CONTAINER" 2>/dev/null || true
           fi
 
-          # Start canary with --force-recreate and --pull never (we already pulled and tagged)
-          # Export GITHUB_REPOSITORY_OWNER env var for docker-compose.yml substitution
+          # Start canary with --force-recreate and --pull never (we already pulled)
+          # Export env vars for docker-compose.yml: use SHA tag directly
           export GITHUB_REPOSITORY_OWNER="${{ github.repository_owner }}"
+          export IMAGE_TAG="${{ github.sha }}"
           docker compose up -d --scale backend=$CANARY_INSTANCES --force-recreate --pull never backend
 
           sleep 5
@@ -326,6 +326,7 @@ jobs:
             # Scale up with force-recreate to ensure new image
             log "Scaling to $i instances with force-recreate..."
             export GITHUB_REPOSITORY_OWNER="${{ github.repository_owner }}"
+            export IMAGE_TAG="${{ github.sha }}"
             docker compose up -d --scale backend=$i --force-recreate --pull never backend
 
             sleep 5
