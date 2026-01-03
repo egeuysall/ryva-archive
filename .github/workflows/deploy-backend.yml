@@ -218,18 +218,7 @@ jobs:
             log "No existing containers found - first deployment or all containers down"
           fi
 
-          # AGGRESSIVE CLEANUP: Remove all backend containers and ALL local ryva-backend images
-          log "Stopping all backend containers..."
-          docker compose down backend 2>/dev/null || true
-
-          log "Removing ALL local ryva-backend images (including cached ones)..."
-          docker images | grep -E "ryva-backend|ryva/backend" | awk '{print $3}' | xargs -r docker rmi -f 2>/dev/null || true
-
-          # Verify cleanup
-          REMAINING=$(docker images | grep -c "ryva-backend" || echo "0")
-          log "Remaining ryva-backend images after cleanup: $REMAINING"
-
-          # Write env vars to .env file BEFORE any docker compose operations
+          # Write env vars to .env file for docker-compose.yml
           log "Writing environment variables to .env.compose file..."
           log "GITHUB_REPOSITORY_OWNER=${{ github.repository_owner }}"
           log "IMAGE_TAG=${{ github.sha }}"
@@ -238,17 +227,13 @@ jobs:
           log "Contents of .env.compose:"
           cat .env.compose
 
-          # Pull new image from registry using docker compose pull (not docker pull)
+          # Pull new image from registry using direct docker pull
           log "Pulling new image from registry: $IMAGE"
-          docker compose --env-file .env.compose pull backend || { log "Failed to pull image"; exit 1; }
+          docker pull "$IMAGE" || { log "Failed to pull image"; exit 1; }
 
-          # Verify the pulled image
-          log "Verifying pulled image..."
-          docker images | grep "${{ github.sha }}"
-
-          # Get list of existing backend containers to remove them one by one
+          # Get list of existing backend containers
           EXISTING_CONTAINERS=$(docker compose ps -q backend 2>/dev/null || echo "")
-          EXISTING_COUNT=$(echo "$EXISTING_CONTAINERS" | wc -l | tr -d ' \n')
+          EXISTING_COUNT=$(echo "$EXISTING_CONTAINERS" | grep -c . || echo "0")
           log "Found $EXISTING_COUNT existing backend containers"
 
           # Start canary deployment with force-recreate
