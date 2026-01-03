@@ -281,9 +281,9 @@ jobs:
           log "Contents of .env.compose:"
           cat .env.compose
 
-          # STOP ALL BACKEND CONTAINERS FIRST (before pulling/cleanup to avoid race conditions)
-          log "Stopping all backend containers before image update..."
-          docker compose -f docker-compose.yml down backend 2>/dev/null || true
+          # STOP ALL SERVICES (including Caddy) to prevent depends_on interference during image operations
+          log "Stopping all services (backend + Caddy) before image update..."
+          docker compose -f docker-compose.yml down 2>/dev/null || true
 
           # Pull both backend and caddy images from GHCR
           CADDY_IMAGE="${{ env.REGISTRY }}/${{ github.repository_owner }}/ryva-caddy:${{ github.sha }}"
