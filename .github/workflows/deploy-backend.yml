@@ -183,6 +183,13 @@ jobs:
           # Rollback function
           rollback() {
             log "Initiating rollback..."
+
+            # Restore Dockerfile before exiting
+            if [ -f "apps/api/Dockerfile.disabled" ]; then
+              mv apps/api/Dockerfile.disabled apps/api/Dockerfile
+              log "Dockerfile restored during rollback"
+            fi
+
             docker compose down backend 2>/dev/null || true
             if docker image inspect "$PREV_IMAGE" >/dev/null 2>&1; then
               # Extract the SHA tag from the previous image for rollback
@@ -198,6 +205,13 @@ jobs:
             fi
             exit 1
           }
+
+          # CRITICAL: Rename Dockerfile to prevent BuildKit from building during compose up
+          log "Temporarily renaming Dockerfile to prevent auto-building..."
+          if [ -f "apps/api/Dockerfile" ]; then
+            mv apps/api/Dockerfile apps/api/Dockerfile.disabled
+            log "Dockerfile renamed to Dockerfile.disabled"
+          fi
 
           # Write env vars to .env file for docker-compose.yml FIRST
           log "Writing environment variables to .env.compose file..."
@@ -431,8 +445,15 @@ jobs:
 
           # Cleanup old images
           log "Cleaning up old images..."
-          docker image prune -f --filter "label=org.opencontainers.image.source=${{ github.repository }}" --filter "until=24h"
+          docker image prune -f --filter "label=org.opencontainers.image.source=egeuysall/ryva" --filter "until=24h"
           docker system prune -f --volumes=false
+
+          # Restore Dockerfile
+          log "Restoring Dockerfile..."
+          if [ -f "apps/api/Dockerfile.disabled" ]; then
+            mv apps/api/Dockerfile.disabled apps/api/Dockerfile
+            log "Dockerfile restored"
+          fi
 
           log "Deployment completed successfully"
           ENDSSH
