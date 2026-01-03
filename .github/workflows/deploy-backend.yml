@@ -115,6 +115,7 @@ jobs:
 
           # Configuration
           IMAGE="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}"
+          EXPECTED_TAG="${{ github.sha }}"
           PREV_IMAGE="ryva-backend:previous"
           TARGET_INSTANCES=3
           CANARY_INSTANCES=1
@@ -135,13 +136,58 @@ jobs:
           log "Logging in to GitHub Container Registry..."
           echo "${{ secrets.GHCR_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin || { log "Failed to login to GHCR"; exit 1; }
 
+          # Image verification function - HARD ASSERTION
+          verify_image_tags() {
+            local expected_count=$1
+            log "Verifying all containers are running expected image tag: $EXPECTED_TAG"
+
+            local containers=$(docker compose ps -q backend 2>/dev/null || echo "")
+            if [ -z "$containers" ]; then
+              log "ERROR: No backend containers found"
+              return 1
+            fi
+
+            local container_count=$(echo "$containers" | wc -l | tr -d ' ')
+            if [ "$container_count" -ne "$expected_count" ]; then
+              log "ERROR: Expected $expected_count containers, found $container_count"
+              return 1
+            fi
+
+            local mismatched=0
+            for container in $containers; do
+              local image=$(docker inspect "$container" --format='{{.Config.Image}}' 2>/dev/null || echo "")
+              log "Container $container is using image: $image"
+
+              if ! echo "$image" | grep -q "$EXPECTED_TAG"; then
+                log "ERROR: Container $container is NOT using expected tag $EXPECTED_TAG"
+                log "ERROR: Found image: $image"
+                mismatched=$((mismatched + 1))
+              fi
+            done
+
+            if [ "$mismatched" -gt 0 ]; then
+              log "ERROR: $mismatched container(s) are running incorrect image versions"
+              log "All running containers:"
+              docker compose ps backend
+              log "Image details:"
+              for container in $containers; do
+                docker inspect "$container" --format='{{.Name}}: {{.Config.Image}}' || true
+              done
+              return 1
+            fi
+
+            log "SUCCESS: All $container_count containers verified running image with tag $EXPECTED_TAG"
+            return 0
+          }
+
           # Rollback function
           rollback() {
             log "Initiating rollback..."
             docker compose down backend 2>/dev/null || true
             if docker image inspect "$PREV_IMAGE" >/dev/null 2>&1; then
-              docker tag "$PREV_IMAGE" ryva-backend:latest
-              docker compose up -d --scale backend=$TARGET_INSTANCES backend
+              docker tag "$PREV_IMAGE" "ghcr.io/${{ github.repository_owner }}/ryva-backend:latest"
+              export GITHUB_REPOSITORY_OWNER="${{ github.repository_owner }}"
+              docker compose up -d --scale backend=$TARGET_INSTANCES --pull never backend
               log "Rollback complete - previous version restored"
             else
               log "No previous image found for rollback"
@@ -159,22 +205,51 @@ jobs:
 
           # Tag current image for rollback
           log "Tagging current image for potential rollback..."
-          if docker image inspect ryva-backend:latest >/dev/null 2>&1; then
-            docker tag ryva-backend:latest "$PREV_IMAGE"
+          CURRENT_IMAGE="ghcr.io/${{ github.repository_owner }}/ryva-backend:latest"
+          if docker image inspect "$CURRENT_IMAGE" >/dev/null 2>&1; then
+            docker tag "$CURRENT_IMAGE" "$PREV_IMAGE"
             log "Previous image tagged successfully"
           else
             log "No previous image to tag"
           fi
 
-          # Update compose file with new image
-          log "Updating docker-compose.yml with new image..."
-          sed -i.bak "s|image: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:.*|image: $IMAGE|" docker-compose.yml
+          # Tag the pulled image locally to ensure Docker Compose uses it
+          log "Tagging pulled image for Docker Compose..."
+          docker tag "$IMAGE" "ghcr.io/${{ github.repository_owner }}/ryva-backend:latest"
 
-          # Start canary deployment
-          log "Starting canary deployment (${CANARY_INSTANCES} instance)..."
-          docker compose up -d --scale backend=$CANARY_INSTANCES --no-recreate backend
+          # Remove any old local tags that might interfere
+          log "Cleaning up old local tags..."
+          docker images --filter=reference='ryva-backend' --format '{{.Repository}}:{{.Tag}}' | grep -v 'previous' | xargs -r docker rmi -f 2>/dev/null || true
+
+          # Get list of existing backend containers to remove them one by one
+          EXISTING_CONTAINERS=$(docker compose ps -q backend 2>/dev/null || echo "")
+          EXISTING_COUNT=$(echo "$EXISTING_CONTAINERS" | grep -c . || echo "0")
+          log "Found $EXISTING_COUNT existing backend containers"
+
+          # Start canary deployment with force-recreate
+          log "Starting canary deployment (${CANARY_INSTANCES} instance) with FORCE RECREATE..."
+
+          # If we have existing containers, stop one to maintain service
+          if [ "$EXISTING_COUNT" -gt 0 ]; then
+            FIRST_CONTAINER=$(echo "$EXISTING_CONTAINERS" | head -n 1)
+            log "Stopping first old container: $FIRST_CONTAINER"
+            docker stop "$FIRST_CONTAINER" 2>/dev/null || true
+            docker rm "$FIRST_CONTAINER" 2>/dev/null || true
+          fi
+
+          # Start canary with --force-recreate and --pull never (we already pulled and tagged)
+          # Set GITHUB_REPOSITORY_OWNER env var for docker-compose.yml
+          export GITHUB_REPOSITORY_OWNER="${{ github.repository_owner }}"
+          docker compose up -d --scale backend=$CANARY_INSTANCES --force-recreate --pull never backend
 
           sleep 5
+
+          # VERIFY CANARY IMAGE TAG - HARD ASSERTION
+          log "Verifying canary container is using correct image..."
+          if ! verify_image_tags $CANARY_INSTANCES; then
+            log "FATAL: Canary image verification failed"
+            rollback
+          fi
 
           # Wait for canary health
           log "Checking canary instance health..."
@@ -230,13 +305,36 @@ jobs:
 
           # Rolling deployment to target instances
           log "Starting rolling deployment to $TARGET_INSTANCES instances..."
-          CURRENT=$CANARY_INSTANCES
 
           for i in $(seq $((CANARY_INSTANCES + 1)) $TARGET_INSTANCES); do
-            log "Scaling to $i instances..."
-            docker compose up -d --scale backend=$i --no-recreate backend
+            log "Rolling to instance $i of $TARGET_INSTANCES..."
+
+            # Remove one old container if any exist
+            OLD_CONTAINERS=$(docker ps --filter "label=com.docker.compose.service=backend" --format "{{.ID}}" 2>/dev/null || echo "")
+            for old_container in $OLD_CONTAINERS; do
+              # Check if this container is running old image
+              CONTAINER_IMAGE=$(docker inspect "$old_container" --format='{{.Config.Image}}' 2>/dev/null || echo "")
+              if ! echo "$CONTAINER_IMAGE" | grep -q "$EXPECTED_TAG"; then
+                log "Removing old container $old_container (image: $CONTAINER_IMAGE)"
+                docker stop "$old_container" 2>/dev/null || true
+                docker rm "$old_container" 2>/dev/null || true
+                break
+              fi
+            done
+
+            # Scale up with force-recreate to ensure new image
+            log "Scaling to $i instances with force-recreate..."
+            export GITHUB_REPOSITORY_OWNER="${{ github.repository_owner }}"
+            docker compose up -d --scale backend=$i --force-recreate --pull never backend
 
             sleep 5
+
+            # VERIFY ALL CONTAINERS ARE RUNNING CORRECT IMAGE - HARD ASSERTION
+            log "Verifying all $i containers are using correct image..."
+            if ! verify_image_tags $i; then
+              log "FATAL: Image verification failed during rolling deployment at scale $i"
+              rollback
+            fi
 
             # Wait for new instance health
             for j in $(seq 1 $HEALTH_CHECK_RETRIES); do
@@ -278,8 +376,6 @@ jobs:
             if [ "$ALL_HEALTHY" = false ]; then
               rollback
             fi
-
-            CURRENT=$i
           done
 
           # Final validation
@@ -292,16 +388,29 @@ jobs:
             rollback
           fi
 
-          log "Deployment successful - all $TARGET_INSTANCES instances healthy"
+          # FINAL IMAGE VERIFICATION - HARD ASSERTION
+          log "Running final image verification for all $TARGET_INSTANCES instances..."
+          if ! verify_image_tags $TARGET_INSTANCES; then
+            log "FATAL: Final image verification failed"
+            rollback
+          fi
+
+          log "Deployment successful - all $TARGET_INSTANCES instances healthy and verified"
 
           # Display deployment summary
           log "==================================="
           log "Deployment Summary"
           log "==================================="
+          log "Expected image tag: $EXPECTED_TAG"
           log "Running instances: $TARGET_INSTANCES"
           log "Healthy instances: $FINAL_HEALTHY"
           log ""
           docker compose ps backend
+          log ""
+          log "Image verification:"
+          for container in $(docker compose ps -q backend); do
+            docker inspect "$container" --format='{{.Name}}: {{.Config.Image}}' || true
+          done
           log ""
           log "Resource usage:"
           docker stats --no-stream --format "table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}" $(docker compose ps backend -q)
