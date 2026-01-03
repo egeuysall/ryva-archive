@@ -281,6 +281,10 @@ jobs:
           log "Contents of .env.compose:"
           cat .env.compose
 
+          # STOP ALL BACKEND CONTAINERS FIRST (before pulling/cleanup to avoid race conditions)
+          log "Stopping all backend containers before image update..."
+          docker compose -f docker-compose.yml down backend 2>/dev/null || true
+
           # Pull both backend and caddy images from GHCR
           CADDY_IMAGE="${{ env.REGISTRY }}/${{ github.repository_owner }}/ryva-caddy:${{ github.sha }}"
 
@@ -300,21 +304,8 @@ jobs:
           log "Ensuring Caddy reverse proxy is running..."
           docker compose -f docker-compose.yml --env-file .env.compose up -d --no-build caddy
 
-          # Get list of existing backend containers
-          EXISTING_CONTAINERS=$(docker compose -f docker-compose.yml ps -q backend 2>/dev/null || echo "")
-          EXISTING_COUNT=$(echo "$EXISTING_CONTAINERS" | grep -c . || echo "0")
-          log "Found $EXISTING_COUNT existing backend containers"
-
-          # Start canary deployment with force-recreate
+          # Start canary deployment with force-recreate (all containers already stopped)
           log "Starting canary deployment (${CANARY_INSTANCES} instance) with FORCE RECREATE..."
-
-          # If we have existing containers, stop one to maintain service
-          if [ "$EXISTING_COUNT" -gt 0 ]; then
-            FIRST_CONTAINER=$(echo "$EXISTING_CONTAINERS" | head -n 1)
-            log "Stopping first old container: $FIRST_CONTAINER"
-            docker stop "$FIRST_CONTAINER" 2>/dev/null || true
-            docker rm "$FIRST_CONTAINER" 2>/dev/null || true
-          fi
 
           # Start canary with --force-recreate to use the already-pulled GHCR image
           docker compose -f docker-compose.yml --env-file .env.compose up -d --scale backend=$CANARY_INSTANCES --force-recreate --no-build backend
