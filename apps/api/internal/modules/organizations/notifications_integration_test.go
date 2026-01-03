@@ -11,11 +11,16 @@ import (
 	"github.com/egeuysall/ryva/internal/shared/email"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // TestEmailNotificationFlow tests the complete email notification flow with user preferences
 func TestEmailNotificationFlow(t *testing.T) {
 	ctx := context.Background()
+
+	// Create a template renderer for tests
+	renderer, err := email.NewTemplateRenderer("http://localhost:3000")
+	require.NoError(t, err, "Failed to create template renderer")
 
 	t.Run("invitation email respects user preferences for existing users", func(t *testing.T) {
 		mockNotif := &MockNotificationService{}
@@ -31,8 +36,9 @@ func TestEmailNotificationFlow(t *testing.T) {
 		}
 
 		svc := &Service{
-			notificationSvc: mockNotif,
-			authQueries:     mockAuth,
+			notificationSvc:  mockNotif,
+			authQueries:      mockAuth,
+			templateRenderer: renderer,
 		}
 
 		invitationID := uuid.New()
@@ -54,8 +60,9 @@ func TestEmailNotificationFlow(t *testing.T) {
 		}
 
 		svc := &Service{
-			notificationSvc: mockNotif,
-			authQueries:     mockAuth,
+			notificationSvc:  mockNotif,
+			authQueries:      mockAuth,
+			templateRenderer: renderer,
 		}
 
 		invitationID := uuid.New()
@@ -86,8 +93,9 @@ func TestEmailNotificationFlow(t *testing.T) {
 		}
 
 		svc := &Service{
-			notificationSvc: mockNotif,
-			authQueries:     mockAuth,
+			notificationSvc:  mockNotif,
+			authQueries:      mockAuth,
+			templateRenderer: renderer,
 		}
 
 		ownerID := uuid.New()
@@ -110,8 +118,9 @@ func TestEmailNotificationFlow(t *testing.T) {
 		}
 
 		svc := &Service{
-			notificationSvc: mockNotif,
-			authQueries:     mockAuth,
+			notificationSvc:  mockNotif,
+			authQueries:      mockAuth,
+			templateRenderer: renderer,
 		}
 
 		ownerID := uuid.New()
@@ -133,8 +142,9 @@ func TestEmailNotificationFlow(t *testing.T) {
 		}
 
 		svc := &Service{
-			notificationSvc: mockNotif,
-			authQueries:     mockAuth,
+			notificationSvc:  mockNotif,
+			authQueries:      mockAuth,
+			templateRenderer: renderer,
 		}
 
 		ownerID := uuid.New()
@@ -157,8 +167,9 @@ func TestEmailNotificationFlow(t *testing.T) {
 		}
 
 		svc := &Service{
-			notificationSvc: mockNotif,
-			authQueries:     mockAuth,
+			notificationSvc:  mockNotif,
+			authQueries:      mockAuth,
+			templateRenderer: renderer,
 		}
 
 		ownerID := uuid.New()
@@ -183,8 +194,9 @@ func TestEmailNotificationFlow(t *testing.T) {
 		}
 
 		svc := &Service{
-			notificationSvc: mockNotif,
-			authQueries:     mockAuth,
+			notificationSvc:  mockNotif,
+			authQueries:      mockAuth,
+			templateRenderer: renderer,
 		}
 
 		ownerID := uuid.New()
@@ -211,8 +223,9 @@ func TestEmailNotificationFlow(t *testing.T) {
 		}
 
 		svc := &Service{
-			notificationSvc: mockNotif,
-			authQueries:     mockAuth,
+			notificationSvc:  mockNotif,
+			authQueries:      mockAuth,
+			templateRenderer: renderer,
 		}
 
 		invitationID := uuid.New()
@@ -276,7 +289,8 @@ func TestEmailNotificationFlow(t *testing.T) {
 		for _, tt := range tests {
 			t.Run(tt.name, func(t *testing.T) {
 				svc := &Service{
-					authQueries: tt.mockAuth,
+					authQueries:      tt.mockAuth,
+					templateRenderer: renderer,
 				}
 
 				userID := uuid.New()
