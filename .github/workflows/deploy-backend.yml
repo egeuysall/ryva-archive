@@ -190,7 +190,7 @@ jobs:
               log "Rolling back to image tag: $PREV_TAG"
               echo "GITHUB_REPOSITORY_OWNER=${{ github.repository_owner }}" > .env.compose
               echo "IMAGE_TAG=$PREV_TAG" >> .env.compose
-              docker compose --env-file .env.compose up -d --scale backend=$TARGET_INSTANCES --pull never backend
+              docker compose --env-file .env.compose up -d --scale backend=$TARGET_INSTANCES --pull always backend
               log "Rollback complete - previous version restored"
             else
               log "No previous image found for rollback"
@@ -205,6 +205,11 @@ jobs:
           # Pull new image
           log "Pulling new image from registry: $IMAGE"
           docker pull "$IMAGE" || { log "Failed to pull image"; exit 1; }
+
+          # Remove any local 'ryva-backend' images without full path to prevent cache conflicts
+          log "Removing local ryva-backend images to prevent cache conflicts..."
+          docker images --format "{{.Repository}}:{{.Tag}}" | grep -E "^ryva-backend:" | xargs -r docker rmi -f 2>/dev/null || true
+          docker images --format "{{.Repository}}:{{.Tag}}" | grep -E "^ryva-backend$" | xargs -r docker rmi -f 2>/dev/null || true
 
           # Tag current image for rollback (save the currently running SHA image)
           log "Tagging current image for potential rollback..."
@@ -246,7 +251,7 @@ jobs:
           echo "IMAGE_TAG=${{ github.sha }}" >> .env.compose
           log "Contents of .env.compose:"
           cat .env.compose
-          docker compose --env-file .env.compose up -d --scale backend=$CANARY_INSTANCES --force-recreate --pull never backend
+          docker compose --env-file .env.compose up -d --scale backend=$CANARY_INSTANCES --force-recreate --pull always backend
 
           sleep 5
 
@@ -333,7 +338,7 @@ jobs:
             log "Scaling to $i instances with force-recreate..."
             echo "GITHUB_REPOSITORY_OWNER=${{ github.repository_owner }}" > .env.compose
             echo "IMAGE_TAG=${{ github.sha }}" >> .env.compose
-            docker compose --env-file .env.compose up -d --scale backend=$i --force-recreate --pull never backend
+            docker compose --env-file .env.compose up -d --scale backend=$i --force-recreate --pull always backend
 
             sleep 5
 
