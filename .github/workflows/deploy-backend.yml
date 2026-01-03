@@ -199,9 +199,22 @@ jobs:
             exit 1
           }
 
-          # Ensure Caddy is running
+          # Write env vars to .env file for docker-compose.yml FIRST
+          log "Writing environment variables to .env.compose file..."
+          log "GITHUB_REPOSITORY_OWNER=${{ github.repository_owner }}"
+          log "IMAGE_TAG=${{ github.sha }}"
+          echo "GITHUB_REPOSITORY_OWNER=${{ github.repository_owner }}" > .env.compose
+          echo "IMAGE_TAG=${{ github.sha }}" >> .env.compose
+          log "Contents of .env.compose:"
+          cat .env.compose
+
+          # Pull new image from registry using direct docker pull
+          log "Pulling new image from registry: $IMAGE"
+          docker pull "$IMAGE" || { log "Failed to pull image"; exit 1; }
+
+          # Ensure Caddy is running (use --no-build to prevent building backend)
           log "Ensuring Caddy reverse proxy is running..."
-          docker compose up -d caddy
+          docker compose --env-file .env.compose up -d --no-build caddy
 
           # Tag current image for rollback BEFORE cleanup (save the currently running SHA image)
           log "Tagging current image for potential rollback..."
@@ -217,19 +230,6 @@ jobs:
           else
             log "No existing containers found - first deployment or all containers down"
           fi
-
-          # Write env vars to .env file for docker-compose.yml
-          log "Writing environment variables to .env.compose file..."
-          log "GITHUB_REPOSITORY_OWNER=${{ github.repository_owner }}"
-          log "IMAGE_TAG=${{ github.sha }}"
-          echo "GITHUB_REPOSITORY_OWNER=${{ github.repository_owner }}" > .env.compose
-          echo "IMAGE_TAG=${{ github.sha }}" >> .env.compose
-          log "Contents of .env.compose:"
-          cat .env.compose
-
-          # Pull new image from registry using direct docker pull
-          log "Pulling new image from registry: $IMAGE"
-          docker pull "$IMAGE" || { log "Failed to pull image"; exit 1; }
 
           # Get list of existing backend containers
           EXISTING_CONTAINERS=$(docker compose ps -q backend 2>/dev/null || echo "")

@@ -1,6 +1,9 @@
 services:
   backend:
     image: ghcr.io/${GITHUB_REPOSITORY_OWNER}/ryva-backend:${IMAGE_TAG}
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile
     restart: always
 
     env_file:
