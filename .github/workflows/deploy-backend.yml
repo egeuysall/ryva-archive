@@ -190,7 +190,8 @@ jobs:
               log "Rolling back to image tag: $PREV_TAG"
               echo "GITHUB_REPOSITORY_OWNER=${{ github.repository_owner }}" > .env.compose
               echo "IMAGE_TAG=$PREV_TAG" >> .env.compose
-              docker compose --env-file .env.compose up -d --scale backend=$TARGET_INSTANCES --pull always backend
+              docker compose --env-file .env.compose pull backend
+              docker compose --env-file .env.compose up -d --scale backend=$TARGET_INSTANCES --no-build backend
               log "Rollback complete - previous version restored"
             else
               log "No previous image found for rollback"
@@ -228,13 +229,26 @@ jobs:
           REMAINING=$(docker images | grep -c "ryva-backend" || echo "0")
           log "Remaining ryva-backend images after cleanup: $REMAINING"
 
-          # Pull new image from registry
+          # Write env vars to .env file BEFORE any docker compose operations
+          log "Writing environment variables to .env.compose file..."
+          log "GITHUB_REPOSITORY_OWNER=${{ github.repository_owner }}"
+          log "IMAGE_TAG=${{ github.sha }}"
+          echo "GITHUB_REPOSITORY_OWNER=${{ github.repository_owner }}" > .env.compose
+          echo "IMAGE_TAG=${{ github.sha }}" >> .env.compose
+          log "Contents of .env.compose:"
+          cat .env.compose
+
+          # Pull new image from registry using docker compose pull (not docker pull)
           log "Pulling new image from registry: $IMAGE"
-          docker pull "$IMAGE" || { log "Failed to pull image"; exit 1; }
+          docker compose --env-file .env.compose pull backend || { log "Failed to pull image"; exit 1; }
+
+          # Verify the pulled image
+          log "Verifying pulled image..."
+          docker images | grep "${{ github.sha }}"
 
           # Get list of existing backend containers to remove them one by one
           EXISTING_CONTAINERS=$(docker compose ps -q backend 2>/dev/null || echo "")
-          EXISTING_COUNT=$(echo "$EXISTING_CONTAINERS" | grep -c . || echo "0")
+          EXISTING_COUNT=$(echo "$EXISTING_CONTAINERS" | wc -l | tr -d ' \n')
           log "Found $EXISTING_COUNT existing backend containers"
 
           # Start canary deployment with force-recreate
@@ -248,16 +262,8 @@ jobs:
             docker rm "$FIRST_CONTAINER" 2>/dev/null || true
           fi
 
-          # Start canary with --force-recreate and --pull never (we already pulled)
-          # Write env vars to .env file for docker-compose.yml
-          log "Writing environment variables to .env.compose file..."
-          log "GITHUB_REPOSITORY_OWNER=${{ github.repository_owner }}"
-          log "IMAGE_TAG=${{ github.sha }}"
-          echo "GITHUB_REPOSITORY_OWNER=${{ github.repository_owner }}" > .env.compose
-          echo "IMAGE_TAG=${{ github.sha }}" >> .env.compose
-          log "Contents of .env.compose:"
-          cat .env.compose
-          docker compose --env-file .env.compose up -d --scale backend=$CANARY_INSTANCES --force-recreate --pull always backend
+          # Start canary with --force-recreate and --no-build to prevent any building
+          docker compose --env-file .env.compose up -d --scale backend=$CANARY_INSTANCES --force-recreate --no-build backend
 
           sleep 5
 
@@ -340,11 +346,9 @@ jobs:
               fi
             done
 
-            # Scale up with force-recreate to ensure new image
+            # Scale up with force-recreate to ensure new image (env already written earlier)
             log "Scaling to $i instances with force-recreate..."
-            echo "GITHUB_REPOSITORY_OWNER=${{ github.repository_owner }}" > .env.compose
-            echo "IMAGE_TAG=${{ github.sha }}" >> .env.compose
-            docker compose --env-file .env.compose up -d --scale backend=$i --force-recreate --pull always backend
+            docker compose --env-file .env.compose up -d --scale backend=$i --force-recreate --no-build backend
 
             sleep 5
 
