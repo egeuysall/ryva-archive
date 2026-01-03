@@ -301,8 +301,9 @@ jobs:
           log "Local image cleanup complete"
 
           # Ensure Caddy is running (using pre-pulled image from GHCR)
+          # Use --no-deps to prevent automatic backend container creation due to depends_on
           log "Ensuring Caddy reverse proxy is running..."
-          docker compose -f docker-compose.yml --env-file .env.compose up -d --no-build caddy
+          docker compose -f docker-compose.yml --env-file .env.compose up -d --no-build --no-deps caddy
 
           # Start canary deployment with force-recreate (all containers already stopped)
           log "Starting canary deployment (${CANARY_INSTANCES} instance) with FORCE RECREATE..."
