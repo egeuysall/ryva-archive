@@ -191,7 +191,7 @@ jobs:
               echo "GITHUB_REPOSITORY_OWNER=${{ github.repository_owner }}" > .env.compose
               echo "IMAGE_TAG=$PREV_TAG" >> .env.compose
               docker compose --env-file .env.compose pull backend
-              docker compose --env-file .env.compose up -d --scale backend=$TARGET_INSTANCES --no-build backend
+              docker compose --env-file .env.compose up -d --scale backend=$TARGET_INSTANCES --pull never backend
               log "Rollback complete - previous version restored"
             else
               log "No previous image found for rollback"
@@ -212,9 +212,9 @@ jobs:
           log "Pulling new image from registry: $IMAGE"
           docker pull "$IMAGE" || { log "Failed to pull image"; exit 1; }
 
-          # Ensure Caddy is running (use --no-build to prevent building backend)
+          # Ensure Caddy is running (use --pull never to force using already-pulled images)
           log "Ensuring Caddy reverse proxy is running..."
-          docker compose --env-file .env.compose up -d --no-build caddy
+          docker compose --env-file .env.compose up -d --pull never caddy
 
           # Tag current image for rollback BEFORE cleanup (save the currently running SHA image)
           log "Tagging current image for potential rollback..."
@@ -247,8 +247,8 @@ jobs:
             docker rm "$FIRST_CONTAINER" 2>/dev/null || true
           fi
 
-          # Start canary with --force-recreate and --no-build to prevent any building
-          docker compose --env-file .env.compose up -d --scale backend=$CANARY_INSTANCES --force-recreate --no-build backend
+          # Start canary with --force-recreate and --pull never to use the already-pulled GHCR image
+          docker compose --env-file .env.compose up -d --scale backend=$CANARY_INSTANCES --force-recreate --pull never backend
 
           sleep 5
 
@@ -333,7 +333,7 @@ jobs:
 
             # Scale up with force-recreate to ensure new image (env already written earlier)
             log "Scaling to $i instances with force-recreate..."
-            docker compose --env-file .env.compose up -d --scale backend=$i --force-recreate --no-build backend
+            docker compose --env-file .env.compose up -d --scale backend=$i --force-recreate --pull never backend
 
             sleep 5
 
