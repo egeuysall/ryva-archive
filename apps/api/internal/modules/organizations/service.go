@@ -8,13 +8,27 @@ import (
 	"strings"
 	"time"
 
+	dbauth "github.com/egeuysall/ryva/internal/db/auth"
 	"github.com/egeuysall/ryva/internal/db/organizations"
 	"github.com/egeuysall/ryva/internal/shared/apperrors"
+	"github.com/egeuysall/ryva/internal/shared/email"
 	"github.com/egeuysall/ryva/internal/shared/logger"
 	"github.com/egeuysall/ryva/internal/shared/stringutil"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
+
+// AuthQueries defines the interface for auth-related database operations
+type AuthQueries interface {
+	GetUserByEmail(ctx context.Context, email string) (dbauth.User, error)
+	GetUserByID(ctx context.Context, id pgtype.UUID) (dbauth.User, error)
+	GetUserPreferences(ctx context.Context, userID pgtype.UUID) ([]byte, error)
+}
+
+// NotificationService defines the interface for sending notifications
+type NotificationService interface {
+	SendNotification(ctx context.Context, req email.NotificationRequest) error
+}
 
 const (
 	planFree       = "free"
@@ -26,13 +40,17 @@ const (
 
 // Service handles organization business logic
 type Service struct {
-	repo Repository
+	repo            Repository
+	authQueries     AuthQueries
+	notificationSvc NotificationService
 }
 
 // NewService creates a new organization service
-func NewService(repo Repository) *Service {
+func NewService(repo Repository, authQueries AuthQueries, notificationSvc NotificationService) *Service {
 	return &Service{
-		repo: repo,
+		repo:            repo,
+		authQueries:     authQueries,
+		notificationSvc: notificationSvc,
 	}
 }
 
@@ -378,6 +396,9 @@ func (s *Service) DeleteOrganization(ctx context.Context, userID, orgID uuid.UUI
 		return apperrors.Forbidden("Only organization owners can delete organizations")
 	}
 
+	// Get organization details before deletion
+	org, orgErr := s.repo.GetOrganizationByID(ctx, orgID)
+
 	err = s.repo.SoftDeleteOrganization(ctx, orgID)
 	if err != nil {
 		logger.Error(ctx, "Failed to delete organization", err, map[string]any{
@@ -391,6 +412,20 @@ func (s *Service) DeleteOrganization(ctx context.Context, userID, orgID uuid.UUI
 		"organization_id": orgID.String(),
 		"user_id":         userID.String(),
 	})
+
+	// Send confirmation email to owner (only if dependencies are available)
+	if orgErr == nil && s.authQueries != nil && s.notificationSvc != nil {
+		ownerUUID := pgtype.UUID{Bytes: userID, Valid: true}
+		owner, ownerErr := s.authQueries.GetUserByID(ctx, ownerUUID)
+		if ownerErr == nil && owner.Email != "" {
+			go s.sendOrganizationDeletedEmail(
+				context.Background(),
+				userID,
+				owner.Email,
+				org.Name,
+			)
+		}
+	}
 
 	return nil
 }
@@ -497,7 +532,10 @@ func (s *Service) InviteMember(ctx context.Context, userID, orgID uuid.UUID, req
 		"invited_by":      userID.String(),
 	})
 
-	// TODO: Send invitation email notification
+	// Get organization details for email
+	// Send invitation email if services are available
+	invitationID := uuid.UUID(invitation.ID.Bytes)
+	s.sendInvitationEmailAsync(ctx, userID, orgID, invitationID, invitation.Email, string(invitation.Role), invitation.ExpiresAt.Time)
 
 	return &InviteMemberResponse{
 		InvitationID: uuid.UUID(invitation.ID.Bytes).String(),
@@ -689,7 +727,10 @@ func (s *Service) ResendInvitation(ctx context.Context, userID, orgID, invitatio
 		"resent_by":         userID.String(),
 	})
 
-	// TODO: Send invitation email notification
+	// Get organization details for email
+	// Send invitation email if services are available
+	newInvitationID := uuid.UUID(newInvitation.ID.Bytes)
+	s.sendInvitationEmailAsync(ctx, userID, orgID, newInvitationID, newInvitation.Email, string(newInvitation.Role), newInvitation.ExpiresAt.Time)
 
 	return &InviteMemberResponse{
 		InvitationID: uuid.UUID(newInvitation.ID.Bytes).String(),
@@ -837,6 +878,36 @@ func (s *Service) AcceptInvitation(ctx context.Context, userID, invitationID uui
 		"role":            string(invitation.Role),
 	})
 
+	// Notify organization owner about new member
+	// Send acceptance notification to organization owner
+	if org.CreatedBy.Valid {
+		// Send email notification to organization owner (only if dependencies are available)
+		if s.authQueries != nil && s.notificationSvc != nil {
+			ownerUUID := pgtype.UUID{Bytes: org.CreatedBy.Bytes, Valid: true}
+			owner, ownerErr := s.authQueries.GetUserByID(ctx, ownerUUID)
+			if ownerErr == nil && owner.Email != "" {
+				// Get new member details
+				newMemberUUID := pgtype.UUID{Bytes: userID, Valid: true}
+				newMember, newMemberErr := s.authQueries.GetUserByID(ctx, newMemberUUID)
+				newMemberName := userEmail
+				if newMemberErr == nil && newMember.FullName.Valid && newMember.FullName.String != "" {
+					newMemberName = newMember.FullName.String
+				}
+
+				// Send email asynchronously
+				go s.sendInvitationAcceptedEmail(
+					context.Background(),
+					uuid.UUID(org.CreatedBy.Bytes),
+					owner.Email,
+					newMemberName,
+					userEmail,
+					org.Name,
+					string(invitation.Role),
+				)
+			}
+		}
+	}
+
 	return &AcceptInvitationResponse{
 		OrganizationID:   orgID.String(),
 		OrganizationName: org.Name,
@@ -907,6 +978,40 @@ func validateSlug(slug string) error {
 	}
 
 	return nil
+}
+
+// sendInvitationEmailAsync sends an invitation email asynchronously (helper to avoid duplication)
+func (s *Service) sendInvitationEmailAsync(ctx context.Context, inviterID, orgID, invitationID uuid.UUID, inviteeEmail, role string, expiresAt time.Time) {
+	org, err := s.repo.GetOrganizationByID(ctx, orgID)
+	if err != nil {
+		logger.Error(ctx, "Failed to get organization for invitation email", err, map[string]any{
+			"organization_id": orgID.String(),
+		})
+		return
+	}
+
+	if s.authQueries == nil || s.notificationSvc == nil {
+		return
+	}
+
+	// Get inviter details
+	inviterUUID := pgtype.UUID{Bytes: inviterID, Valid: true}
+	inviter, inviterErr := s.authQueries.GetUserByID(ctx, inviterUUID)
+	inviterName := "A team member"
+	if inviterErr == nil && inviter.FullName.Valid && inviter.FullName.String != "" {
+		inviterName = inviter.FullName.String
+	}
+
+	// Send invitation email asynchronously
+	go s.sendInvitationEmail(
+		context.Background(),
+		invitationID,
+		inviteeEmail,
+		org.Name,
+		role,
+		inviterName,
+		expiresAt,
+	)
 }
 
 func toDomainOrganization(org *organizations.Organization) *Organization {

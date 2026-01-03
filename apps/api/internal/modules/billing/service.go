@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"time"
 
+	dbauth "github.com/egeuysall/ryva/internal/db/auth"
 	dbbilling "github.com/egeuysall/ryva/internal/db/billing"
 	dborgs "github.com/egeuysall/ryva/internal/db/organizations"
 	"github.com/egeuysall/ryva/internal/shared/apperrors"
+	"github.com/egeuysall/ryva/internal/shared/email"
 	"github.com/egeuysall/ryva/internal/shared/logger"
 	"github.com/egeuysall/ryva/internal/shared/stringutil"
 	sharedstripe "github.com/egeuysall/ryva/internal/shared/stripe"
@@ -35,21 +37,25 @@ type OrganizationRepository interface {
 
 // Service handles billing business logic.
 type Service struct {
-	repo         Repository
-	orgRepo      OrganizationRepository
-	orgQueries   *dborgs.Queries
-	stripeClient *sharedstripe.Client
-	pool         *pgxpool.Pool
+	repo            Repository
+	orgRepo         OrganizationRepository
+	orgQueries      *dborgs.Queries
+	stripeClient    *sharedstripe.Client
+	pool            *pgxpool.Pool
+	notificationSvc *email.NotificationService
+	authQueries     *dbauth.Queries
 }
 
 // NewService creates a new billing service.
-func NewService(repo Repository, orgRepo OrganizationRepository, orgQueries *dborgs.Queries, stripeClient *sharedstripe.Client, pool *pgxpool.Pool) *Service {
+func NewService(repo Repository, orgRepo OrganizationRepository, orgQueries *dborgs.Queries, stripeClient *sharedstripe.Client, pool *pgxpool.Pool, notificationSvc *email.NotificationService, authQueries *dbauth.Queries) *Service {
 	return &Service{
-		repo:         repo,
-		orgRepo:      orgRepo,
-		orgQueries:   orgQueries,
-		stripeClient: stripeClient,
-		pool:         pool,
+		repo:            repo,
+		orgRepo:         orgRepo,
+		orgQueries:      orgQueries,
+		stripeClient:    stripeClient,
+		pool:            pool,
+		notificationSvc: notificationSvc,
+		authQueries:     authQueries,
 	}
 }
 
@@ -388,6 +394,25 @@ func (s *Service) CancelSubscription(ctx context.Context, _, orgID uuid.UUID, re
 		"cancel_at_period_end": req.CancelAtPeriodEnd,
 	})
 
+	// Send cancellation email
+	org, orgErr := s.orgRepo.GetOrganizationByID(ctx, orgID)
+	if orgErr == nil && org.CreatedBy.Valid {
+		ownerUUID, uuidErr := uuid.FromBytes(org.CreatedBy.Bytes[:])
+		if uuidErr != nil {
+			logger.Error(ctx, "Failed to parse owner UUID", uuidErr, nil)
+			// Continue with response even if email fails
+		} else {
+			userPgUUID := pgtype.UUID{Bytes: ownerUUID, Valid: true}
+			user, userErr := s.authQueries.GetUserByID(ctx, userPgUUID)
+			if userErr == nil && user.Email != "" {
+				// Calculate period end from current_period_end in our database (it's more reliable)
+				periodEnd := sub.CurrentPeriodEnd.Time
+				// Send email asynchronously
+				go s.sendSubscriptionCancelledEmail(context.Background(), ownerUUID, user.Email, string(sub.Plan), periodEnd)
+			}
+		}
+	}
+
 	return &CancelSubscriptionResponse{
 		ID:                uuid.UUID(updatedSub.ID.Bytes).String(),
 		Status:            string(stripeSubscription.Status),
@@ -616,6 +641,25 @@ func (s *Service) HandleSubscriptionCreated(ctx context.Context, subscription *s
 		"slug_generated":  needsSlug,
 	})
 
+	// Send subscription created email
+	if org.CreatedBy.Valid {
+		ownerUUID, uuidErr := uuid.FromBytes(org.CreatedBy.Bytes[:])
+		if uuidErr != nil {
+			logger.Error(ctx, "Failed to parse owner UUID", uuidErr, nil)
+			return nil
+		}
+		// Get owner email - we need to fetch from auth.users
+		userPgUUID := pgtype.UUID{Bytes: ownerUUID, Valid: true}
+		user, userErr := s.authQueries.GetUserByID(ctx, userPgUUID)
+		if userErr == nil && user.Email != "" {
+			amount := subscription.Items.Data[0].Price.UnitAmount
+			// Calculate period end: BillingCycleAnchor + 1 month
+			periodEnd := time.Unix(subscription.BillingCycleAnchor, 0).AddDate(0, 1, 0)
+			// Send email asynchronously to avoid blocking webhook
+			go s.sendSubscriptionCreatedEmail(context.Background(), ownerUUID, user.Email, plan, amount, periodEnd)
+		}
+	}
+
 	return nil
 }
 
@@ -668,6 +712,114 @@ func (s *Service) HandleSubscriptionDeleted(ctx context.Context, subscription *s
 }
 
 // Helper functions
+
+// HandleInvoicePaymentFailed handles the invoice.payment_failed webhook event.
+func (s *Service) HandleInvoicePaymentFailed(ctx context.Context, invoice *stripe.Invoice) error {
+	logger.Error(ctx, "Processing invoice payment failed", nil, map[string]any{
+		"invoice_id":    invoice.ID,
+		"customer_id":   invoice.Customer.ID,
+		"amount_due":    invoice.AmountDue,
+		"currency":      invoice.Currency,
+		"attempt_count": invoice.AttemptCount,
+	})
+
+	// Extract subscription ID from invoice lines
+	var subscriptionID string
+	if invoice.Lines != nil && len(invoice.Lines.Data) > 0 {
+		for _, line := range invoice.Lines.Data {
+			if line.Subscription != nil {
+				subscriptionID = line.Subscription.ID
+				break
+			}
+		}
+	}
+
+	if subscriptionID == "" {
+		logger.Info(ctx, "No subscription associated with failed invoice, skipping", map[string]any{
+			"invoice_id": invoice.ID,
+		})
+		return nil
+	}
+
+	// Find subscription by Stripe ID
+	subscription, err := s.repo.GetSubscriptionByStripeID(ctx, subscriptionID)
+	if err != nil {
+		logger.Warn(ctx, "Subscription not found for failed invoice payment", map[string]any{
+			"invoice_id":      invoice.ID,
+			"subscription_id": subscriptionID,
+			"error":           err.Error(),
+		})
+		return nil
+	}
+
+	// Update subscription status to past_due
+	_, err = s.repo.UpdateSubscriptionStatus(ctx, dbbilling.UpdateSubscriptionStatusParams{
+		StripeSubscriptionID: subscriptionID,
+		Status:               dbbilling.SubscriptionStatusPastDue,
+	})
+	if err != nil {
+		return fmt.Errorf("failed to update subscription status to past_due: %w", err)
+	}
+
+	logger.Error(ctx, "Updated subscription status to past_due", nil, map[string]any{
+		"subscription_id": subscriptionID,
+		"invoice_id":      invoice.ID,
+		"amount_due":      invoice.AmountDue,
+	})
+
+	// Get organization to find owner
+	orgUUID, err := uuid.FromBytes(subscription.OrganizationID.Bytes[:])
+	if err != nil {
+		logger.Error(ctx, "Failed to parse organization ID", err, nil)
+		return nil
+	}
+
+	org, err := s.orgRepo.GetOrganizationByID(ctx, orgUUID)
+	if err != nil {
+		logger.Error(ctx, "Failed to get organization for plan change email", err, map[string]any{
+			"organization_id": orgUUID,
+		})
+		return nil
+	}
+
+	if !org.CreatedBy.Valid {
+		logger.Warn(ctx, "Organization has no owner", map[string]any{
+			"organization_id": orgUUID,
+		})
+		return nil
+	}
+
+	// Get owner user
+	ownerUUID, uuidErr := uuid.FromBytes(org.CreatedBy.Bytes[:])
+	if uuidErr != nil {
+		logger.Error(ctx, "Failed to parse owner UUID", uuidErr, nil)
+		return nil
+	}
+	ownerPgUUID := pgtype.UUID{Bytes: ownerUUID, Valid: true}
+	user, err := s.authQueries.GetUserByID(ctx, ownerPgUUID)
+	if err != nil {
+		logger.Error(ctx, "Failed to get user for payment failed email", err, map[string]any{
+			"user_id": ownerUUID,
+		})
+		return nil
+	}
+
+	if user.Email == "" {
+		return nil
+	}
+
+	// Send payment failure notification (always sent regardless of preferences)
+	nextRetry := time.Now().Add(3 * 24 * time.Hour)
+	go s.sendPaymentFailedEmail(context.Background(), ownerUUID, user.Email, string(subscription.Plan), invoice.AmountDue, nextRetry)
+
+	logger.Info(ctx, "Successfully processed invoice payment failed", map[string]any{
+		"invoice_id":      invoice.ID,
+		"subscription_id": subscriptionID,
+		"new_status":      "past_due",
+	})
+
+	return nil
+}
 
 func toSubscriptionResponse(sub *dbbilling.Subscription) *GetSubscriptionResponse {
 	resp := &GetSubscriptionResponse{
@@ -881,10 +1033,10 @@ func (s *Service) HandleCheckoutSessionCompleted(ctx context.Context, session *s
 			"session_id": session.ID,
 		})
 		switch planStr {
-		case "personal":
+		case PlanPersonal:
 			plan = dbbilling.OrganizationPlanPersonal
 			logger.Info(ctx, "Set plan to personal", nil)
-		case "team":
+		case PlanTeam:
 			plan = dbbilling.OrganizationPlanTeam
 			logger.Info(ctx, "Set plan to team", nil)
 		case "enterprise":

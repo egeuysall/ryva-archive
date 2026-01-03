@@ -1,0 +1,257 @@
+# Webhook Setup Guide
+
+This guide explains how to configure webhooks for the Ryva email notification system.
+
+## Overview
+
+The application uses two webhook endpoints to handle events:
+
+1. **Stripe Webhooks** - For payment and subscription events (already configured)
+2. **Resend Webhooks** - For email delivery events (needs configuration)
+
+## Resend Webhook Setup
+
+### 1. Handler Implementation
+
+The Resend webhook handler is already implemented in:
+
+```
+apps/api/internal/modules/stripe/webhooks.go
+```
+
+The handler method: `WebhookHandler.HandleResendWebhook`
+
+### 2. Add Route to HTTP Server
+
+In your HTTP router setup (typically in `cmd/server/main.go` or similar), add the Resend webhook route:
+
+```go
+// Initialize webhook handler (you already have this for Stripe)
+webhookHandler := stripe.NewWebhookHandler(
+    cfg.StripeWebhookSecret,
+    stripeProcessor,
+    billingRepo,
+)
+
+// Add Resend webhook route
+http.HandleFunc("/webhooks/resend", webhookHandler.HandleResendWebhook)
+
+// Existing Stripe webhook route
+http.HandleFunc("/webhooks/stripe", webhookHandler.HandleWebhook)
+```
+
+### 3. Configure Resend Dashboard
+
+1. Log into your Resend account at https://resend.com
+2. Go to **Webhooks** in the sidebar
+3. Click **Add Endpoint**
+4. Configure:
+   - **Endpoint URL**: `https://yourdomain.com/webhooks/resend`
+   - **Events to send**:
+     - ✅ `email.sent`
+     - ✅ `email.delivered`
+     - ✅ `email.delivery_delayed`
+     - ✅ `email.bounced`
+     - ✅ `email.complained`
+     - ✅ `email.opened` (optional)
+     - ✅ `email.clicked` (optional)
+
+5. Click **Create Endpoint**
+6. Save the webhook signing secret (for future use if needed)
+
+### 4. Test the Webhook
+
+After deployment, test the webhook:
+
+```bash
+# Send a test email
+curl -X POST https://yourdomain.com/api/test-email \
+  -H "Content-Type: application/json" \
+  -d '{"to":"test@example.com","type":"billing"}'
+
+# Check Resend dashboard → Webhooks → Recent Deliveries
+# You should see webhook events being sent
+```
+
+## Webhook Event Handling
+
+### Events Processed
+
+**Failure Events (logged for monitoring):**
+
+- `email.bounced` - Email bounced back (invalid address, full mailbox)
+- `email.complained` - Recipient marked as spam
+- `email.delivery_delayed` - Temporary delivery failure
+
+**Success Events (logged for stats):**
+
+- `email.sent` - Email sent to recipient's mail server
+- `email.delivered` - Email successfully delivered
+- `email.opened` - Recipient opened the email
+- `email.clicked` - Recipient clicked a link
+
+### Webhook Payload Example
+
+```json
+{
+  "type": "email.bounced",
+  "created_at": "2024-01-01T12:00:00Z",
+  "data": {
+    "email_id": "abc123",
+    "to": "user@example.com",
+    "subject": "Your invoice",
+    "reason": "Mailbox full"
+  }
+}
+```
+
+### Handler Response
+
+The handler always returns `200 OK` to acknowledge receipt:
+
+- Failures are logged but don't cause the webhook to retry
+- This prevents Resend from disabling the webhook due to errors
+
+## Monitoring
+
+### Check Webhook Health
+
+1. **Resend Dashboard**
+   - Go to Webhooks → Your Endpoint
+   - Check "Recent Deliveries" tab
+   - Look for failed deliveries
+
+2. **Application Logs**
+
+   ```bash
+   # Filter for webhook events
+   grep "Resend webhook event" logs/app.log
+
+   # Filter for email delivery failures
+   grep "Email delivery failed" logs/app.log
+   ```
+
+3. **Metrics to Monitor**
+   - Total emails sent
+   - Delivery rate (delivered / sent)
+   - Bounce rate (bounced / sent)
+   - Complaint rate (complained / sent)
+
+### Troubleshooting
+
+**Webhook not receiving events:**
+
+1. Check URL is publicly accessible
+2. Verify SSL certificate is valid
+3. Check firewall allows Resend IPs
+4. Review Resend dashboard for failed deliveries
+
+**High bounce rate:**
+
+1. Check email validation logic
+2. Review bounce reasons in logs
+3. Remove invalid addresses from sends
+4. Verify sender domain reputation
+
+**Emails marked as spam:**
+
+1. Review email content
+2. Ensure proper SPF/DKIM/DMARC records
+3. Include unsubscribe links
+4. Don't send to unengaged users
+
+## Security
+
+### Webhook Authentication
+
+Currently, the implementation accepts all incoming requests. For production, consider:
+
+1. **IP Allowlisting**
+
+   ```go
+   func (h *WebhookHandler) HandleResendWebhook(w http.ResponseWriter, r *http.Request) {
+       // Check if request is from Resend
+       allowedIPs := []string{"18.214.140.44", "18.214.140.45"}
+       clientIP := r.RemoteAddr
+       // Validate IP...
+   }
+   ```
+
+2. **Webhook Signatures** (recommended)
+
+   ```go
+   // Verify signature using Resend's webhook secret
+   signature := r.Header.Get("Resend-Signature")
+   // Verify signature matches computed HMAC...
+   ```
+
+3. **HTTPS Only**
+   - Always use HTTPS endpoints
+   - Reject HTTP requests
+
+## Environment Variables
+
+Add to your `.env` file:
+
+```bash
+# Resend Configuration (already configured for email sending)
+RESEND_API_KEY=re_xxxxxxxxxxxxx
+RESEND_AUDIENCE_ID=xxxxxx
+EMAIL_FROM_ADDRESS=noreply@yourdomain.com
+EMAIL_FROM_NAME="Ryva"
+
+# Optional: Webhook signature verification
+RESEND_WEBHOOK_SECRET=whsec_xxxxxxxxxxxxx
+```
+
+## Deployment Checklist
+
+Before deploying:
+
+- [ ] Resend webhook route added to HTTP router
+- [ ] Route is publicly accessible via HTTPS
+- [ ] Webhook endpoint configured in Resend dashboard
+- [ ] Test email sent and webhook received
+- [ ] Logs show webhook events being processed
+- [ ] Monitoring set up for delivery rates
+
+After deploying:
+
+- [ ] Send test emails for each notification type
+- [ ] Verify webhooks appear in Resend dashboard
+- [ ] Check application logs for webhook processing
+- [ ] Monitor for 24 hours to ensure stability
+- [ ] Set up alerts for high bounce/complaint rates
+
+## Future Enhancements
+
+### Retry Logic
+
+```go
+func (p *EventProcessorImpl) ProcessEmailDeliveryFailed(...) error {
+    // Log failure
+    logger.Error(ctx, "Email delivery failed", ...)
+
+    // TODO: Store in database for retry
+    // TODO: Implement exponential backoff
+    // TODO: Update user email verification status
+
+    return nil
+}
+```
+
+### Database Tracking
+
+```sql
+CREATE TABLE email_delivery_events (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    email_id TEXT NOT NULL,
+    recipient TEXT NOT NULL,
+    event_type TEXT NOT NULL,
+    event_data JSONB,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_email_delivery_events_email_id ON email_delivery_events(email_id);
+CREATE INDEX idx_email_delivery_events_recipient ON email_delivery_events(recipient);
+```

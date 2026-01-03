@@ -27,6 +27,7 @@ type EventProcessor interface {
 	ProcessSubscriptionDeleted(ctx context.Context, subscription *stripe.Subscription) error
 	ProcessInvoicePaymentSucceeded(ctx context.Context, invoice *stripe.Invoice) error
 	ProcessInvoicePaymentFailed(ctx context.Context, invoice *stripe.Invoice) error
+	ProcessEmailDeliveryFailed(ctx context.Context, emailID, recipient, errorMsg string) error
 }
 
 // Repository defines the interface for webhook event storage.
@@ -49,6 +50,77 @@ func NewWebhookHandler(webhookSecret string, processor EventProcessor, repositor
 		processor:     processor,
 		repository:    repository,
 	}
+}
+
+// HandleResendWebhook processes incoming Resend webhook requests for email delivery events.
+func (h *WebhookHandler) HandleResendWebhook(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	// Read request body
+	limitedReader := io.LimitReader(r.Body, MaxWebhookBodySize)
+	body, readErr := io.ReadAll(limitedReader)
+	if readErr != nil {
+		logger.Error(ctx, "Failed to read Resend webhook body", readErr, nil)
+		h.respondError(w, http.StatusBadRequest, "failed to read request body")
+		return
+	}
+
+	// Parse Resend webhook payload
+	var payload struct {
+		Type      string `json:"type"`
+		CreatedAt string `json:"created_at"`
+		Data      struct {
+			EmailID string `json:"email_id"`
+			To      string `json:"to"`
+			Subject string `json:"subject"`
+			// For bounced/complained events
+			Reason string `json:"reason,omitempty"`
+		} `json:"data"`
+	}
+
+	if err := json.Unmarshal(body, &payload); err != nil {
+		logger.Error(ctx, "Failed to parse Resend webhook payload", err, nil)
+		h.respondError(w, http.StatusBadRequest, "invalid payload")
+		return
+	}
+
+	logger.Info(ctx, "Processing Resend webhook event", map[string]any{
+		"event_type": payload.Type,
+		"email_id":   payload.Data.EmailID,
+		"recipient":  payload.Data.To,
+	})
+
+	// Handle email delivery failures
+	switch payload.Type {
+	case "email.bounced", "email.complained", "email.delivery_delayed":
+		errorMsg := payload.Data.Reason
+		if errorMsg == "" {
+			errorMsg = fmt.Sprintf("Email %s", payload.Type)
+		}
+
+		if err := h.processor.ProcessEmailDeliveryFailed(ctx, payload.Data.EmailID, payload.Data.To, errorMsg); err != nil {
+			logger.Error(ctx, "Failed to process email delivery failure", err, map[string]any{
+				"event_type": payload.Type,
+				"email_id":   payload.Data.EmailID,
+				"recipient":  payload.Data.To,
+			})
+		}
+
+	case "email.delivered", "email.sent", "email.opened", "email.clicked":
+		// Success events - just log
+		logger.Info(ctx, "Email delivery event", map[string]any{
+			"event_type": payload.Type,
+			"email_id":   payload.Data.EmailID,
+			"recipient":  payload.Data.To,
+		})
+
+	default:
+		logger.Info(ctx, "Unhandled Resend event type", map[string]any{
+			"event_type": payload.Type,
+		})
+	}
+
+	h.respondSuccess(w)
 }
 
 // HandleWebhook processes incoming Stripe webhook requests.

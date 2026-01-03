@@ -3,12 +3,15 @@ package stripe
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
 
+	dbauth "github.com/egeuysall/ryva/internal/db/auth"
 	dbbilling "github.com/egeuysall/ryva/internal/db/billing"
 	dborgs "github.com/egeuysall/ryva/internal/db/organizations"
+	"github.com/egeuysall/ryva/internal/shared/email"
 	"github.com/egeuysall/ryva/internal/shared/logger"
 	"github.com/egeuysall/ryva/internal/shared/stringutil"
 	"github.com/google/uuid"
@@ -37,11 +40,13 @@ type OrganizationRepository interface {
 
 // EventProcessorImpl implements EventProcessor for handling Stripe webhook events.
 type EventProcessorImpl struct {
-	pool        *pgxpool.Pool
-	billingDB   *dbbilling.Queries
-	orgsDB      *dborgs.Queries
-	billingRepo BillingRepository
-	orgsRepo    OrganizationRepository
+	pool            *pgxpool.Pool
+	billingDB       *dbbilling.Queries
+	orgsDB          *dborgs.Queries
+	authDB          *dbauth.Queries
+	billingRepo     BillingRepository
+	orgsRepo        OrganizationRepository
+	notificationSvc *email.NotificationService
 }
 
 // NewEventProcessor creates a new event processor.
@@ -49,13 +54,16 @@ func NewEventProcessor(
 	pool *pgxpool.Pool,
 	billingRepo BillingRepository,
 	orgsRepo OrganizationRepository,
+	notificationSvc *email.NotificationService,
 ) *EventProcessorImpl {
 	return &EventProcessorImpl{
-		pool:        pool,
-		billingDB:   dbbilling.New(pool),
-		orgsDB:      dborgs.New(pool),
-		billingRepo: billingRepo,
-		orgsRepo:    orgsRepo,
+		pool:            pool,
+		billingDB:       dbbilling.New(pool),
+		orgsDB:          dborgs.New(pool),
+		authDB:          dbauth.New(pool),
+		billingRepo:     billingRepo,
+		orgsRepo:        orgsRepo,
+		notificationSvc: notificationSvc,
 	}
 }
 
@@ -518,6 +526,9 @@ func (p *EventProcessorImpl) ProcessSubscriptionUpdated(ctx context.Context, sub
 		if err != nil {
 			return fmt.Errorf("failed to update organization plan: %w", err)
 		}
+
+		// Send plan update email to organization owner
+		p.sendPlanUpdateEmail(ctx, orgID, string(existing.Plan), string(currentPlan))
 	}
 
 	// Handle cancellation scheduling
@@ -793,15 +804,8 @@ func (p *EventProcessorImpl) ProcessInvoicePaymentFailed(ctx context.Context, in
 		"amount_due":      invoice.AmountDue,
 	})
 
-	// Log notification requirement (implement actual notification later)
-	logger.Error(ctx, "Payment failure notification required", nil, map[string]any{
-		"subscription_id": subscriptionID,
-		"organization_id": subscription.OrganizationID,
-		"invoice_id":      invoice.ID,
-		"amount_due":      invoice.AmountDue,
-		"attempt_count":   invoice.AttemptCount,
-		"next_action":     "send_payment_failure_email",
-	})
+	// Send payment failure notification email
+	go p.sendPaymentFailedEmail(context.Background(), subscription, invoice)
 
 	logger.Info(ctx, "Successfully processed invoice payment failed", map[string]any{
 		"invoice_id":      invoice.ID,
@@ -809,12 +813,386 @@ func (p *EventProcessorImpl) ProcessInvoicePaymentFailed(ctx context.Context, in
 		"new_status":      "past_due",
 	})
 
-	// Additional actions to consider in the future:
-	// - Send payment failure notification email to customer
-	// - Send alert to organization admins
-	// - Trigger dunning management workflow
-	// - Alert system admins if payment retries are exhausted
-	// - Implement grace period before service interruption
+	return nil
+}
+
+// sendPaymentFailedEmail sends a payment failed notification to the organization owner
+func (p *EventProcessorImpl) sendPaymentFailedEmail(ctx context.Context, subscription *dbbilling.Subscription, invoice *stripe.Invoice) {
+	// Skip if notification service is not available (e.g., in tests)
+	if p.notificationSvc == nil {
+		return
+	}
+
+	// Get organization to find owner
+	orgUUID, err := uuid.FromBytes(subscription.OrganizationID.Bytes[:])
+	if err != nil {
+		logger.Error(ctx, "Failed to parse organization ID for payment failed email", err, nil)
+		return
+	}
+
+	org, err := p.orgsRepo.GetOrganizationByID(ctx, orgUUID)
+	if err != nil {
+		logger.Error(ctx, "Failed to get organization for payment failed email", err, map[string]any{
+			"organization_id": orgUUID,
+		})
+		return
+	}
+
+	if !org.CreatedBy.Valid {
+		logger.Warn(ctx, "Organization has no owner for payment failed email", map[string]any{
+			"organization_id": orgUUID,
+		})
+		return
+	}
+
+	// Get owner user
+	ownerUUID, uuidErr := uuid.FromBytes(org.CreatedBy.Bytes[:])
+	if uuidErr != nil {
+		logger.Error(ctx, "Failed to parse owner UUID", uuidErr, nil)
+		return
+	}
+	ownerPgUUID := pgtype.UUID{Bytes: ownerUUID, Valid: true}
+	user, err := p.authDB.GetUserByID(ctx, ownerPgUUID)
+	if err != nil {
+		logger.Error(ctx, "Failed to get user for payment failed email", err, map[string]any{
+			"user_id": ownerUUID,
+		})
+		return
+	}
+
+	if user.Email == "" {
+		logger.Warn(ctx, "User has no email for payment failed notification", map[string]any{
+			"user_id": ownerUUID,
+		})
+		return
+	}
+
+	// Get user preferences
+	prefsBytes, err := p.authDB.GetUserPreferences(ctx, ownerPgUUID)
+	if err != nil {
+		logger.Error(ctx, "Failed to get user preferences for payment failed email", err, map[string]any{
+			"user_id": ownerUUID,
+		})
+		return
+	}
+
+	// Parse preferences from JSON bytes
+	var prefs map[string]any
+	if len(prefsBytes) > 0 {
+		if unmarshalErr := json.Unmarshal(prefsBytes, &prefs); unmarshalErr != nil {
+			logger.Error(ctx, "Failed to parse user preferences", unmarshalErr, map[string]any{
+				"user_id": ownerUUID,
+			})
+			prefs = make(map[string]any)
+		}
+	} else {
+		prefs = make(map[string]any)
+	}
+
+	// Calculate next retry (Stripe typically retries in a few days)
+	nextRetry := time.Now().Add(3 * 24 * time.Hour)
+	amountDollars := float64(invoice.AmountDue) / 100.0
+
+	htmlContent := fmt.Sprintf(`
+<!DOCTYPE html>
+<html>
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body style="margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background-color: #f9fafb;">
+	<table role="presentation" style="width: 100%%; border-collapse: collapse;">
+		<tr>
+			<td style="padding: 40px 20px;">
+				<table role="presentation" style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 8px; box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);">
+					<tr>
+						<td style="padding: 32px 32px 24px 32px; text-align: center; border-bottom: 1px solid #e5e7eb;">
+							<h1 style="margin: 0; font-size: 24px; font-weight: 600; color: #dc2626;">Payment Failed</h1>
+						</td>
+					</tr>
+
+					<tr>
+						<td style="padding: 32px;">
+							<div style="margin: 0 0 24px 0; padding: 16px; background-color: #fee2e2; border-left: 4px solid #dc2626; border-radius: 6px;">
+								<p style="margin: 0; font-size: 14px; line-height: 20px; color: #7f1d1d;">
+									<strong>Action Required</strong><br>
+									We were unable to process your payment of <strong>$%.2f</strong> for your %s subscription.
+								</p>
+							</div>
+
+							<p style="margin: 0 0 16px 0; font-size: 16px; line-height: 24px; color: #374151;">
+								This can happen for various reasons:
+							</p>
+
+							<ul style="margin: 0 0 24px 0; padding-left: 20px; font-size: 14px; line-height: 24px; color: #6b7280;">
+								<li>Insufficient funds</li>
+								<li>Expired card</li>
+								<li>Card declined by your bank</li>
+								<li>Incorrect billing information</li>
+							</ul>
+
+							<p style="margin: 0 0 16px 0; font-size: 16px; line-height: 24px; color: #374151;">
+								We'll automatically retry the payment on <strong>%s</strong>. To avoid service interruption, please update your payment method.
+							</p>
+
+							<table role="presentation" style="margin: 24px 0;">
+								<tr>
+									<td style="text-align: center;">
+										<a href="https://app.ryva.io/app/billing" style="display: inline-block; padding: 12px 24px; background-color: #dc2626; color: #ffffff; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 500;">
+											Update Payment Method
+										</a>
+									</td>
+								</tr>
+							</table>
+
+							<p style="margin: 24px 0 0 0; font-size: 14px; line-height: 20px; color: #6b7280;">
+								If you need help or have questions, please contact our support team.
+							</p>
+						</td>
+					</tr>
+
+					<tr>
+						<td style="padding: 24px 32px; border-top: 1px solid #e5e7eb; text-align: center;">
+							<p style="margin: 0; font-size: 12px; color: #9ca3af;">
+								© %d Ryva. All rights reserved.
+							</p>
+						</td>
+					</tr>
+				</table>
+			</td>
+		</tr>
+	</table>
+</body>
+</html>
+`, amountDollars, subscription.Plan, nextRetry.Format("January 2, 2006"), time.Now().Year())
+
+	// Send notification (payment failures are ALWAYS sent regardless of preferences)
+	err = p.notificationSvc.SendNotification(ctx, email.NotificationRequest{
+		To:              user.Email,
+		Subject:         "Payment failed for your Ryva subscription",
+		HTMLContent:     htmlContent,
+		Type:            email.NotificationTypeBilling,
+		UserPreferences: prefs,
+	})
+
+	if err != nil {
+		logger.Error(ctx, "Failed to send payment failed email", err, map[string]any{
+			"user_id": ownerUUID,
+			"email":   user.Email,
+		})
+	} else {
+		logger.Info(ctx, "Payment failed email sent", map[string]any{
+			"user_id":         ownerUUID,
+			"email":           user.Email,
+			"subscription_id": subscription.StripeSubscriptionID,
+			"amount":          amountDollars,
+		})
+	}
+}
+
+func (p *EventProcessorImpl) sendPlanUpdateEmail(ctx context.Context, orgID uuid.UUID, oldPlan, newPlan string) {
+	// Get organization to find owner
+	org, err := p.orgsRepo.GetOrganizationByID(ctx, orgID)
+	if err != nil {
+		logger.Error(ctx, "Failed to get organization for plan update email", err, map[string]any{
+			"organization_id": orgID,
+		})
+		return
+	}
+
+	if !org.CreatedBy.Valid {
+		logger.Warn(ctx, "Organization has no owner for plan update email", map[string]any{
+			"organization_id": orgID,
+		})
+		return
+	}
+
+	// Get owner user
+	ownerUUID, uuidErr := uuid.FromBytes(org.CreatedBy.Bytes[:])
+	if uuidErr != nil {
+		logger.Error(ctx, "Failed to parse owner UUID", uuidErr, nil)
+		return
+	}
+	ownerPgUUID := pgtype.UUID{Bytes: ownerUUID, Valid: true}
+	user, err := p.authDB.GetUserByID(ctx, ownerPgUUID)
+	if err != nil {
+		logger.Error(ctx, "Failed to get user for plan update email", err, map[string]any{
+			"user_id": ownerUUID,
+		})
+		return
+	}
+
+	if user.Email == "" {
+		logger.Warn(ctx, "User has no email for plan update notification", map[string]any{
+			"user_id": ownerUUID,
+		})
+		return
+	}
+
+	// Get user preferences
+	prefsBytes, err := p.authDB.GetUserPreferences(ctx, ownerPgUUID)
+	if err != nil {
+		logger.Error(ctx, "Failed to get user preferences for plan update email", err, map[string]any{
+			"user_id": ownerUUID,
+		})
+		return
+	}
+
+	// Parse preferences
+	var prefs map[string]any
+	if len(prefsBytes) > 0 {
+		if unmarshalErr := json.Unmarshal(prefsBytes, &prefs); unmarshalErr != nil {
+			logger.Error(ctx, "Failed to parse user preferences", unmarshalErr, map[string]any{
+				"user_id": ownerUUID,
+			})
+			prefs = make(map[string]any)
+		}
+	} else {
+		prefs = make(map[string]any)
+	}
+
+	// Determine if upgrade or downgrade
+	changeType := "updated"
+	changeColor := "#2563eb"
+	if newPlan == "pro" && oldPlan != "pro" {
+		changeType = "upgraded"
+		changeColor = "#059669"
+	} else if oldPlan == "pro" && newPlan != "pro" {
+		changeType = "downgraded"
+		changeColor = "#dc2626"
+	}
+
+	htmlContent := fmt.Sprintf(`
+<!DOCTYPE html>
+<html>
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body style="margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background-color: #f9fafb;">
+	<table role="presentation" style="width: 100%%; border-collapse: collapse;">
+		<tr>
+			<td style="padding: 40px 20px;">
+				<table role="presentation" style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 8px; box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);">
+					<!-- Header -->
+					<tr>
+						<td style="padding: 32px 32px 24px 32px; text-align: center; border-bottom: 1px solid #e5e7eb;">
+							<h1 style="margin: 0; font-size: 24px; font-weight: 600; color: #111827;">Subscription Plan Updated</h1>
+						</td>
+					</tr>
+
+					<!-- Content -->
+					<tr>
+						<td style="padding: 32px;">
+							<p style="margin: 0 0 16px 0; font-size: 16px; line-height: 24px; color: #374151;">
+								Your subscription plan for <strong>%s</strong> has been %s.
+							</p>
+
+							<!-- Plan Change Details -->
+							<table role="presentation" style="width: 100%%; margin: 24px 0; border: 1px solid #e5e7eb; border-radius: 6px;">
+								<tr>
+									<td style="padding: 16px; border-bottom: 1px solid #e5e7eb;">
+										<table role="presentation" style="width: 100%%;">
+											<tr>
+												<td style="font-size: 14px; color: #6b7280; padding: 4px 0;">Previous Plan</td>
+												<td style="font-size: 14px; font-weight: 600; color: #111827; text-align: right; padding: 4px 0; text-transform: capitalize;">%s</td>
+											</tr>
+										</table>
+									</td>
+								</tr>
+								<tr>
+									<td style="padding: 16px;">
+										<table role="presentation" style="width: 100%%;">
+											<tr>
+												<td style="font-size: 14px; color: #6b7280; padding: 4px 0;">New Plan</td>
+												<td style="font-size: 14px; font-weight: 600; text-align: right; padding: 4px 0; text-transform: capitalize;"
+												    style="color: %s;">%s</td>
+											</tr>
+										</table>
+									</td>
+								</tr>
+							</table>
+
+							<p style="margin: 24px 0 16px 0; font-size: 16px; line-height: 24px; color: #374151;">
+								Your new plan features are now active. You can view your subscription details and manage your plan at any time.
+							</p>
+
+							<!-- CTA Button -->
+							<table role="presentation" style="margin: 24px 0;">
+								<tr>
+									<td style="text-align: center;">
+										<a href="https://app.ryva.io/app/billing" style="display: inline-block; padding: 12px 24px; background-color: #2563eb; color: #ffffff; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 500;">
+											View Subscription
+										</a>
+									</td>
+								</tr>
+							</table>
+
+							<p style="margin: 24px 0 0 0; font-size: 14px; line-height: 20px; color: #6b7280;">
+								If you have any questions about your plan or need assistance, please don't hesitate to contact our support team.
+							</p>
+						</td>
+					</tr>
+
+					<!-- Footer -->
+					<tr>
+						<td style="padding: 24px 32px; border-top: 1px solid #e5e7eb; text-align: center;">
+							<p style="margin: 0; font-size: 12px; color: #9ca3af;">
+								© %d Ryva. All rights reserved.<br>
+								<a href="https://app.ryva.io/app/settings/preferences" style="color: #2563eb; text-decoration: none;">Notification Preferences</a>
+							</p>
+						</td>
+					</tr>
+				</table>
+			</td>
+		</tr>
+	</table>
+</body>
+</html>
+`, org.Name, changeType, oldPlan, changeColor, newPlan, time.Now().Year())
+
+	// Send notification (plan changes are billing-related and always sent)
+	err = p.notificationSvc.SendNotification(ctx, email.NotificationRequest{
+		To:              user.Email,
+		Subject:         fmt.Sprintf("Your %s plan has been %s", org.Name, changeType),
+		HTMLContent:     htmlContent,
+		Type:            email.NotificationTypeBilling,
+		UserPreferences: prefs,
+	})
+
+	if err != nil {
+		logger.Error(ctx, "Failed to send plan update email", err, map[string]any{
+			"user_id":         ownerUUID,
+			"email":           user.Email,
+			"organization_id": orgID,
+			"old_plan":        oldPlan,
+			"new_plan":        newPlan,
+		})
+	} else {
+		logger.Info(ctx, "Plan update email sent", map[string]any{
+			"user_id":         ownerUUID,
+			"email":           user.Email,
+			"organization_id": orgID,
+			"old_plan":        oldPlan,
+			"new_plan":        newPlan,
+		})
+	}
+}
+
+// ProcessEmailDeliveryFailed handles failed email delivery notifications from Resend
+func (p *EventProcessorImpl) ProcessEmailDeliveryFailed(ctx context.Context, emailID, recipient, errorMsg string) error {
+	logger.Error(ctx, "Email delivery failed", nil, map[string]any{
+		"email_id":  emailID,
+		"recipient": recipient,
+		"error":     errorMsg,
+	})
+
+	// Log the failure for monitoring and debugging
+	// In the future, you could:
+	// - Store failed emails in a database table
+	// - Implement retry logic for transient failures
+	// - Update user email verification status
+	// - Send alerts for high failure rates
 
 	return nil
 }

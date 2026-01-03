@@ -380,12 +380,18 @@ func (h *Handler) processWebhookEvent(ctx context.Context, event *stripe.Event) 
 		}
 		return h.service.HandleSubscriptionDeleted(ctx, &subscription)
 
-	case "invoice.payment_succeeded", "invoice.payment_failed":
-		// Handle invoice events if needed
-		logger.Info(ctx, "Received invoice event", map[string]any{
+	case "invoice.payment_succeeded":
+		logger.Info(ctx, "Received invoice payment succeeded", map[string]any{
 			"event_type": event.Type,
 		})
 		return nil
+
+	case "invoice.payment_failed":
+		var invoice stripe.Invoice
+		if err := json.Unmarshal(event.Data.Raw, &invoice); err != nil {
+			return apperrors.Internal("Failed to parse invoice data")
+		}
+		return h.service.HandleInvoicePaymentFailed(ctx, &invoice)
 
 	default:
 		// Log unhandled event types but don't fail

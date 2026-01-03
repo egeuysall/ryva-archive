@@ -361,7 +361,8 @@ func TestService_CreateOrganization(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := new(MockRepository)
 			tt.setup(repo)
-			service := NewService(repo)
+			// Use nil for dependencies not needed in these tests
+			service := NewService(repo, nil, nil)
 
 			org, err := service.CreateOrganization(ctx, tt.userID, tt.req)
 
@@ -444,7 +445,8 @@ func TestService_GetOrganization(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := new(MockRepository)
 			tt.setup(repo)
-			service := NewService(repo)
+			// Use nil for dependencies not needed in these tests
+			service := NewService(repo, nil, nil)
 
 			org, err := service.GetOrganization(ctx, tt.userID, tt.orgID)
 
@@ -577,7 +579,8 @@ func TestService_UpdateOrganization(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := new(MockRepository)
 			tt.setup(repo)
-			service := NewService(repo)
+			// Use nil for dependencies not needed in these tests
+			service := NewService(repo, nil, nil)
 
 			org, err := service.UpdateOrganization(ctx, tt.userID, tt.orgID, tt.req)
 
@@ -618,8 +621,13 @@ func TestService_DeleteOrganization(t *testing.T) {
 				member := &organizations.OrganizationMember{
 					Role: organizations.OrganizationRoleOwner,
 				}
+				org := &organizations.Organization{
+					ID:   pgtype.UUID{Bytes: orgID, Valid: true},
+					Name: "Test Organization",
+				}
 				repo.On("GetOrganizationMember", ctx, mock.AnythingOfType("organizations.GetOrganizationMemberParams")).
 					Return(member, nil)
+				repo.On("GetOrganizationByID", ctx, orgID).Return(org, nil)
 				repo.On("SoftDeleteOrganization", ctx, orgID).Return(nil)
 			},
 			wantErr: false,
@@ -644,7 +652,8 @@ func TestService_DeleteOrganization(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := new(MockRepository)
 			tt.setup(repo)
-			service := NewService(repo)
+			// Use nil for dependencies not needed in these tests
+			service := NewService(repo, nil, nil)
 
 			err := service.DeleteOrganization(ctx, tt.userID, tt.orgID)
 

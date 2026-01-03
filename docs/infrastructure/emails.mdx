@@ -1,0 +1,306 @@
+# Email Notifications System
+
+This document describes the email notification system implementation, including user preferences, notification types, and how they are used throughout the application.
+
+## Overview
+
+The email notification system provides a flexible way to send emails to users while respecting their preferences. It supports multiple notification types and ensures critical emails (billing, invitations) are always delivered.
+
+## Architecture
+
+### Components
+
+1. **Email Client** (`client.go`)
+   - Wraps the Resend email service
+   - Provides methods for sending different types of emails
+   - Handles email formatting and delivery
+
+2. **Notification Service** (`notifications.go`)
+   - Checks user preferences before sending emails
+   - Routes emails based on notification type
+   - Enforces business rules (e.g., critical emails always sent)
+
+3. **Notification Types**
+   - `billing` - Payment failures, subscription changes, invoices
+   - `invitation` - Organization invitations
+   - `team_activity` - Team member actions, collaboration events
+   - `product_update` - New features, product announcements
+   - `marketing` - Promotional content, newsletters
+
+## Notification Types
+
+### Critical (Always Sent)
+
+These notifications are **always sent** regardless of user preferences:
+
+- **Billing** (`NotificationTypeBilling`)
+  - Payment failures
+  - Subscription plan changes
+  - Invoice notifications
+  - Organization deletion (has billing implications)
+
+- **Invitation** (`NotificationTypeInvitation`)
+  - Organization invitations
+  - Team member invites
+
+### Optional (User Preference Controlled)
+
+These notifications respect user preferences and are **disabled by default**:
+
+- **Team Activity** (`NotificationTypeTeamActivity`)
+  - Team member actions
+  - Collaboration events
+  - Currently disabled by default (to be enabled later)
+
+- **Product Update** (`NotificationTypeProductUpdate`)
+  - New features
+  - Product announcements
+  - Currently disabled by default (to be enabled later)
+
+- **Marketing** (`NotificationTypeMarketing`)
+  - Promotional content
+  - Newsletters
+  - Disabled by default
+
+## User Preferences
+
+### Preference Storage
+
+User preferences are stored as JSON in the `users.preferences` column:
+
+```json
+{
+  "notifications": {
+    "email_billing": true,
+    "email_invitation": true,
+    "email_team_activity": false,
+    "email_product_update": false,
+    "email_marketing": false
+  }
+}
+```
+
+### Default Preferences
+
+When a user has no preferences set, the following defaults apply:
+
+- `email_billing`: `true` (always enabled)
+- `email_invitation`: `true` (always enabled)
+- `email_team_activity`: `false` (disabled for now)
+- `email_product_update`: `false` (disabled for now)
+- `email_marketing`: `false` (disabled)
+
+### Updating Preferences
+
+Users can update their notification preferences through the settings API. However, critical notification types (billing, invitation) are always sent regardless of user preferences.
+
+## Email Implementation
+
+### Current Email Types
+
+1. **Organization Invitations**
+   - Sent when a user is invited to join an organization
+   - Uses `NotificationTypeInvitation`
+   - Includes invitation details, role, and expiration
+   - Always sent (critical)
+
+2. **Organization Deletion**
+   - Sent when an organization is deleted
+   - Uses `NotificationTypeBilling`
+   - Notifies owner about deletion
+   - Always sent (critical)
+
+3. **Subscription Plan Changes**
+   - Sent when subscription plan is updated
+   - Uses `NotificationTypeBilling`
+   - Includes old and new plan details
+   - Always sent (critical)
+
+4. **Payment Failures**
+   - Sent when payment fails
+   - Uses `NotificationTypeBilling`
+   - Includes amount, reason, and next retry date
+   - Always sent (critical)
+
+5. **Invitation Accepted**
+   - Sent to organization owner when someone accepts an invite
+   - Uses `NotificationTypeTeamActivity`
+   - Currently respects user preferences
+
+## Webhook Integration
+
+### Resend Email Delivery Events
+
+The system handles Resend webhook events for email delivery monitoring:
+
+**Handled Events:**
+- `email.bounced` - Email bounced (invalid address, full mailbox, etc.)
+- `email.complained` - Spam complaint
+- `email.delivery_delayed` - Temporary delivery failure
+
+**Logged Events:**
+- `email.delivered` - Successfully delivered
+- `email.sent` - Sent to recipient's mail server
+- `email.opened` - Email opened (if tracking enabled)
+- `email.clicked` - Link clicked (if tracking enabled)
+
+**Webhook Endpoint:** `/webhooks/resend` (to be configured)
+
+### Stripe Subscription Events
+
+Subscription events trigger emails:
+- `customer.subscription.updated` - Sends plan change email
+- `invoice.payment_failed` - Sends payment failure email
+
+## Usage Examples
+
+### Sending a Notification
+
+```go
+import "github.com/egeuysall/ryva/internal/shared/email"
+
+// Get user preferences from database
+prefs := getUserPreferences(ctx, userID)
+
+// Send notification
+err := notificationSvc.SendNotification(ctx, email.NotificationRequest{
+    To:              "user@example.com",
+    Subject:         "Important Update",
+    HTMLContent:     htmlContent,
+    Type:            email.NotificationTypeBilling,
+    UserPreferences: prefs,
+})
+```
+
+### Checking if Email Should Be Sent
+
+The `NotificationService.shouldSendEmail` method automatically checks:
+1. If notification type is critical (billing, invitation) → always send
+2. User preference for that notification type
+3. Default behavior if preference not set
+
+## Testing
+
+### Unit Tests
+
+Tests are located in:
+- `internal/shared/email/notifications_test.go` - Core notification logic
+- `internal/modules/organizations/notifications_test.go` - Organization emails
+- `internal/modules/stripe/processor_test.go` - Stripe event emails
+
+**Test Coverage:**
+- ✅ Billing emails always sent regardless of preferences
+- ✅ Invitation emails always sent regardless of preferences
+- ✅ Team activity respects user preferences
+- ✅ Product updates respect user preferences
+- ✅ Marketing respects user preferences
+- ✅ Default preferences when user has none set
+- ✅ Invalid preferences handling
+- ✅ Email delivery failure logging
+
+### Running Tests
+
+```bash
+# Test notification service
+go test ./internal/shared/email/... -v
+
+# Test organization notifications
+go test ./internal/modules/organizations/... -v
+
+# Test stripe processor
+go test ./internal/modules/stripe/... -v
+```
+
+## Future Enhancements
+
+### Planned Features
+
+1. **Email Delivery Tracking**
+   - Store failed email attempts in database
+   - Implement retry logic for transient failures
+   - Track delivery rates and bounce rates
+
+2. **Additional Notification Types**
+   - Daily digests
+   - Weekly summaries
+   - Security alerts
+
+3. **Enhanced Preferences**
+   - Frequency controls (immediate, daily digest, weekly)
+   - Channel preferences (email, SMS, push)
+   - Per-organization preferences
+
+4. **Email Templates**
+   - Centralized template management
+   - Template versioning
+   - A/B testing support
+
+## Configuration
+
+### Environment Variables
+
+```bash
+RESEND_API_KEY=re_xxxxx           # Resend API key
+RESEND_AUDIENCE_ID=xxx            # Resend audience ID
+EMAIL_FROM_ADDRESS=noreply@ryva.io
+EMAIL_FROM_NAME="Ryva"
+```
+
+### Resend Setup
+
+1. Create account at resend.com
+2. Verify sending domain
+3. Create API key
+4. Configure webhook endpoint for delivery events
+5. Set webhook secret in environment
+
+## Security Considerations
+
+1. **Email Addresses**
+   - Always validate email addresses before sending
+   - Handle bounces and complaints to maintain sender reputation
+
+2. **Content**
+   - Never include sensitive data (passwords, tokens) in emails
+   - Use links with short-lived tokens for actions
+
+3. **Rate Limiting**
+   - Respect Resend rate limits
+   - Implement exponential backoff for retries
+
+4. **Privacy**
+   - Respect user's unsubscribe preferences
+   - Comply with CAN-SPAM and GDPR requirements
+   - Always provide unsubscribe links in marketing emails
+
+## Troubleshooting
+
+### Email Not Received
+
+1. Check user preferences in database
+2. Verify email type is not disabled by default
+3. Check Resend dashboard for delivery status
+4. Verify sender domain is verified
+5. Check spam/junk folders
+
+### Email Delivery Failures
+
+1. Check Resend webhook logs for bounce/complaint events
+2. Verify email address is valid
+3. Check sender reputation
+4. Review email content for spam triggers
+
+### Testing Emails
+
+Use Resend's test mode or:
+```bash
+# Send test notification
+go run cmd/test-email/main.go --to=test@example.com --type=billing
+```
+
+## Support
+
+For issues or questions:
+- Check logs: `internal/shared/logger`
+- Review Resend dashboard: https://resend.com/dashboard
+- Check webhook delivery: https://resend.com/webhooks

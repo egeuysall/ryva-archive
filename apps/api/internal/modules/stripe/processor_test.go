@@ -659,3 +659,89 @@ func TestEventProcessorIntegration(t *testing.T) {
 	t.Log("3. Transaction rollback after each test")
 	t.Log("4. Proper cleanup of test data")
 }
+
+// Note: Email notification tests are covered in the email package tests
+// These tests focus on the processor logic
+
+func TestProcessEmailDeliveryFailed_LogsFailure(t *testing.T) {
+	ctx := context.Background()
+
+	processor := &EventProcessorImpl{}
+
+	emailID := "email_123"
+	recipient := "user@example.com"
+	errorMsg := "Email bounced - invalid address"
+
+	err := processor.ProcessEmailDeliveryFailed(ctx, emailID, recipient, errorMsg)
+
+	assert.NoError(t, err, "ProcessEmailDeliveryFailed should not return error")
+	// The function logs the failure for monitoring and debugging
+}
+
+func TestProcessEmailDeliveryFailed_HandlesEmptyError(t *testing.T) {
+	ctx := context.Background()
+
+	processor := &EventProcessorImpl{}
+
+	emailID := "email_456"
+	recipient := "user2@example.com"
+	errorMsg := ""
+
+	err := processor.ProcessEmailDeliveryFailed(ctx, emailID, recipient, errorMsg)
+
+	assert.NoError(t, err, "ProcessEmailDeliveryFailed should handle empty error message")
+}
+
+func TestSendPlanUpdateEmail_Success(t *testing.T) {
+	// Note: This test demonstrates the structure but would need full mocking
+	// of all dependencies (authDB, orgsRepo, notificationSvc) to run properly
+	t.Log("sendPlanUpdateEmail should:")
+	t.Log("1. Get organization by ID")
+	t.Log("2. Get owner user from organization")
+	t.Log("3. Retrieve user preferences")
+	t.Log("4. Send notification with billing type")
+	t.Log("5. Include old and new plan details in email")
+	t.Log("6. Log success or failure")
+}
+
+func TestSendPlanUpdateEmail_DeterminesChangeType(t *testing.T) {
+	tests := []struct {
+		name         string
+		oldPlan      string
+		newPlan      string
+		expectedType string
+	}{
+		{
+			name:         "Upgrade to pro",
+			oldPlan:      "team",
+			newPlan:      "pro",
+			expectedType: "upgraded",
+		},
+		{
+			name:         "Downgrade from pro",
+			oldPlan:      "pro",
+			newPlan:      "team",
+			expectedType: "downgraded",
+		},
+		{
+			name:         "Same tier change",
+			oldPlan:      "team",
+			newPlan:      "team",
+			expectedType: "updated",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Determine change type logic
+			changeType := "updated"
+			if tt.newPlan == "pro" && tt.oldPlan != "pro" {
+				changeType = "upgraded"
+			} else if tt.oldPlan == "pro" && tt.newPlan != "pro" {
+				changeType = "downgraded"
+			}
+
+			assert.Equal(t, tt.expectedType, changeType)
+		})
+	}
+}

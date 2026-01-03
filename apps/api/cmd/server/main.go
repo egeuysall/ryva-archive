@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	dbauth "github.com/egeuysall/ryva/internal/db/auth"
 	dbbilling "github.com/egeuysall/ryva/internal/db/billing"
 	"github.com/egeuysall/ryva/internal/db/organizations"
 	"github.com/egeuysall/ryva/internal/modules/auth"
@@ -77,8 +78,11 @@ func main() {
 	emailClient := email.NewClient(email.Config{
 		APIKey:     os.Getenv("RESEND_API_KEY"),
 		AudienceID: os.Getenv("RESEND_AUDIENCE_ID"),
+		FromEmail:  os.Getenv("RESEND_FROM_EMAIL"),
+		FromName:   os.Getenv("RESEND_FROM_NAME"),
 	})
-	log.Println("Email client initialized")
+	notificationService := email.NewNotificationService(emailClient)
+	log.Println("Email client and notification service initialized")
 
 	// Initialize waitlist module
 	waitlistRepo := waitlist.NewRepository(dbPool)
@@ -95,7 +99,8 @@ func main() {
 	// Initialize organizations module
 	orgQueries := organizations.New(dbPool)
 	orgRepo := organizationsModule.NewRepository(orgQueries)
-	orgService := organizationsModule.NewService(orgRepo)
+	authQueries := dbauth.New(dbPool)
+	orgService := organizationsModule.NewService(orgRepo, authQueries, notificationService)
 	orgHandler := organizationsModule.NewHandler(orgService)
 	log.Println("Organizations module initialized")
 
@@ -110,7 +115,7 @@ func main() {
 		TeamPriceID:     os.Getenv("STRIPE_TEAM_PRICE_ID"),
 	})
 
-	billingService := billing.NewService(billingRepo, orgRepo, orgQueries, stripeClient, dbPool)
+	billingService := billing.NewService(billingRepo, orgRepo, orgQueries, stripeClient, dbPool, notificationService, authQueries)
 	billingHandler := billing.NewHandler(billingService, os.Getenv("STRIPE_WEBHOOK_SECRET"))
 	log.Println("Billing module initialized")
 
