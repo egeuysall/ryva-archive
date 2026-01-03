@@ -270,15 +270,6 @@ jobs:
           log "Pulling caddy image from registry: $CADDY_IMAGE"
           docker pull "$CADDY_IMAGE" || { log "Failed to pull caddy image"; exit 1; }
 
-          # Tag the GHCR images locally so Docker Compose can find them
-          log "Tagging images for Docker Compose..."
-          docker tag "$IMAGE" "ryva-backend:latest" || { log "Failed to tag backend image"; exit 1; }
-          docker tag "$CADDY_IMAGE" "ryva-caddy:latest" || { log "Failed to tag caddy image"; exit 1; }
-
-          # Ensure Caddy is running (using pre-pulled image from GHCR)
-          log "Ensuring Caddy reverse proxy is running..."
-          docker compose -f docker-compose.yml --env-file .env.compose up -d --no-build caddy
-
           # Tag current image for rollback BEFORE cleanup (save the currently running SHA image)
           log "Tagging current image for potential rollback..."
           CURRENT_CONTAINERS=$(docker compose -f docker-compose.yml ps -q backend 2>/dev/null | head -n 1)
@@ -293,6 +284,10 @@ jobs:
           else
             log "No existing containers found - first deployment or all containers down"
           fi
+
+          # Ensure Caddy is running (using pre-pulled image from GHCR)
+          log "Ensuring Caddy reverse proxy is running..."
+          docker compose -f docker-compose.yml --env-file .env.compose up -d --no-build caddy
 
           # Get list of existing backend containers
           EXISTING_CONTAINERS=$(docker compose -f docker-compose.yml ps -q backend 2>/dev/null || echo "")
