@@ -286,10 +286,16 @@ jobs:
           log "Tagging current image for potential rollback..."
           CURRENT_CONTAINERS=$(docker compose -f docker-compose.yml ps -q backend 2>/dev/null | head -n 1)
           if [ -n "$CURRENT_CONTAINERS" ]; then
-            CURRENT_IMAGE=$(docker inspect "$CURRENT_CONTAINERS" --format='{{.Config.Image}}' 2>/dev/null || echo "")
-            if [ -n "$CURRENT_IMAGE" ] && docker image inspect "$CURRENT_IMAGE" >/dev/null 2>&1; then
-              docker tag "$CURRENT_IMAGE" "$PREV_IMAGE"
-              log "Previous image tagged for rollback: $CURRENT_IMAGE"
+            # Get the actual image ID (SHA) from the running container
+            CURRENT_IMAGE_ID=$(docker inspect "$CURRENT_CONTAINERS" --format='{{.Image}}' 2>/dev/null || echo "")
+            CURRENT_IMAGE_NAME=$(docker inspect "$CURRENT_CONTAINERS" --format='{{.Config.Image}}' 2>/dev/null || echo "")
+
+            if [ -n "$CURRENT_IMAGE_ID" ]; then
+              # Tag using the image ID (SHA) which is always valid
+              docker tag "$CURRENT_IMAGE_ID" "$PREV_IMAGE" 2>/dev/null || {
+                log "Warning: Could not tag image for rollback, but continuing..."
+              }
+              log "Previous image tagged for rollback: $CURRENT_IMAGE_NAME (ID: $CURRENT_IMAGE_ID)"
             else
               log "No valid current image found to tag for rollback"
             fi
