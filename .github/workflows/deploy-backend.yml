@@ -169,6 +169,12 @@ jobs:
 
           cd ~/ryva || { echo "Failed to cd to ~/ryva"; exit 1; }
 
+          # Pull latest code to get updated docker-compose.yml and configurations
+          echo "[$(date +'%Y-%m-%d %H:%M:%S')] Updating repository to latest commit..."
+          git fetch origin
+          git reset --hard origin/${{ github.ref_name }}
+          echo "[$(date +'%Y-%m-%d %H:%M:%S')] Repository updated to: $(git rev-parse HEAD)"
+
           # Logging function
           log() {
             echo "[$(date +'%Y-%m-%d %H:%M:%S')] $*"
