@@ -242,6 +242,13 @@ jobs:
           log "Setting environment variables for Docker Compose..."
           log "GITHUB_REPOSITORY_OWNER=${{ github.repository_owner }}"
           log "IMAGE_TAG=${{ github.sha }}"
+
+          # Debug: Check what Docker Compose will actually use
+          log "Checking resolved Docker Compose configuration..."
+          GITHUB_REPOSITORY_OWNER="${{ github.repository_owner }}" \
+          IMAGE_TAG="${{ github.sha }}" \
+          docker compose config | grep -A 2 "backend:" || true
+
           GITHUB_REPOSITORY_OWNER="${{ github.repository_owner }}" \
           IMAGE_TAG="${{ github.sha }}" \
           docker compose up -d --scale backend=$CANARY_INSTANCES --force-recreate --pull never backend
