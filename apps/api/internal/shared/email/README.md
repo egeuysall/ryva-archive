@@ -268,7 +268,7 @@ All email templates follow these guidelines:
       <!-- Footer -->
       <tr>
         <td>
-          <a href="https://app.ryva.io/app/settings/preferences"> Notification Preferences </a>
+          <a href="https://ryva.dev/app/settings/preferences"> Notification Preferences </a>
         </td>
       </tr>
     </table>
@@ -371,7 +371,7 @@ s.sendInvitationEmail(ctx, ...)
 All marketing and product update emails should include preference management links:
 
 ```html
-<a href="https://app.ryva.io/app/settings/preferences"> Notification Preferences </a>
+<a href="https://ryva.dev/app/settings/preferences"> Notification Preferences </a>
 ```
 
 ## Error Handling

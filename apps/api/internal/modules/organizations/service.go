@@ -796,6 +796,8 @@ func (s *Service) ListUserInvitations(ctx context.Context, userID uuid.UUID, use
 }
 
 // AcceptInvitation accepts an invitation and adds the user to the organization.
+//
+//nolint:gocyclo // Complex invitation flow with many validation steps
 func (s *Service) AcceptInvitation(ctx context.Context, userID, invitationID uuid.UUID, userEmail string) (*AcceptInvitationResponse, error) {
 	// Get the invitation to verify it
 	invitation, err := s.repo.GetInvitationByID(ctx, invitationID)

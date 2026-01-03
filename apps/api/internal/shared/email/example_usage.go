@@ -17,7 +17,7 @@ func ExampleSendBillingNotification() {
 	cfg := config.EmailConfig{
 		APIKey:     "re_xxx",
 		AudienceID: "aud_xxx",
-		FromEmail:  "noreply@ryva.io",
+		FromEmail:  "noreply@ryva.dev",
 		FromName:   "Ryva",
 	}
 	client := NewClient(Config{
@@ -62,7 +62,7 @@ func ExampleSendTeamActivityNotification() {
 	client := NewClient(Config{
 		APIKey:     "re_xxx",
 		AudienceID: "aud_xxx",
-		FromEmail:  "noreply@ryva.io",
+		FromEmail:  "noreply@ryva.dev",
 		FromName:   "Ryva",
 	})
 	notifService := NewNotificationService(client)
@@ -99,7 +99,7 @@ func ExampleSendProductUpdateNotification() {
 	client := NewClient(Config{
 		APIKey:     "re_xxx",
 		AudienceID: "aud_xxx",
-		FromEmail:  "noreply@ryva.io",
+		FromEmail:  "noreply@ryva.dev",
 		FromName:   "Ryva",
 	})
 	notifService := NewNotificationService(client)
@@ -136,7 +136,7 @@ func ExampleSendMarketingEmail() {
 	client := NewClient(Config{
 		APIKey:     "re_xxx",
 		AudienceID: "aud_xxx",
-		FromEmail:  "noreply@ryva.io",
+		FromEmail:  "noreply@ryva.dev",
 		FromName:   "Ryva",
 	})
 	notifService := NewNotificationService(client)

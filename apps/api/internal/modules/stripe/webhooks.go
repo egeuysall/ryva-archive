@@ -344,6 +344,8 @@ func (h *WebhookHandler) respondSuccess(w http.ResponseWriter) {
 }
 
 // respondError sends an error response.
+//
+//nolint:unparam // statusCode parameter kept for future flexibility
 func (h *WebhookHandler) respondError(w http.ResponseWriter, statusCode int, message string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(statusCode)

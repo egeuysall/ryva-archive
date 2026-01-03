@@ -16,7 +16,7 @@ func loadEmailConfig() EmailConfig {
 	return EmailConfig{
 		APIKey:     getEnv("RESEND_API_KEY", ""),
 		AudienceID: getEnv("RESEND_AUDIENCE_ID", ""),
-		FromEmail:  getEnv("EMAIL_FROM_ADDRESS", "noreply@ryva.io"),
+		FromEmail:  getEnv("EMAIL_FROM_ADDRESS", "noreply@ryva.dev"),
 		FromName:   getEnv("EMAIL_FROM_NAME", "Ryva"),
 	}
 }

@@ -108,7 +108,7 @@ func (s *Service) sendSubscriptionCreatedEmail(ctx context.Context, userID uuid.
 							<table role="presentation" style="margin: 24px 0;">
 								<tr>
 									<td style="text-align: center;">
-										<a href="https://app.ryva.io/app/billing" style="display: inline-block; padding: 12px 24px; background-color: #2563eb; color: #ffffff; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 500;">
+										<a href="https://ryva.dev/app/settings/billing" style="display: inline-block; padding: 12px 24px; background-color: #2563eb; color: #ffffff; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 500;">
 											View Billing Dashboard
 										</a>
 									</td>
@@ -126,7 +126,7 @@ func (s *Service) sendSubscriptionCreatedEmail(ctx context.Context, userID uuid.
 						<td style="padding: 24px 32px; border-top: 1px solid #e5e7eb; text-align: center;">
 							<p style="margin: 0; font-size: 12px; color: #9ca3af;">
 								© %d Ryva. All rights reserved.<br>
-								<a href="https://app.ryva.io/app/settings/preferences" style="color: #2563eb; text-decoration: none;">Notification Preferences</a>
+								<a href="https://ryva.dev/app/settings/preferences" style="color: #2563eb; text-decoration: none;">Notification Preferences</a>
 							</p>
 						</td>
 					</tr>
@@ -223,7 +223,7 @@ func (s *Service) sendSubscriptionCancelledEmail(ctx context.Context, userID uui
 							<table role="presentation" style="margin: 24px 0;">
 								<tr>
 									<td style="text-align: center;">
-										<a href="https://app.ryva.io/app/billing" style="display: inline-block; padding: 12px 24px; background-color: #2563eb; color: #ffffff; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 500;">
+										<a href="https://ryva.dev/app/settings/billing" style="display: inline-block; padding: 12px 24px; background-color: #2563eb; color: #ffffff; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 500;">
 											Reactivate Subscription
 										</a>
 									</td>
@@ -338,7 +338,7 @@ func (s *Service) sendPaymentFailedEmail(ctx context.Context, userID uuid.UUID, 
 							<table role="presentation" style="margin: 24px 0;">
 								<tr>
 									<td style="text-align: center;">
-										<a href="https://app.ryva.io/app/billing" style="display: inline-block; padding: 12px 24px; background-color: #dc2626; color: #ffffff; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 500;">
+										<a href="https://ryva.dev/app/settings/billing" style="display: inline-block; padding: 12px 24px; background-color: #dc2626; color: #ffffff; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 500;">
 											Update Payment Method
 										</a>
 									</td>
@@ -464,7 +464,7 @@ func (s *Service) sendUpcomingRenewalEmail(ctx context.Context, userID uuid.UUID
 							<table role="presentation" style="margin: 24px 0;">
 								<tr>
 									<td style="text-align: center;">
-										<a href="https://app.ryva.io/app/billing" style="display: inline-block; padding: 12px 24px; background-color: #2563eb; color: #ffffff; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 500;">
+										<a href="https://ryva.dev/app/settings/billing" style="display: inline-block; padding: 12px 24px; background-color: #2563eb; color: #ffffff; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 500;">
 											Manage Subscription
 										</a>
 									</td>
@@ -481,7 +481,7 @@ func (s *Service) sendUpcomingRenewalEmail(ctx context.Context, userID uuid.UUID
 						<td style="padding: 24px 32px; border-top: 1px solid #e5e7eb; text-align: center;">
 							<p style="margin: 0; font-size: 12px; color: #9ca3af;">
 								© %d Ryva. All rights reserved.<br>
-								<a href="https://app.ryva.io/app/settings/preferences" style="color: #2563eb; text-decoration: none;">Notification Preferences</a>
+								<a href="https://ryva.dev/app/settings/preferences" style="color: #2563eb; text-decoration: none;">Notification Preferences</a>
 							</p>
 						</td>
 					</tr>
@@ -542,10 +542,10 @@ func (s *Service) sendPlanChangedEmail(ctx context.Context, userID uuid.UUID, us
 	// Determine if upgrade or downgrade
 	changeType := "changed"
 	changeEmoji := "🔄"
-	if (oldPlan == "personal" && newPlan == "team") || (oldPlan == "free" && (newPlan == "personal" || newPlan == "team")) {
+	if (oldPlan == PlanPersonal && newPlan == PlanTeam) || (oldPlan == "free" && (newPlan == PlanPersonal || newPlan == PlanTeam)) {
 		changeType = "upgraded"
 		changeEmoji = "⬆️"
-	} else if (newPlan == "personal" && oldPlan == "team") || (newPlan == "free" && (oldPlan == "personal" || oldPlan == "team")) {
+	} else if (newPlan == PlanPersonal && oldPlan == PlanTeam) || (newPlan == "free" && (oldPlan == PlanPersonal || oldPlan == PlanTeam)) {
 		changeType = "downgraded"
 		changeEmoji = "⬇️"
 	}
@@ -628,7 +628,7 @@ func (s *Service) sendPlanChangedEmail(ctx context.Context, userID uuid.UUID, us
 							<table role="presentation" style="margin: 24px 0;">
 								<tr>
 									<td style="text-align: center;">
-										<a href="https://app.ryva.io/app/billing" style="display: inline-block; padding: 12px 24px; background-color: #2563eb; color: #ffffff; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 500;">
+										<a href="https://ryva.dev/app/settings/billing" style="display: inline-block; padding: 12px 24px; background-color: #2563eb; color: #ffffff; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 500;">
 											View Billing Details
 										</a>
 									</td>
@@ -646,7 +646,7 @@ func (s *Service) sendPlanChangedEmail(ctx context.Context, userID uuid.UUID, us
 						<td style="padding: 24px 32px; border-top: 1px solid #e5e7eb; text-align: center;">
 							<p style="margin: 0; font-size: 12px; color: #9ca3af;">
 								© %d Ryva. All rights reserved.<br>
-								<a href="https://app.ryva.io/app/settings/preferences" style="color: #2563eb; text-decoration: none;">Notification Preferences</a>
+								<a href="https://ryva.dev/app/settings/preferences" style="color: #2563eb; text-decoration: none;">Notification Preferences</a>
 							</p>
 						</td>
 					</tr>

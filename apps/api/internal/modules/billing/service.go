@@ -749,7 +749,7 @@ func (s *Service) HandleInvoicePaymentFailed(ctx context.Context, invoice *strip
 			"subscription_id": subscriptionID,
 			"error":           err.Error(),
 		})
-		return nil
+		return err
 	}
 
 	// Update subscription status to past_due
@@ -1211,7 +1211,7 @@ func (s *Service) VerifyCheckoutSession(ctx context.Context, userID uuid.UUID, s
 		logger.Warn(ctx, "plan not found in session metadata, using default", map[string]any{
 			"session_id": sessionID,
 		})
-		plan = "personal" // Default fallback
+		plan = PlanPersonal // Default fallback
 	}
 
 	// Get subscription ID if available

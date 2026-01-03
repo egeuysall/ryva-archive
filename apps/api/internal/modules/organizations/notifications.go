@@ -110,14 +110,14 @@ func (s *Service) sendInvitationEmail(ctx context.Context, invitationID uuid.UUI
 							<table role="presentation" style="margin: 24px 0;">
 								<tr>
 									<td style="text-align: center; padding-bottom: 12px;">
-										<a href="https://app.ryva.io/app/invitations/%s/accept" style="display: inline-block; padding: 12px 32px; background-color: #2563eb; color: #ffffff; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 500;">
+										<a href="https://ryva.dev/app/invitations/%s/accept" style="display: inline-block; padding: 12px 32px; background-color: #2563eb; color: #ffffff; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 500;">
 											Accept Invitation
 										</a>
 									</td>
 								</tr>
 								<tr>
 									<td style="text-align: center;">
-										<a href="https://app.ryva.io/app/invitations/%s/decline" style="display: inline-block; padding: 12px 32px; background-color: #f3f4f6; color: #374151; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 500;">
+										<a href="https://ryva.dev/app/invitations/%s/decline" style="display: inline-block; padding: 12px 32px; background-color: #f3f4f6; color: #374151; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 500;">
 											Decline
 										</a>
 									</td>
@@ -135,7 +135,7 @@ func (s *Service) sendInvitationEmail(ctx context.Context, invitationID uuid.UUI
 						<td style="padding: 24px 32px; border-top: 1px solid #e5e7eb; text-align: center;">
 							<p style="margin: 0; font-size: 12px; color: #9ca3af;">
 								© %d Ryva. All rights reserved.<br>
-								<a href="https://app.ryva.io/app/settings/preferences" style="color: #2563eb; text-decoration: none;">Notification Preferences</a>
+								<a href="https://ryva.dev/app/settings/preferences" style="color: #2563eb; text-decoration: none;">Notification Preferences</a>
 							</p>
 						</td>
 					</tr>
@@ -264,7 +264,7 @@ func (s *Service) sendInvitationAcceptedEmail(ctx context.Context, ownerID uuid.
 							<table role="presentation" style="margin: 24px 0;">
 								<tr>
 									<td style="text-align: center;">
-										<a href="https://app.ryva.io/app/settings/organizations" style="display: inline-block; padding: 12px 24px; background-color: #2563eb; color: #ffffff; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 500;">
+										<a href="https://ryva.dev/app/settings/organizations" style="display: inline-block; padding: 12px 24px; background-color: #2563eb; color: #ffffff; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 500;">
 											View Team
 										</a>
 									</td>
@@ -278,7 +278,7 @@ func (s *Service) sendInvitationAcceptedEmail(ctx context.Context, ownerID uuid.
 						<td style="padding: 24px 32px; border-top: 1px solid #e5e7eb; text-align: center;">
 							<p style="margin: 0; font-size: 12px; color: #9ca3af;">
 								© %d Ryva. All rights reserved.<br>
-								<a href="https://app.ryva.io/app/settings/preferences" style="color: #2563eb; text-decoration: none;">Notification Preferences</a>
+								<a href="https://ryva.dev/app/settings/preferences" style="color: #2563eb; text-decoration: none;">Notification Preferences</a>
 							</p>
 						</td>
 					</tr>
@@ -383,7 +383,7 @@ func (s *Service) sendOrganizationDeletedEmail(ctx context.Context, ownerID uuid
 							<table role="presentation" style="margin: 24px 0;">
 								<tr>
 									<td style="text-align: center;">
-										<a href="https://app.ryva.io/app/settings/organizations" style="display: inline-block; padding: 12px 24px; background-color: #2563eb; color: #ffffff; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 500;">
+										<a href="https://ryva.dev/app/settings/organizations" style="display: inline-block; padding: 12px 24px; background-color: #2563eb; color: #ffffff; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 500;">
 											View Organizations
 										</a>
 									</td>
@@ -401,7 +401,7 @@ func (s *Service) sendOrganizationDeletedEmail(ctx context.Context, ownerID uuid
 						<td style="padding: 24px 32px; border-top: 1px solid #e5e7eb; text-align: center;">
 							<p style="margin: 0; font-size: 12px; color: #9ca3af;">
 								© %d Ryva. All rights reserved.<br>
-								<a href="https://app.ryva.io/app/settings/preferences" style="color: #2563eb; text-decoration: none;">Notification Preferences</a>
+								<a href="https://ryva.dev/app/settings/preferences" style="color: #2563eb; text-decoration: none;">Notification Preferences</a>
 							</p>
 						</td>
 					</tr>

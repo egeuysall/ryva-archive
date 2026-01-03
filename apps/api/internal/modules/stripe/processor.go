@@ -938,7 +938,7 @@ func (p *EventProcessorImpl) sendPaymentFailedEmail(ctx context.Context, subscri
 							<table role="presentation" style="margin: 24px 0;">
 								<tr>
 									<td style="text-align: center;">
-										<a href="https://app.ryva.io/app/billing" style="display: inline-block; padding: 12px 24px; background-color: #dc2626; color: #ffffff; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 500;">
+										<a href="https://ryva.dev/app/settings/billing" style="display: inline-block; padding: 12px 24px; background-color: #dc2626; color: #ffffff; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 500;">
 											Update Payment Method
 										</a>
 									</td>
@@ -1121,7 +1121,7 @@ func (p *EventProcessorImpl) sendPlanUpdateEmail(ctx context.Context, orgID uuid
 							<table role="presentation" style="margin: 24px 0;">
 								<tr>
 									<td style="text-align: center;">
-										<a href="https://app.ryva.io/app/billing" style="display: inline-block; padding: 12px 24px; background-color: #2563eb; color: #ffffff; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 500;">
+										<a href="https://ryva.dev/app/settings/billing" style="display: inline-block; padding: 12px 24px; background-color: #2563eb; color: #ffffff; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 500;">
 											View Subscription
 										</a>
 									</td>
@@ -1139,7 +1139,7 @@ func (p *EventProcessorImpl) sendPlanUpdateEmail(ctx context.Context, orgID uuid
 						<td style="padding: 24px 32px; border-top: 1px solid #e5e7eb; text-align: center;">
 							<p style="margin: 0; font-size: 12px; color: #9ca3af;">
 								© %d Ryva. All rights reserved.<br>
-								<a href="https://app.ryva.io/app/settings/preferences" style="color: #2563eb; text-decoration: none;">Notification Preferences</a>
+								<a href="https://ryva.dev/app/settings/preferences" style="color: #2563eb; text-decoration: none;">Notification Preferences</a>
 							</p>
 						</td>
 					</tr>

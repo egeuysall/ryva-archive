@@ -134,11 +134,13 @@ Users can update their notification preferences through the settings API. Howeve
 The system handles Resend webhook events for email delivery monitoring:
 
 **Handled Events:**
+
 - `email.bounced` - Email bounced (invalid address, full mailbox, etc.)
 - `email.complained` - Spam complaint
 - `email.delivery_delayed` - Temporary delivery failure
 
 **Logged Events:**
+
 - `email.delivered` - Successfully delivered
 - `email.sent` - Sent to recipient's mail server
 - `email.opened` - Email opened (if tracking enabled)
@@ -149,6 +151,7 @@ The system handles Resend webhook events for email delivery monitoring:
 ### Stripe Subscription Events
 
 Subscription events trigger emails:
+
 - `customer.subscription.updated` - Sends plan change email
 - `invoice.payment_failed` - Sends payment failure email
 
@@ -175,6 +178,7 @@ err := notificationSvc.SendNotification(ctx, email.NotificationRequest{
 ### Checking if Email Should Be Sent
 
 The `NotificationService.shouldSendEmail` method automatically checks:
+
 1. If notification type is critical (billing, invitation) → always send
 2. User preference for that notification type
 3. Default behavior if preference not set
@@ -184,11 +188,13 @@ The `NotificationService.shouldSendEmail` method automatically checks:
 ### Unit Tests
 
 Tests are located in:
+
 - `internal/shared/email/notifications_test.go` - Core notification logic
 - `internal/modules/organizations/notifications_test.go` - Organization emails
 - `internal/modules/stripe/processor_test.go` - Stripe event emails
 
 **Test Coverage:**
+
 - ✅ Billing emails always sent regardless of preferences
 - ✅ Invitation emails always sent regardless of preferences
 - ✅ Team activity respects user preferences
@@ -242,7 +248,7 @@ go test ./internal/modules/stripe/... -v
 ```bash
 RESEND_API_KEY=re_xxxxx           # Resend API key
 RESEND_AUDIENCE_ID=xxx            # Resend audience ID
-EMAIL_FROM_ADDRESS=noreply@ryva.io
+EMAIL_FROM_ADDRESS=noreply@ryva.dev
 EMAIL_FROM_NAME="Ryva"
 ```
 
@@ -293,6 +299,7 @@ EMAIL_FROM_NAME="Ryva"
 ### Testing Emails
 
 Use Resend's test mode or:
+
 ```bash
 # Send test notification
 go run cmd/test-email/main.go --to=test@example.com --type=billing
@@ -301,6 +308,7 @@ go run cmd/test-email/main.go --to=test@example.com --type=billing
 ## Support
 
 For issues or questions:
+
 - Check logs: `internal/shared/logger`
 - Review Resend dashboard: https://resend.com/dashboard
 - Check webhook delivery: https://resend.com/webhooks
