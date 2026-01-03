@@ -141,7 +141,7 @@ jobs:
             local expected_count=$1
             log "Verifying all containers are running expected image tag: $EXPECTED_TAG"
 
-            local containers=$(docker compose ps -q backend 2>/dev/null || echo "")
+            local containers=$(docker compose -f docker-compose.yml ps -q backend 2>/dev/null || echo "")
             if [ -z "$containers" ]; then
               log "ERROR: No backend containers found"
               return 1
@@ -168,7 +168,7 @@ jobs:
             if [ "$mismatched" -gt 0 ]; then
               log "ERROR: $mismatched container(s) are running incorrect image versions"
               log "All running containers:"
-              docker compose ps backend
+              docker compose -f docker-compose.yml ps backend
               log "Image details:"
               for container in $containers; do
                 docker inspect "$container" --format='{{.Name}}: {{.Config.Image}}' || true
@@ -183,15 +183,15 @@ jobs:
           # Rollback function
           rollback() {
             log "Initiating rollback..."
-            docker compose down backend 2>/dev/null || true
+            docker compose -f docker-compose.yml down backend 2>/dev/null || true
             if docker image inspect "$PREV_IMAGE" >/dev/null 2>&1; then
               # Extract the SHA tag from the previous image for rollback
               PREV_TAG=$(docker inspect "$PREV_IMAGE" --format='{{index .RepoTags 0}}' | cut -d':' -f2)
               log "Rolling back to image tag: $PREV_TAG"
               echo "GITHUB_REPOSITORY_OWNER=${{ github.repository_owner }}" > .env.compose
               echo "IMAGE_TAG=$PREV_TAG" >> .env.compose
-              docker compose --env-file .env.compose pull backend
-              docker compose --env-file .env.compose up -d --scale backend=$TARGET_INSTANCES --pull never backend
+              docker compose -f docker-compose.yml --env-file .env.compose pull backend
+              docker compose -f docker-compose.yml --env-file .env.compose up -d --scale backend=$TARGET_INSTANCES --pull never backend
               log "Rollback complete - previous version restored"
             else
               log "No previous image found for rollback"
@@ -223,11 +223,11 @@ jobs:
 
           # Ensure Caddy is running (use --pull never to force using already-pulled images)
           log "Ensuring Caddy reverse proxy is running..."
-          docker compose --env-file .env.compose up -d --pull never caddy
+          docker compose -f docker-compose.yml --env-file .env.compose up -d --pull never caddy
 
           # Tag current image for rollback BEFORE cleanup (save the currently running SHA image)
           log "Tagging current image for potential rollback..."
-          CURRENT_CONTAINERS=$(docker compose ps -q backend 2>/dev/null | head -n 1)
+          CURRENT_CONTAINERS=$(docker compose -f docker-compose.yml ps -q backend 2>/dev/null | head -n 1)
           if [ -n "$CURRENT_CONTAINERS" ]; then
             CURRENT_IMAGE=$(docker inspect "$CURRENT_CONTAINERS" --format='{{.Config.Image}}' 2>/dev/null || echo "")
             if [ -n "$CURRENT_IMAGE" ] && docker image inspect "$CURRENT_IMAGE" >/dev/null 2>&1; then
@@ -241,7 +241,7 @@ jobs:
           fi
 
           # Get list of existing backend containers
-          EXISTING_CONTAINERS=$(docker compose ps -q backend 2>/dev/null || echo "")
+          EXISTING_CONTAINERS=$(docker compose -f docker-compose.yml ps -q backend 2>/dev/null || echo "")
           EXISTING_COUNT=$(echo "$EXISTING_CONTAINERS" | grep -c . || echo "0")
           log "Found $EXISTING_COUNT existing backend containers"
 
@@ -257,7 +257,7 @@ jobs:
           fi
 
           # Start canary with --force-recreate and --pull never to use the already-pulled GHCR image
-          docker compose --env-file .env.compose up -d --scale backend=$CANARY_INSTANCES --force-recreate --pull never backend
+          docker compose -f docker-compose.yml --env-file .env.compose up -d --scale backend=$CANARY_INSTANCES --force-recreate --pull never backend
 
           sleep 5
 
@@ -271,7 +271,7 @@ jobs:
           # Wait for canary health
           log "Checking canary instance health..."
           for i in $(seq 1 $HEALTH_CHECK_RETRIES); do
-            HEALTHY=$(docker compose ps backend 2>/dev/null | grep -c "(healthy)" || echo "0")
+            HEALTHY=$(docker compose -f docker-compose.yml ps backend 2>/dev/null | grep -c "(healthy)" || echo "0")
             log "Health check attempt $i/$HEALTH_CHECK_RETRIES: $HEALTHY/$CANARY_INSTANCES healthy"
 
             if [ "$HEALTHY" -ge "$CANARY_INSTANCES" ]; then
@@ -282,9 +282,9 @@ jobs:
             if [ "$i" -eq "$HEALTH_CHECK_RETRIES" ]; then
               log "Canary health check failed after $HEALTH_CHECK_RETRIES attempts"
               log "Container status:"
-              docker compose ps backend
+              docker compose -f docker-compose.yml ps backend
               log "Recent logs:"
-              docker compose logs backend --tail=50
+              docker compose -f docker-compose.yml logs backend --tail=50
               rollback
             fi
 
@@ -293,7 +293,7 @@ jobs:
 
           # Validate canary metrics
           log "Validating canary metrics..."
-          CANARY_CONTAINER=$(docker compose ps -q backend | head -n 1)
+          CANARY_CONTAINER=$(docker compose -f docker-compose.yml ps -q backend | head -n 1)
 
           CPU=$(docker stats "$CANARY_CONTAINER" --no-stream --format "{{.CPUPerc}}" | sed 's/%//')
           MEM=$(docker stats "$CANARY_CONTAINER" --no-stream --format "{{.MemPerc}}" | sed 's/%//')
@@ -342,7 +342,7 @@ jobs:
 
             # Scale up with force-recreate to ensure new image (env already written earlier)
             log "Scaling to $i instances with force-recreate..."
-            docker compose --env-file .env.compose up -d --scale backend=$i --force-recreate --pull never backend
+            docker compose -f docker-compose.yml --env-file .env.compose up -d --scale backend=$i --force-recreate --pull never backend
 
             sleep 5
 
@@ -355,7 +355,7 @@ jobs:
 
             # Wait for new instance health
             for j in $(seq 1 $HEALTH_CHECK_RETRIES); do
-              HEALTHY=$(docker compose ps backend 2>/dev/null | grep -c "(healthy)" || echo "0")
+              HEALTHY=$(docker compose -f docker-compose.yml ps backend 2>/dev/null | grep -c "(healthy)" || echo "0")
               log "Instance $i health check attempt $j/$HEALTH_CHECK_RETRIES: $HEALTHY/$i healthy"
 
               if [ "$HEALTHY" -ge "$i" ]; then
@@ -366,9 +366,9 @@ jobs:
               if [ "$j" -eq "$HEALTH_CHECK_RETRIES" ]; then
                 log "Instance $i health check failed"
                 log "Container status:"
-                docker compose ps backend
+                docker compose -f docker-compose.yml ps backend
                 log "Recent logs:"
-                docker compose logs backend --tail=50
+                docker compose -f docker-compose.yml logs backend --tail=50
                 rollback
               fi
 
@@ -379,7 +379,7 @@ jobs:
             log "Validating metrics for all instances..."
             ALL_HEALTHY=true
 
-            for CONTAINER in $(docker compose ps -q backend); do
+            for CONTAINER in $(docker compose -f docker-compose.yml ps -q backend); do
               CPU=$(docker stats "$CONTAINER" --no-stream --format "{{.CPUPerc}}" | sed 's/%//')
               MEM=$(docker stats "$CONTAINER" --no-stream --format "{{.MemPerc}}" | sed 's/%//')
 
@@ -397,11 +397,11 @@ jobs:
 
           # Final validation
           log "Running final validation..."
-          FINAL_HEALTHY=$(docker compose ps backend 2>/dev/null | grep -c "(healthy)" || echo "0")
+          FINAL_HEALTHY=$(docker compose -f docker-compose.yml ps backend 2>/dev/null | grep -c "(healthy)" || echo "0")
 
           if [ "$FINAL_HEALTHY" -ne "$TARGET_INSTANCES" ]; then
             log "Final health check failed: $FINAL_HEALTHY/$TARGET_INSTANCES healthy"
-            docker compose ps backend
+            docker compose -f docker-compose.yml ps backend
             rollback
           fi
 
@@ -422,15 +422,15 @@ jobs:
           log "Running instances: $TARGET_INSTANCES"
           log "Healthy instances: $FINAL_HEALTHY"
           log ""
-          docker compose ps backend
+          docker compose -f docker-compose.yml ps backend
           log ""
           log "Image verification:"
-          for container in $(docker compose ps -q backend); do
+          for container in $(docker compose -f docker-compose.yml ps -q backend); do
             docker inspect "$container" --format='{{.Name}}: {{.Config.Image}}' || true
           done
           log ""
           log "Resource usage:"
-          docker stats --no-stream --format "table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}" $(docker compose ps backend -q)
+          docker stats --no-stream --format "table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}" $(docker compose -f docker-compose.yml ps backend -q)
 
           # Cleanup old images
           log "Cleaning up old images..."
@@ -471,7 +471,7 @@ jobs:
             echo "Checking internal health status..."
 
             INTERNAL_CHECK=$(ssh -i ~/.ssh/deploy_key "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" \
-              "cd ~/ryva && docker compose ps backend | grep -c 'healthy' || echo '0'")
+              "cd ~/ryva && docker compose -f docker-compose.yml ps backend | grep -c 'healthy' || echo '0'")
 
             if [ "$INTERNAL_CHECK" -eq "3" ]; then
               echo "All 3 backend instances are healthy internally"
@@ -564,15 +564,15 @@ jobs:
           echo "cd ~/ryva" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "# View container status" >> $GITHUB_STEP_SUMMARY
-          echo "docker compose ps backend" >> $GITHUB_STEP_SUMMARY
+          echo "docker compose -f docker-compose.yml ps backend" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "# View logs" >> $GITHUB_STEP_SUMMARY
-          echo "docker compose logs backend --tail=100 -f" >> $GITHUB_STEP_SUMMARY
+          echo "docker compose -f docker-compose.yml logs backend --tail=100 -f" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "# Rollback to previous image" >> $GITHUB_STEP_SUMMARY
-          echo "docker compose down backend" >> $GITHUB_STEP_SUMMARY
+          echo "docker compose -f docker-compose.yml down backend" >> $GITHUB_STEP_SUMMARY
           echo "docker tag ryva-backend:previous ryva-backend:latest" >> $GITHUB_STEP_SUMMARY
-          echo "docker compose up -d --scale backend=3 backend" >> $GITHUB_STEP_SUMMARY
+          echo "docker compose -f docker-compose.yml up -d --scale backend=3 backend" >> $GITHUB_STEP_SUMMARY
           echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
 
       - name: Notify Slack on success
@@ -652,8 +652,8 @@ jobs:
           echo "\`\`\`bash" >> $GITHUB_STEP_SUMMARY
           echo "ssh ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" >> $GITHUB_STEP_SUMMARY
           echo "cd ~/ryva" >> $GITHUB_STEP_SUMMARY
-          echo "docker compose logs backend --tail=100" >> $GITHUB_STEP_SUMMARY
-          echo "docker compose ps backend" >> $GITHUB_STEP_SUMMARY
+          echo "docker compose -f docker-compose.yml logs backend --tail=100" >> $GITHUB_STEP_SUMMARY
+          echo "docker compose -f docker-compose.yml ps backend" >> $GITHUB_STEP_SUMMARY
           echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
 
       - name: Cleanup
