@@ -188,9 +188,9 @@ jobs:
               # Extract the SHA tag from the previous image for rollback
               PREV_TAG=$(docker inspect "$PREV_IMAGE" --format='{{index .RepoTags 0}}' | cut -d':' -f2)
               log "Rolling back to image tag: $PREV_TAG"
-              GITHUB_REPOSITORY_OWNER="${{ github.repository_owner }}" \
-              IMAGE_TAG="$PREV_TAG" \
-              docker compose up -d --scale backend=$TARGET_INSTANCES --pull never backend
+              echo "GITHUB_REPOSITORY_OWNER=${{ github.repository_owner }}" > .env.compose
+              echo "IMAGE_TAG=$PREV_TAG" >> .env.compose
+              docker compose --env-file .env.compose up -d --scale backend=$TARGET_INSTANCES --pull never backend
               log "Rollback complete - previous version restored"
             else
               log "No previous image found for rollback"
@@ -238,13 +238,15 @@ jobs:
           fi
 
           # Start canary with --force-recreate and --pull never (we already pulled)
-          # Set env vars for docker-compose.yml: use SHA tag directly
-          log "Setting environment variables for Docker Compose..."
+          # Write env vars to .env file for docker-compose.yml
+          log "Writing environment variables to .env.compose file..."
           log "GITHUB_REPOSITORY_OWNER=${{ github.repository_owner }}"
           log "IMAGE_TAG=${{ github.sha }}"
-          GITHUB_REPOSITORY_OWNER="${{ github.repository_owner }}" \
-          IMAGE_TAG="${{ github.sha }}" \
-          docker compose up -d --scale backend=$CANARY_INSTANCES --force-recreate --pull never backend
+          echo "GITHUB_REPOSITORY_OWNER=${{ github.repository_owner }}" > .env.compose
+          echo "IMAGE_TAG=${{ github.sha }}" >> .env.compose
+          log "Contents of .env.compose:"
+          cat .env.compose
+          docker compose --env-file .env.compose up -d --scale backend=$CANARY_INSTANCES --force-recreate --pull never backend
 
           sleep 5
 
@@ -329,9 +331,9 @@ jobs:
 
             # Scale up with force-recreate to ensure new image
             log "Scaling to $i instances with force-recreate..."
-            GITHUB_REPOSITORY_OWNER="${{ github.repository_owner }}" \
-            IMAGE_TAG="${{ github.sha }}" \
-            docker compose up -d --scale backend=$i --force-recreate --pull never backend
+            echo "GITHUB_REPOSITORY_OWNER=${{ github.repository_owner }}" > .env.compose
+            echo "IMAGE_TAG=${{ github.sha }}" >> .env.compose
+            docker compose --env-file .env.compose up -d --scale backend=$i --force-recreate --pull never backend
 
             sleep 5
 
