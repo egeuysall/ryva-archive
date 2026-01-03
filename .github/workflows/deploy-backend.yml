@@ -183,6 +183,13 @@ jobs:
           # Rollback function
           rollback() {
             log "Initiating rollback..."
+
+            # Restore Dockerfile before rollback
+            if [ -f "apps/api/Dockerfile.disabled" ]; then
+              mv apps/api/Dockerfile.disabled apps/api/Dockerfile
+              log "Dockerfile restored during rollback"
+            fi
+
             docker compose -f docker-compose.yml down backend 2>/dev/null || true
             if docker image inspect "$PREV_IMAGE" >/dev/null 2>&1; then
               # Extract the SHA tag from the previous image for rollback
@@ -199,8 +206,19 @@ jobs:
             exit 1
           }
 
-          # Set COMPOSE_FILE to explicitly use only docker-compose.yml (not docker-compose.local.yml)
-          export COMPOSE_FILE=docker-compose.yml
+          # CRITICAL: Delete docker-compose.local.yml to prevent Compose from using it
+          log "Removing docker-compose.local.yml to prevent builds..."
+          if [ -f "docker-compose.local.yml" ]; then
+            rm -f docker-compose.local.yml
+            log "docker-compose.local.yml removed"
+          fi
+
+          # CRITICAL: Temporarily rename Dockerfile to prevent builds
+          log "Temporarily renaming Dockerfile to prevent builds..."
+          if [ -f "apps/api/Dockerfile" ]; then
+            mv apps/api/Dockerfile apps/api/Dockerfile.disabled
+            log "Dockerfile renamed to Dockerfile.disabled"
+          fi
 
           # Write env vars to .env file for docker-compose.yml FIRST
           log "Writing environment variables to .env.compose file..."
@@ -436,6 +454,13 @@ jobs:
           log "Cleaning up old images..."
           docker image prune -f --filter "label=org.opencontainers.image.source=egeuysall/ryva" --filter "until=24h"
           docker system prune -f --volumes=false
+
+          # Restore Dockerfile after successful deployment
+          log "Restoring Dockerfile..."
+          if [ -f "apps/api/Dockerfile.disabled" ]; then
+            mv apps/api/Dockerfile.disabled apps/api/Dockerfile
+            log "Dockerfile restored"
+          fi
 
           log "Deployment completed successfully"
           ENDSSH
