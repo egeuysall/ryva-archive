@@ -290,6 +290,12 @@ jobs:
           log "Pulling caddy image from registry: $CADDY_IMAGE"
           docker pull "$CADDY_IMAGE" || { log "Failed to pull caddy image"; exit 1; }
 
+          # Remove ALL local ryva-backend images to force Docker Compose to use GHCR images
+          log "Cleaning up local ryva-backend images to ensure GHCR images are used..."
+          docker images --format "{{.Repository}}:{{.Tag}}" | grep "^ryva-backend" | xargs -r docker rmi -f 2>/dev/null || true
+          docker images --filter "reference=ryva-backend" -q | xargs -r docker rmi -f 2>/dev/null || true
+          log "Local image cleanup complete"
+
           # Ensure Caddy is running (using pre-pulled image from GHCR)
           log "Ensuring Caddy reverse proxy is running..."
           docker compose -f docker-compose.yml --env-file .env.compose up -d --no-build caddy
