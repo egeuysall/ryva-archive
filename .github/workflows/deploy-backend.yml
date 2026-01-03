@@ -181,7 +181,7 @@ jobs:
           # Image verification function - HARD ASSERTION
           verify_image_tags() {
             local expected_count=$1
-            log "Verifying all containers are running expected image tag: $EXPECTED_TAG"
+            log "Verifying all containers are running correct image (digest verification)"
 
             local containers=$(docker compose -f docker-compose.yml ps -q backend 2>/dev/null || echo "")
             if [ -z "$containers" ]; then
@@ -195,14 +195,26 @@ jobs:
               return 1
             fi
 
+            # Get the expected image digest
+            local expected_image_id=$(docker inspect "$IMAGE" --format='{{.Id}}' 2>/dev/null || echo "")
+            if [ -z "$expected_image_id" ]; then
+              log "ERROR: Could not get expected image ID for $IMAGE"
+              return 1
+            fi
+            log "Expected image ID: $expected_image_id"
+
             local mismatched=0
             for container in $containers; do
-              local image=$(docker inspect "$container" --format='{{.Config.Image}}' 2>/dev/null || echo "")
-              log "Container $container is using image: $image"
+              # Get the actual image ID from the container
+              local container_image_id=$(docker inspect "$container" --format='{{.Image}}' 2>/dev/null || echo "")
+              local container_image_name=$(docker inspect "$container" --format='{{.Config.Image}}' 2>/dev/null || echo "")
 
-              if ! echo "$image" | grep -q "$EXPECTED_TAG"; then
-                log "ERROR: Container $container is NOT using expected tag $EXPECTED_TAG"
-                log "ERROR: Found image: $image"
+              log "Container $container: image=$container_image_name, ID=$container_image_id"
+
+              if [ "$container_image_id" != "$expected_image_id" ]; then
+                log "ERROR: Container $container is NOT using expected image"
+                log "ERROR: Container image ID: $container_image_id"
+                log "ERROR: Expected image ID: $expected_image_id"
                 mismatched=$((mismatched + 1))
               fi
             done
@@ -211,14 +223,14 @@ jobs:
               log "ERROR: $mismatched container(s) are running incorrect image versions"
               log "All running containers:"
               docker compose -f docker-compose.yml ps backend
-              log "Image details:"
+              log "Detailed image info:"
               for container in $containers; do
-                docker inspect "$container" --format='{{.Name}}: {{.Config.Image}}' || true
+                docker inspect "$container" --format='{{.Name}}: {{.Config.Image}} (SHA: {{.Image}})' || true
               done
               return 1
             fi
 
-            log "SUCCESS: All $container_count containers verified running image with tag $EXPECTED_TAG"
+            log "SUCCESS: All $container_count containers verified running correct image (digest match)"
             return 0
           }
 
