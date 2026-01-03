@@ -144,6 +144,15 @@ jobs:
             "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" \
             "echo 'SSH connection successful'"
 
+      - name: Upload docker-compose.yml to VPS
+        run: |
+          scp -i ~/.ssh/deploy_key \
+            -o ConnectTimeout=10 \
+            -o StrictHostKeyChecking=yes \
+            docker-compose.yml \
+            "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:~/ryva/docker-compose.yml"
+          echo "docker-compose.yml uploaded successfully"
+
       - name: Deploy backend with rolling update
         id: deploy
         run: |
@@ -168,12 +177,6 @@ jobs:
           HEALTH_CHECK_INTERVAL=${{ env.HEALTH_CHECK_INTERVAL }}
 
           cd ~/ryva || { echo "Failed to cd to ~/ryva"; exit 1; }
-
-          # Pull latest code to get updated docker-compose.yml and configurations
-          echo "[$(date +'%Y-%m-%d %H:%M:%S')] Updating repository to latest commit..."
-          git fetch origin
-          git reset --hard origin/${{ github.ref_name }}
-          echo "[$(date +'%Y-%m-%d %H:%M:%S')] Repository updated to: $(git rev-parse HEAD)"
 
           # Logging function
           log() {
