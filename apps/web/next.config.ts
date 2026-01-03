@@ -1,6 +1,7 @@
 import { withSentryConfig } from '@sentry/nextjs';
 import createMDX from '@next/mdx';
 import type { NextConfig } from 'next';
+import path from 'path';
 
 const nextConfig: NextConfig = {
   reactCompiler: true,
@@ -8,6 +9,11 @@ const nextConfig: NextConfig = {
   productionBrowserSourceMaps: false,
   poweredByHeader: false,
   compress: true,
+
+  // Set Turbopack root to workspace root
+  turbopack: {
+    root: path.resolve(__dirname, '../../'),
+  },
 
   // Configure pageExtensions to include MDX files
   pageExtensions: ['js', 'jsx', 'md', 'mdx', 'ts', 'tsx'],
@@ -64,8 +70,8 @@ const nextConfig: NextConfig = {
             key: 'Content-Security-Policy',
             value:
               process.env.NODE_ENV === 'development'
-                ? "default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline' https://js.hcaptcha.com https://hcaptcha.com https://*.hcaptcha.com https://va.vercel-scripts.com https://core.sanity-cdn.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: blob: https://*.hcaptcha.com; font-src 'self' data:; connect-src 'self' http://localhost:* https: wss: https://*.hcaptcha.com; frame-src 'self' https://*.hcaptcha.com; frame-ancestors 'self'; worker-src 'self' blob:;"
-                : "default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline' https://js.hcaptcha.com https://hcaptcha.com https://*.hcaptcha.com https://va.vercel-scripts.com https://core.sanity-cdn.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: blob: https://*.hcaptcha.com; font-src 'self' data:; connect-src 'self' https: wss: https://*.hcaptcha.com; frame-src 'self' https://*.hcaptcha.com; frame-ancestors 'self'; worker-src 'self' blob:;",
+                ? "default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline' https://js.hcaptcha.com https://hcaptcha.com https://*.hcaptcha.com https://va.vercel-scripts.com https://core.sanity-cdn.com https://js.stripe.com https://hooks.stripe.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: blob: https://*.hcaptcha.com; font-src 'self' data:; connect-src 'self' http://localhost:* https: wss: https://*.hcaptcha.com https://api.stripe.com; frame-src 'self' https://*.hcaptcha.com https://js.stripe.com https://hooks.stripe.com; frame-ancestors 'self'; worker-src 'self' blob:;"
+                : "default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline' https://js.hcaptcha.com https://hcaptcha.com https://*.hcaptcha.com https://va.vercel-scripts.com https://core.sanity-cdn.com https://js.stripe.com https://hooks.stripe.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: blob: https://*.hcaptcha.com; font-src 'self' data:; connect-src 'self' https: wss: https://*.hcaptcha.com https://api.stripe.com; frame-src 'self' https://*.hcaptcha.com https://js.stripe.com https://hooks.stripe.com; frame-ancestors 'self'; worker-src 'self' blob:;",
           },
         ],
       },
@@ -129,11 +135,11 @@ export default withSentryConfig(withMDX(nextConfig), {
   widenClientFileUpload: true,
 
   // Automatically tree-shake Sentry logger statements to reduce bundle size
-  disableLogger: true,
-
-  // Enables automatic instrumentation of Vercel Cron Monitors. (Does not yet work with App Router route handlers.)
-  // See the following for more information:
-  // https://docs.sentry.io/product/crons/
-  // https://vercel.com/docs/cron-jobs
-  automaticVercelMonitors: true,
+  webpack: {
+    treeshake: {
+      removeDebugLogging: true,
+    },
+    // Enables automatic instrumentation of Vercel Cron Monitors
+    automaticVercelMonitors: true,
+  },
 });

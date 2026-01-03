@@ -10,8 +10,11 @@ import (
 	"syscall"
 	"time"
 
+	dbauth "github.com/egeuysall/ryva/internal/db/auth"
+	dbbilling "github.com/egeuysall/ryva/internal/db/billing"
 	"github.com/egeuysall/ryva/internal/db/organizations"
 	"github.com/egeuysall/ryva/internal/modules/auth"
+	"github.com/egeuysall/ryva/internal/modules/billing"
 	organizationsModule "github.com/egeuysall/ryva/internal/modules/organizations"
 	"github.com/egeuysall/ryva/internal/modules/waitlist"
 	"github.com/egeuysall/ryva/internal/router"
@@ -19,6 +22,7 @@ import (
 	"github.com/egeuysall/ryva/internal/shared/email"
 	"github.com/egeuysall/ryva/internal/shared/logger"
 	"github.com/egeuysall/ryva/internal/shared/middleware"
+	sharedstripe "github.com/egeuysall/ryva/internal/shared/stripe"
 	"github.com/getsentry/sentry-go"
 	"github.com/joho/godotenv"
 )
@@ -74,8 +78,21 @@ func main() {
 	emailClient := email.NewClient(email.Config{
 		APIKey:     os.Getenv("RESEND_API_KEY"),
 		AudienceID: os.Getenv("RESEND_AUDIENCE_ID"),
+		FromEmail:  os.Getenv("RESEND_FROM_EMAIL"),
+		FromName:   os.Getenv("RESEND_FROM_NAME"),
 	})
-	log.Println("Email client initialized")
+	notificationService := email.NewNotificationService(emailClient)
+
+	// Initialize template renderer
+	baseURL := os.Getenv("BASE_URL")
+	if baseURL == "" {
+		baseURL = "https://ryva.dev"
+	}
+	templateRenderer, err := email.NewTemplateRenderer(baseURL)
+	if err != nil {
+		log.Fatalf("Failed to initialize template renderer: %v", err)
+	}
+	log.Println("Email client, notification service, and template renderer initialized")
 
 	// Initialize waitlist module
 	waitlistRepo := waitlist.NewRepository(dbPool)
@@ -92,9 +109,25 @@ func main() {
 	// Initialize organizations module
 	orgQueries := organizations.New(dbPool)
 	orgRepo := organizationsModule.NewRepository(orgQueries)
-	orgService := organizationsModule.NewService(orgRepo)
+	authQueries := dbauth.New(dbPool)
+	orgService := organizationsModule.NewService(orgRepo, authQueries, notificationService, templateRenderer)
 	orgHandler := organizationsModule.NewHandler(orgService)
 	log.Println("Organizations module initialized")
+
+	// Initialize billing module
+	billingQueries := dbbilling.New(dbPool)
+	billingRepo := billing.NewRepository(billingQueries)
+
+	stripeClient := sharedstripe.NewClient(&sharedstripe.Config{
+		SecretKey:       os.Getenv("STRIPE_SECRET_KEY"),
+		WebhookSecret:   os.Getenv("STRIPE_WEBHOOK_SECRET"),
+		PersonalPriceID: os.Getenv("STRIPE_PERSONAL_PRICE_ID"),
+		TeamPriceID:     os.Getenv("STRIPE_TEAM_PRICE_ID"),
+	})
+
+	billingService := billing.NewService(billingRepo, orgRepo, orgQueries, stripeClient, dbPool, notificationService, authQueries, templateRenderer)
+	billingHandler := billing.NewHandler(billingService, os.Getenv("STRIPE_WEBHOOK_SECRET"))
+	log.Println("Billing module initialized")
 
 	// Validate auth configuration
 	authConfig := middleware.AuthConfig{
@@ -120,6 +153,7 @@ func main() {
 			Waitlist:      waitlistHandler,
 			Auth:          authHandler,
 			Organizations: orgHandler,
+			Billing:       billingHandler,
 		},
 	)
 

@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { LayoutDashboard, Settings, FolderKanban } from 'lucide-react';
+import { LayoutDashboard, Settings, FolderKanban, Mail } from 'lucide-react';
 
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
@@ -35,6 +35,11 @@ const navMain = [
     ],
   },
   {
+    title: 'Invitations',
+    url: '/app/invitations',
+    icon: Mail,
+  },
+  {
     title: 'Settings',
     url: '/app/settings',
     icon: Settings,
@@ -55,8 +60,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   // Transform user data for NavUser
   const user = userData
     ? {
-        name: userData.full_name || userData.email.split('@')[0],
-        email: userData.email,
+        name: userData.full_name || (userData.email ? userData.email.split('@')[0] : 'User'),
+        email: userData.email || '',
         avatar:
           userData.avatar_url && userData.avatar_url.trim() !== ''
             ? userData.avatar_url

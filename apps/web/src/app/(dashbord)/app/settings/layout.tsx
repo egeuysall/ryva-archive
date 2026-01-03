@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { User, Building2 } from 'lucide-react';
+import { User, Building2, CreditCard, Settings } from 'lucide-react';
 
 const settingsNavItems = [
   {
@@ -15,6 +15,16 @@ const settingsNavItems = [
     title: 'Organizations',
     href: '/app/settings/organizations',
     icon: Building2,
+  },
+  {
+    title: 'Billing',
+    href: '/app/settings/billing',
+    icon: CreditCard,
+  },
+  {
+    title: 'Preferences',
+    href: '/app/settings/preferences',
+    icon: Settings,
   },
 ];
 

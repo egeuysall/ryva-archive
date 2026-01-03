@@ -1,17 +1,9 @@
-CREATE TYPE public.organization_plan AS ENUM ('free', 'team', 'enterprise');
+-- Organizations domain schema
+-- Organizations, members, invitations, and related types
+
+CREATE TYPE public.organization_plan AS ENUM ('free', 'personal', 'team', 'enterprise');
 CREATE TYPE public.organization_role AS ENUM ('owner', 'admin', 'member');
 CREATE TYPE public.invitation_status AS ENUM ('pending', 'accepted', 'expired', 'revoked');
-
-CREATE TABLE public.users (
-    id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
-    email TEXT NOT NULL UNIQUE,
-    full_name TEXT,
-    avatar_url TEXT,
-    onboarding_completed BOOLEAN NOT NULL DEFAULT false,
-    preferences JSONB NOT NULL DEFAULT '{}',
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
 
 CREATE TABLE public.organizations (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -32,7 +24,7 @@ CREATE TABLE public.organizations (
     ),
     CONSTRAINT slug_required_for_paid_plans CHECK (
         (plan = 'free' AND slug IS NULL) OR
-        (plan IN ('team', 'enterprise') AND slug IS NOT NULL)
+        (plan IN ('personal', 'team', 'enterprise') AND slug IS NOT NULL)
     )
 );
 
@@ -79,16 +71,5 @@ CREATE TABLE public.invitations (
 CREATE TABLE public.reserved_subdomains (
     subdomain TEXT PRIMARY KEY,
     reason TEXT,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE TABLE public.waitlist (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    email TEXT NOT NULL UNIQUE,
-    name TEXT,
-    referral_code TEXT UNIQUE,
-    referred_by UUID REFERENCES public.waitlist(id),
-    position INTEGER NOT NULL,
-    status TEXT NOT NULL DEFAULT 'pending',
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

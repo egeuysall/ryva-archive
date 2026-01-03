@@ -65,6 +65,21 @@ SELECT * FROM public.invitations
 WHERE email = $1 AND status = 'pending'
 ORDER BY created_at DESC;
 
+-- name: ListUserInvitationsDetailed :many
+SELECT
+    i.*,
+    o.name as organization_name,
+    o.slug as organization_slug,
+    o.plan as organization_plan,
+    inviter.email as invited_by_email,
+    inviter.full_name as invited_by_name,
+    inviter.avatar_url as invited_by_avatar
+FROM public.invitations i
+INNER JOIN public.organizations o ON o.id = i.organization_id
+INNER JOIN public.users inviter ON inviter.id = i.invited_by
+WHERE i.email = $1 AND i.status = 'pending'
+ORDER BY i.created_at DESC;
+
 -- name: CountOrganizationInvitations :one
 SELECT COUNT(*) FROM public.invitations
 WHERE organization_id = $1;

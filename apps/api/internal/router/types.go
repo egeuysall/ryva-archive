@@ -8,6 +8,7 @@ type Handlers struct {
 	Waitlist      WaitlistHandler
 	Auth          AuthHandler
 	Organizations OrganizationHandler
+	Billing       BillingHandler
 }
 
 // AuthMiddleware holds the auth middleware configuration
@@ -37,4 +38,21 @@ type OrganizationHandler interface {
 	UpdateOrganization(w http.ResponseWriter, r *http.Request)
 	DeleteOrganization(w http.ResponseWriter, r *http.Request)
 	ListUserOrganizations(w http.ResponseWriter, r *http.Request)
+	InviteMember(w http.ResponseWriter, r *http.Request)
+	ListPendingInvitations(w http.ResponseWriter, r *http.Request)
+	CancelInvitation(w http.ResponseWriter, r *http.Request)
+	ResendInvitation(w http.ResponseWriter, r *http.Request)
+	ListUserInvitations(w http.ResponseWriter, r *http.Request)
+	AcceptInvitation(w http.ResponseWriter, r *http.Request)
+	DeclineInvitation(w http.ResponseWriter, r *http.Request)
+}
+
+// BillingHandler defines the interface for billing HTTP operations
+type BillingHandler interface {
+	CreateCheckoutSession(w http.ResponseWriter, r *http.Request)
+	CreateBillingPortalSession(w http.ResponseWriter, r *http.Request)
+	GetSubscriptionStatus(w http.ResponseWriter, r *http.Request)
+	CancelSubscription(w http.ResponseWriter, r *http.Request)
+	VerifyCheckoutSession(w http.ResponseWriter, r *http.Request)
+	HandleWebhook(w http.ResponseWriter, r *http.Request)
 }

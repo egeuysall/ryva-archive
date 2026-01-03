@@ -129,12 +129,23 @@ func (r *Repository) UpdateUserPreferences(ctx context.Context, userID uuid.UUID
 		return nil, apperrors.InvalidInput("invalid preferences format").WithInternal(err)
 	}
 
-	params := auth.UpdateUserPreferencesParams{
-		ID:          UUIDToPgUUID(userID),
-		Preferences: prefsBytes,
-	}
+	// Execute raw SQL to properly handle JSONB
+	// The issue is that sqlc-generated code passes []byte which pgx interprets as binary,
+	// but PostgreSQL JSONB columns expect text that will be parsed as JSON
+	query := `UPDATE public.users SET preferences = $1::jsonb, updated_at = NOW() WHERE id = $2 RETURNING *`
 
-	dbUser, err := r.queries.UpdateUserPreferences(ctx, params)
+	var dbUser auth.User
+	err = r.pool.QueryRow(ctx, query, string(prefsBytes), UUIDToPgUUID(userID)).Scan(
+		&dbUser.ID,
+		&dbUser.Email,
+		&dbUser.FullName,
+		&dbUser.AvatarUrl,
+		&dbUser.CreatedAt,
+		&dbUser.UpdatedAt,
+		&dbUser.OnboardingCompleted,
+		&dbUser.Preferences,
+	)
+
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, apperrors.NotFound("User not found")

@@ -79,6 +79,7 @@ type OrganizationPlan string
 
 const (
 	OrganizationPlanFree       OrganizationPlan = "free"
+	OrganizationPlanPersonal   OrganizationPlan = "personal"
 	OrganizationPlanTeam       OrganizationPlan = "team"
 	OrganizationPlanEnterprise OrganizationPlan = "enterprise"
 )
@@ -121,6 +122,7 @@ func (ns NullOrganizationPlan) Value() (driver.Value, error) {
 func (e OrganizationPlan) Valid() bool {
 	switch e {
 	case OrganizationPlanFree,
+		OrganizationPlanPersonal,
 		OrganizationPlanTeam,
 		OrganizationPlanEnterprise:
 		return true
@@ -131,6 +133,7 @@ func (e OrganizationPlan) Valid() bool {
 func AllOrganizationPlanValues() []OrganizationPlan {
 	return []OrganizationPlan{
 		OrganizationPlanFree,
+		OrganizationPlanPersonal,
 		OrganizationPlanTeam,
 		OrganizationPlanEnterprise,
 	}
@@ -251,15 +254,4 @@ type User struct {
 	Preferences         []byte             `json:"preferences"`
 	CreatedAt           pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt           pgtype.Timestamptz `json:"updated_at"`
-}
-
-type Waitlist struct {
-	ID           pgtype.UUID        `json:"id"`
-	Email        string             `json:"email"`
-	Name         pgtype.Text        `json:"name"`
-	ReferralCode pgtype.Text        `json:"referral_code"`
-	ReferredBy   pgtype.UUID        `json:"referred_by"`
-	Position     int32              `json:"position"`
-	Status       string             `json:"status"`
-	CreatedAt    pgtype.Timestamptz `json:"created_at"`
 }

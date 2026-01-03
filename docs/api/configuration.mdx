@@ -1,0 +1,112 @@
+# API Configuration
+
+Type-safe configuration for Ryva API. Loaded from environment variables with automatic validation.
+
+## Quick Start
+
+```go
+import "github.com/egeuysall/ryva/internal/config"
+
+cfg, err := config.Load()
+if err != nil {
+    log.Fatal(err)
+}
+
+port := cfg.Server.GetPort()
+dbURL := cfg.Database.URL
+```
+
+## Environment Variables
+
+### Required
+
+```bash
+DATABASE_URL=postgresql://user:pass@localhost:5432/ryva
+JWT_SECRET=your-secret-key
+SUPABASE_URL=https://xxx.supabase.co
+STRIPE_SECRET_KEY=sk_test_xxx
+STRIPE_WEBHOOK_SECRET=whsec_xxx
+```
+
+### Optional (with defaults)
+
+```bash
+PORT=8080
+GO_ENV=development
+DB_MAX_CONNS=25
+RESEND_API_KEY=re_xxx
+STRIPE_PERSONAL_PRICE_ID=price_xxx
+SENTRY_DSN=https://xxx@sentry.io/xxx
+```
+
+## Config Sections
+
+### Server
+
+```go
+cfg.Server.IsDevelopment() bool
+cfg.Server.GetAddress() string
+cfg.Server.GetPort() string
+```
+
+### Database
+
+```go
+cfg.Database.URL
+cfg.Database.MaxConns
+```
+
+### Auth
+
+```go
+cfg.Auth.JWTSecret
+cfg.Auth.SupabaseURL
+```
+
+### Stripe
+
+```go
+cfg.Stripe.SecretKey
+cfg.Stripe.WebhookSecret
+cfg.Stripe.PersonalPriceID
+cfg.Stripe.TeamPriceID
+```
+
+## Usage
+
+```go
+// Initialize database
+pool := database.NewPool(ctx, database.Config{
+    URL:           cfg.Database.URL,
+    MaxConns:      cfg.Database.MaxConns,
+    IsDevelopment: cfg.IsDevelopment(),
+})
+
+// Initialize Stripe
+stripeClient := stripe.NewClient(&stripe.Config{
+    SecretKey:       cfg.Stripe.SecretKey,
+    WebhookSecret:   cfg.Stripe.WebhookSecret,
+    PersonalPriceID: cfg.Stripe.PersonalPriceID,
+    TeamPriceID:     cfg.Stripe.TeamPriceID,
+})
+
+// Conditional init
+if cfg.Sentry.IsEnabled() {
+    sentry.Init(cfg.Sentry.DSN)
+}
+```
+
+## Validation
+
+Automatic validation on load:
+
+- Required fields present
+- Valid environment names
+- Connection limits valid
+- Warns on missing optional fields in production
+
+## Adding Config
+
+1. Create `internal/config/newservice.go` with struct and `loadXXXConfig()`
+2. Add to `Config` struct in `config.go`
+3. Call validation in `Config.Validate()`

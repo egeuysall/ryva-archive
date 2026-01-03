@@ -48,51 +48,52 @@ export function CreateOrganizationDialog({
     },
   });
 
-  const onSubmit = async (data: CreateOrganizationRequest) => {
-    try {
-      const payload: CreateOrganizationRequest = {
-        name: data.name,
-        plan: 'free', // Free plan only until Stripe integration
-      };
+  const onSubmit = (data: CreateOrganizationRequest) => {
+    const payload: CreateOrganizationRequest = {
+      name: data.name,
+      plan: 'free', // Free plan only until Stripe integration
+    };
 
-      const result = await createOrganization.mutateAsync(payload);
+    createOrganization.mutate(payload, {
+      onSuccess: result => {
+        toast.success('Organization created successfully!', {
+          description: `${data.name} has been created.`,
+        });
 
-      toast.success('Organization created successfully!', {
-        description: `${data.name} has been created.`,
-      });
-
-      form.reset();
-      onOpenChange(false);
-      if (result?.id) {
-        onSuccess?.(result.id);
-      }
-    } catch (error) {
-      // Extract error message from API response
-      let message = 'Failed to create organization';
-      let title = 'Creation failed';
-
-      if (error && typeof error === 'object' && 'error' in error) {
-        const apiError = error as {
-          error?: { message?: string; details?: Record<string, string> };
-        };
-        if (apiError.error?.message) {
-          message = apiError.error.message;
-          // If it's a plan limit error, customize the title
-          if (
-            message.toLowerCase().includes('free plan') ||
-            message.toLowerCase().includes('only create one')
-          ) {
-            title = 'Organization limit reached';
-          }
+        form.reset();
+        onOpenChange(false);
+        if (result?.id) {
+          onSuccess?.(result.id);
         }
-      } else if (error instanceof Error) {
-        message = error.message;
-      }
+      },
+      onError: (error: unknown) => {
+        // Extract error message from API response
+        let message = 'Failed to create organization';
+        let title = 'Creation failed';
 
-      toast.error(title, {
-        description: message,
-      });
-    }
+        if (error && typeof error === 'object' && 'error' in error) {
+          const apiError = error as {
+            error?: { message?: string; details?: Record<string, string> };
+          };
+          if (apiError.error?.message) {
+            message = apiError.error.message;
+            // If it's a plan limit error, customize the title
+            if (
+              message.toLowerCase().includes('free plan') ||
+              message.toLowerCase().includes('only create one')
+            ) {
+              title = 'Organization limit reached';
+            }
+          }
+        } else if (error instanceof Error) {
+          message = error.message;
+        }
+
+        toast.error(title, {
+          description: message,
+        });
+      },
+    });
   };
 
   return (
