@@ -202,16 +202,7 @@ jobs:
           log "Ensuring Caddy reverse proxy is running..."
           docker compose up -d caddy
 
-          # Pull new image
-          log "Pulling new image from registry: $IMAGE"
-          docker pull "$IMAGE" || { log "Failed to pull image"; exit 1; }
-
-          # Remove any local 'ryva-backend' images without full path to prevent cache conflicts
-          log "Removing local ryva-backend images to prevent cache conflicts..."
-          docker images --format "{{.Repository}}:{{.Tag}}" | grep -E "^ryva-backend:" | xargs -r docker rmi -f 2>/dev/null || true
-          docker images --format "{{.Repository}}:{{.Tag}}" | grep -E "^ryva-backend$" | xargs -r docker rmi -f 2>/dev/null || true
-
-          # Tag current image for rollback (save the currently running SHA image)
+          # Tag current image for rollback BEFORE cleanup (save the currently running SHA image)
           log "Tagging current image for potential rollback..."
           CURRENT_CONTAINERS=$(docker compose ps -q backend 2>/dev/null | head -n 1)
           if [ -n "$CURRENT_CONTAINERS" ]; then
@@ -225,6 +216,21 @@ jobs:
           else
             log "No existing containers found - first deployment or all containers down"
           fi
+
+          # AGGRESSIVE CLEANUP: Remove all backend containers and ALL local ryva-backend images
+          log "Stopping all backend containers..."
+          docker compose down backend 2>/dev/null || true
+
+          log "Removing ALL local ryva-backend images (including cached ones)..."
+          docker images | grep -E "ryva-backend|ryva/backend" | awk '{print $3}' | xargs -r docker rmi -f 2>/dev/null || true
+
+          # Verify cleanup
+          REMAINING=$(docker images | grep -c "ryva-backend" || echo "0")
+          log "Remaining ryva-backend images after cleanup: $REMAINING"
+
+          # Pull new image from registry
+          log "Pulling new image from registry: $IMAGE"
+          docker pull "$IMAGE" || { log "Failed to pull image"; exit 1; }
 
           # Get list of existing backend containers to remove them one by one
           EXISTING_CONTAINERS=$(docker compose ps -q backend 2>/dev/null || echo "")
