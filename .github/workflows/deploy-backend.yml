@@ -23,8 +23,8 @@ env:
   HEALTH_CHECK_INTERVAL: 2
 
 jobs:
-  build:
-    name: Build and Push Image
+  build-backend:
+    name: Build and Push Backend Image
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -68,10 +68,52 @@ jobs:
             BUILD_DATE=${{ github.event.head_commit.timestamp }}
             VCS_REF=${{ github.sha }}
 
+  build-caddy:
+    name: Build and Push Caddy Image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      caddy-tag: ${{ steps.caddy-meta.outputs.tags }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GHCR_TOKEN }}
+
+      - name: Extract Caddy metadata
+        id: caddy-meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ github.repository_owner }}/ryva-caddy
+          tags: |
+            type=sha,prefix=,format=long
+            type=raw,value=latest
+
+      - name: Build and push Caddy image
+        uses: docker/build-push-action@v5
+        with:
+          context: ./infra/caddy
+          push: true
+          tags: ${{ steps.caddy-meta.outputs.tags }}
+          labels: ${{ steps.caddy-meta.outputs.labels }}
+          cache-from: type=gha,scope=caddy
+          cache-to: type=gha,mode=max,scope=caddy
+
   deploy:
     name: Deploy to Production
     runs-on: ubuntu-latest
-    needs: build
+    needs: [build-backend, build-caddy]
     permissions:
       contents: write
 
@@ -184,21 +226,23 @@ jobs:
           rollback() {
             log "Initiating rollback..."
 
-            # Restore Dockerfile before rollback
-            if [ -f "apps/api/Dockerfile.disabled" ]; then
-              mv apps/api/Dockerfile.disabled apps/api/Dockerfile
-              log "Dockerfile restored during rollback"
-            fi
-
             docker compose -f docker-compose.yml down backend 2>/dev/null || true
             if docker image inspect "$PREV_IMAGE" >/dev/null 2>&1; then
-              # Extract the SHA tag from the previous image for rollback
-              PREV_TAG=$(docker inspect "$PREV_IMAGE" --format='{{index .RepoTags 0}}' | cut -d':' -f2)
-              log "Rolling back to image tag: $PREV_TAG"
+              # Extract the full GHCR image reference from previous image
+              PREV_FULL_IMAGE=$(docker inspect "$PREV_IMAGE" --format='{{index .RepoDigests 0}}' 2>/dev/null || docker inspect "$PREV_IMAGE" --format='{{index .RepoTags 0}}')
+              log "Rolling back to previous image: $PREV_FULL_IMAGE"
+
+              # Pull the previous image if it's a GHCR reference
+              if echo "$PREV_FULL_IMAGE" | grep -q "ghcr.io"; then
+                docker pull "$PREV_FULL_IMAGE" || true
+              fi
+
+              # Extract SHA tag from the GHCR image
+              PREV_TAG=$(echo "$PREV_FULL_IMAGE" | grep -oP '(?<=:)[^:]+$' || echo "latest")
               echo "GITHUB_REPOSITORY_OWNER=${{ github.repository_owner }}" > .env.compose
               echo "IMAGE_TAG=$PREV_TAG" >> .env.compose
-              docker compose -f docker-compose.yml --env-file .env.compose pull backend
-              docker compose -f docker-compose.yml --env-file .env.compose up -d --scale backend=$TARGET_INSTANCES --pull never backend
+              echo "CADDY_IMAGE_TAG=${{ github.sha }}" >> .env.compose
+              docker compose -f docker-compose.yml --env-file .env.compose up -d --scale backend=$TARGET_INSTANCES backend
               log "Rollback complete - previous version restored"
             else
               log "No previous image found for rollback"
@@ -206,42 +250,29 @@ jobs:
             exit 1
           }
 
-          # CRITICAL: Delete docker-compose.local.yml to prevent Compose from using it
-          log "Removing docker-compose.local.yml to prevent builds..."
-          if [ -f "docker-compose.local.yml" ]; then
-            rm -f docker-compose.local.yml
-            log "docker-compose.local.yml removed"
-          fi
-
-          # CRITICAL: Temporarily rename Dockerfile to prevent builds
-          log "Temporarily renaming Dockerfile to prevent builds..."
-          if [ -f "apps/api/Dockerfile" ]; then
-            mv apps/api/Dockerfile apps/api/Dockerfile.disabled
-            log "Dockerfile renamed to Dockerfile.disabled"
-          fi
-
-          # Write env vars to .env file for docker-compose.yml FIRST
+          # Write env vars to .env.compose file for both backend and caddy
           log "Writing environment variables to .env.compose file..."
           log "GITHUB_REPOSITORY_OWNER=${{ github.repository_owner }}"
           log "IMAGE_TAG=${{ github.sha }}"
+          log "CADDY_IMAGE_TAG=${{ github.sha }}"
           echo "GITHUB_REPOSITORY_OWNER=${{ github.repository_owner }}" > .env.compose
           echo "IMAGE_TAG=${{ github.sha }}" >> .env.compose
+          echo "CADDY_IMAGE_TAG=${{ github.sha }}" >> .env.compose
           log "Contents of .env.compose:"
           cat .env.compose
 
-          # Pull new image from registry using direct docker pull
-          log "Pulling new image from registry: $IMAGE"
-          docker pull "$IMAGE" || { log "Failed to pull image"; exit 1; }
+          # Pull both backend and caddy images from GHCR
+          CADDY_IMAGE="${{ env.REGISTRY }}/${{ github.repository_owner }}/ryva-caddy:${{ github.sha }}"
 
-          # Remove any cached local 'ryva-backend' images (without registry prefix)
-          # These interfere with Compose using the correct GHCR image
-          log "Removing cached local ryva-backend images..."
-          docker images --format "{{.Repository}}:{{.Tag}}" | grep -E "^ryva-backend:" | xargs -r docker rmi -f 2>/dev/null || true
-          docker images --format "{{.Repository}}:{{.Tag}}" | grep -E "^ryva-backend$" | xargs -r docker rmi -f 2>/dev/null || true
+          log "Pulling backend image from registry: $IMAGE"
+          docker pull "$IMAGE" || { log "Failed to pull backend image"; exit 1; }
 
-          # Ensure Caddy is running (use --pull never to force using already-pulled images)
+          log "Pulling caddy image from registry: $CADDY_IMAGE"
+          docker pull "$CADDY_IMAGE" || { log "Failed to pull caddy image"; exit 1; }
+
+          # Ensure Caddy is running (using pre-pulled image from GHCR)
           log "Ensuring Caddy reverse proxy is running..."
-          docker compose -f docker-compose.yml --env-file .env.compose up -d --pull never caddy
+          docker compose -f docker-compose.yml --env-file .env.compose up -d caddy
 
           # Tag current image for rollback BEFORE cleanup (save the currently running SHA image)
           log "Tagging current image for potential rollback..."
@@ -274,8 +305,8 @@ jobs:
             docker rm "$FIRST_CONTAINER" 2>/dev/null || true
           fi
 
-          # Start canary with --force-recreate and --pull never to use the already-pulled GHCR image
-          docker compose -f docker-compose.yml --env-file .env.compose up -d --scale backend=$CANARY_INSTANCES --force-recreate --pull never backend
+          # Start canary with --force-recreate to use the already-pulled GHCR image
+          docker compose -f docker-compose.yml --env-file .env.compose up -d --scale backend=$CANARY_INSTANCES --force-recreate backend
 
           sleep 5
 
@@ -360,7 +391,7 @@ jobs:
 
             # Scale up with force-recreate to ensure new image (env already written earlier)
             log "Scaling to $i instances with force-recreate..."
-            docker compose -f docker-compose.yml --env-file .env.compose up -d --scale backend=$i --force-recreate --pull never backend
+            docker compose -f docker-compose.yml --env-file .env.compose up -d --scale backend=$i --force-recreate backend
 
             sleep 5
 

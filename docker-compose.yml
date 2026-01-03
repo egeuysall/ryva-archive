@@ -31,9 +31,7 @@ services:
         max-file: '3'
 
   caddy:
-    build:
-      context: ./infra/caddy
-      dockerfile: Dockerfile
+    image: ghcr.io/${GITHUB_REPOSITORY_OWNER}/ryva-caddy:${CADDY_IMAGE_TAG:-latest}
     container_name: ryva-caddy
     restart: always
 
