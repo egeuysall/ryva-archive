@@ -362,7 +362,7 @@ func TestService_CreateOrganization(t *testing.T) {
 			repo := new(MockRepository)
 			tt.setup(repo)
 			// Use nil for dependencies not needed in these tests
-			service := NewService(repo, nil, nil)
+			service := NewService(repo, nil, nil, nil)
 
 			org, err := service.CreateOrganization(ctx, tt.userID, tt.req)
 
@@ -446,7 +446,7 @@ func TestService_GetOrganization(t *testing.T) {
 			repo := new(MockRepository)
 			tt.setup(repo)
 			// Use nil for dependencies not needed in these tests
-			service := NewService(repo, nil, nil)
+			service := NewService(repo, nil, nil, nil)
 
 			org, err := service.GetOrganization(ctx, tt.userID, tt.orgID)
 
@@ -580,7 +580,7 @@ func TestService_UpdateOrganization(t *testing.T) {
 			repo := new(MockRepository)
 			tt.setup(repo)
 			// Use nil for dependencies not needed in these tests
-			service := NewService(repo, nil, nil)
+			service := NewService(repo, nil, nil, nil)
 
 			org, err := service.UpdateOrganization(ctx, tt.userID, tt.orgID, tt.req)
 
@@ -653,7 +653,7 @@ func TestService_DeleteOrganization(t *testing.T) {
 			repo := new(MockRepository)
 			tt.setup(repo)
 			// Use nil for dependencies not needed in these tests
-			service := NewService(repo, nil, nil)
+			service := NewService(repo, nil, nil, nil)
 
 			err := service.DeleteOrganization(ctx, tt.userID, tt.orgID)
 

@@ -208,15 +208,6 @@ export function PreferencesClient() {
                 </div>
               </div>
             </div>
-
-            {/* Info notice */}
-            <div className="p-4 rounded-lg bg-muted/50 border">
-              <p className="text-sm text-muted-foreground">
-                <span className="font-medium text-foreground">Note:</span> Critical emails like
-                password resets, security alerts, and payment failures will always be sent
-                regardless of these settings to keep your account secure.
-              </p>
-            </div>
           </CardContent>
         </Card>
       </div>

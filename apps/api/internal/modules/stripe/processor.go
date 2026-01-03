@@ -21,6 +21,10 @@ import (
 	"github.com/stripe/stripe-go/v84"
 )
 
+const (
+	planPro = "pro"
+)
+
 // BillingRepository defines billing-specific database operations.
 type BillingRepository interface {
 	CreateSubscription(ctx context.Context, params *dbbilling.CreateSubscriptionParams) (*dbbilling.Subscription, error)
@@ -40,13 +44,14 @@ type OrganizationRepository interface {
 
 // EventProcessorImpl implements EventProcessor for handling Stripe webhook events.
 type EventProcessorImpl struct {
-	pool            *pgxpool.Pool
-	billingDB       *dbbilling.Queries
-	orgsDB          *dborgs.Queries
-	authDB          *dbauth.Queries
-	billingRepo     BillingRepository
-	orgsRepo        OrganizationRepository
-	notificationSvc *email.NotificationService
+	pool             *pgxpool.Pool
+	billingDB        *dbbilling.Queries
+	orgsDB           *dborgs.Queries
+	authDB           *dbauth.Queries
+	billingRepo      BillingRepository
+	orgsRepo         OrganizationRepository
+	notificationSvc  *email.NotificationService
+	templateRenderer *email.TemplateRenderer
 }
 
 // NewEventProcessor creates a new event processor.
@@ -55,15 +60,17 @@ func NewEventProcessor(
 	billingRepo BillingRepository,
 	orgsRepo OrganizationRepository,
 	notificationSvc *email.NotificationService,
+	templateRenderer *email.TemplateRenderer,
 ) *EventProcessorImpl {
 	return &EventProcessorImpl{
-		pool:            pool,
-		billingDB:       dbbilling.New(pool),
-		orgsDB:          dborgs.New(pool),
-		authDB:          dbauth.New(pool),
-		billingRepo:     billingRepo,
-		orgsRepo:        orgsRepo,
-		notificationSvc: notificationSvc,
+		pool:             pool,
+		billingDB:        dbbilling.New(pool),
+		orgsDB:           dborgs.New(pool),
+		authDB:           dbauth.New(pool),
+		billingRepo:      billingRepo,
+		orgsRepo:         orgsRepo,
+		notificationSvc:  notificationSvc,
+		templateRenderer: templateRenderer,
 	}
 }
 
@@ -893,78 +900,18 @@ func (p *EventProcessorImpl) sendPaymentFailedEmail(ctx context.Context, subscri
 	nextRetry := time.Now().Add(3 * 24 * time.Hour)
 	amountDollars := float64(invoice.AmountDue) / 100.0
 
-	htmlContent := fmt.Sprintf(`
-<!DOCTYPE html>
-<html>
-<head>
-	<meta charset="UTF-8">
-	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-</head>
-<body style="margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background-color: #f9fafb;">
-	<table role="presentation" style="width: 100%%; border-collapse: collapse;">
-		<tr>
-			<td style="padding: 40px 20px;">
-				<table role="presentation" style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 8px; box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);">
-					<tr>
-						<td style="padding: 32px 32px 24px 32px; text-align: center; border-bottom: 1px solid #e5e7eb;">
-							<h1 style="margin: 0; font-size: 24px; font-weight: 600; color: #dc2626;">Payment Failed</h1>
-						</td>
-					</tr>
-
-					<tr>
-						<td style="padding: 32px;">
-							<div style="margin: 0 0 24px 0; padding: 16px; background-color: #fee2e2; border-left: 4px solid #dc2626; border-radius: 6px;">
-								<p style="margin: 0; font-size: 14px; line-height: 20px; color: #7f1d1d;">
-									<strong>Action Required</strong><br>
-									We were unable to process your payment of <strong>$%.2f</strong> for your %s subscription.
-								</p>
-							</div>
-
-							<p style="margin: 0 0 16px 0; font-size: 16px; line-height: 24px; color: #374151;">
-								This can happen for various reasons:
-							</p>
-
-							<ul style="margin: 0 0 24px 0; padding-left: 20px; font-size: 14px; line-height: 24px; color: #6b7280;">
-								<li>Insufficient funds</li>
-								<li>Expired card</li>
-								<li>Card declined by your bank</li>
-								<li>Incorrect billing information</li>
-							</ul>
-
-							<p style="margin: 0 0 16px 0; font-size: 16px; line-height: 24px; color: #374151;">
-								We'll automatically retry the payment on <strong>%s</strong>. To avoid service interruption, please update your payment method.
-							</p>
-
-							<table role="presentation" style="margin: 24px 0;">
-								<tr>
-									<td style="text-align: center;">
-										<a href="https://ryva.dev/app/settings/billing" style="display: inline-block; padding: 12px 24px; background-color: #dc2626; color: #ffffff; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 500;">
-											Update Payment Method
-										</a>
-									</td>
-								</tr>
-							</table>
-
-							<p style="margin: 24px 0 0 0; font-size: 14px; line-height: 20px; color: #6b7280;">
-								If you need help or have questions, please contact our support team.
-							</p>
-						</td>
-					</tr>
-
-					<tr>
-						<td style="padding: 24px 32px; border-top: 1px solid #e5e7eb; text-align: center;">
-							<p style="margin: 0; font-size: 12px; color: #9ca3af;">
-								© %d Ryva. All rights reserved.
-							</p>
-						</td>
-					</tr>
-				</table>
-			</td>
-		</tr>
-	</table>
-</body>
-</html>
-`, amountDollars, subscription.Plan, nextRetry.Format("January 2, 2006"), time.Now().Year())
+	// Render template
+	htmlContent, err := p.templateRenderer.RenderPaymentFailed(ctx, &email.PaymentFailedData{
+		Plan:      string(subscription.Plan),
+		Amount:    fmt.Sprintf("%.2f", amountDollars),
+		NextRetry: nextRetry.Format("January 2, 2006"),
+	})
+	if err != nil {
+		logger.Error(ctx, "Failed to render payment failed template", err, map[string]any{
+			"user_id": ownerUUID,
+		})
+		return
+	}
 
 	// Send notification (payment failures are ALWAYS sent regardless of preferences)
 	err = p.notificationSvc.SendNotification(ctx, email.NotificationRequest{
@@ -1053,103 +1000,25 @@ func (p *EventProcessorImpl) sendPlanUpdateEmail(ctx context.Context, orgID uuid
 
 	// Determine if upgrade or downgrade
 	changeType := "updated"
-	changeColor := "#2563eb"
-	if newPlan == "pro" && oldPlan != "pro" {
+	if newPlan == planPro && oldPlan != planPro {
 		changeType = "upgraded"
-		changeColor = "#059669"
-	} else if oldPlan == "pro" && newPlan != "pro" {
+	} else if oldPlan == planPro && newPlan != planPro {
 		changeType = "downgraded"
-		changeColor = "#dc2626"
 	}
 
-	htmlContent := fmt.Sprintf(`
-<!DOCTYPE html>
-<html>
-<head>
-	<meta charset="UTF-8">
-	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-</head>
-<body style="margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background-color: #f9fafb;">
-	<table role="presentation" style="width: 100%%; border-collapse: collapse;">
-		<tr>
-			<td style="padding: 40px 20px;">
-				<table role="presentation" style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 8px; box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);">
-					<!-- Header -->
-					<tr>
-						<td style="padding: 32px 32px 24px 32px; text-align: center; border-bottom: 1px solid #e5e7eb;">
-							<h1 style="margin: 0; font-size: 24px; font-weight: 600; color: #111827;">Subscription Plan Updated</h1>
-						</td>
-					</tr>
-
-					<!-- Content -->
-					<tr>
-						<td style="padding: 32px;">
-							<p style="margin: 0 0 16px 0; font-size: 16px; line-height: 24px; color: #374151;">
-								Your subscription plan for <strong>%s</strong> has been %s.
-							</p>
-
-							<!-- Plan Change Details -->
-							<table role="presentation" style="width: 100%%; margin: 24px 0; border: 1px solid #e5e7eb; border-radius: 6px;">
-								<tr>
-									<td style="padding: 16px; border-bottom: 1px solid #e5e7eb;">
-										<table role="presentation" style="width: 100%%;">
-											<tr>
-												<td style="font-size: 14px; color: #6b7280; padding: 4px 0;">Previous Plan</td>
-												<td style="font-size: 14px; font-weight: 600; color: #111827; text-align: right; padding: 4px 0; text-transform: capitalize;">%s</td>
-											</tr>
-										</table>
-									</td>
-								</tr>
-								<tr>
-									<td style="padding: 16px;">
-										<table role="presentation" style="width: 100%%;">
-											<tr>
-												<td style="font-size: 14px; color: #6b7280; padding: 4px 0;">New Plan</td>
-												<td style="font-size: 14px; font-weight: 600; text-align: right; padding: 4px 0; text-transform: capitalize;"
-												    style="color: %s;">%s</td>
-											</tr>
-										</table>
-									</td>
-								</tr>
-							</table>
-
-							<p style="margin: 24px 0 16px 0; font-size: 16px; line-height: 24px; color: #374151;">
-								Your new plan features are now active. You can view your subscription details and manage your plan at any time.
-							</p>
-
-							<!-- CTA Button -->
-							<table role="presentation" style="margin: 24px 0;">
-								<tr>
-									<td style="text-align: center;">
-										<a href="https://ryva.dev/app/settings/billing" style="display: inline-block; padding: 12px 24px; background-color: #2563eb; color: #ffffff; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 500;">
-											View Subscription
-										</a>
-									</td>
-								</tr>
-							</table>
-
-							<p style="margin: 24px 0 0 0; font-size: 14px; line-height: 20px; color: #6b7280;">
-								If you have any questions about your plan or need assistance, please don't hesitate to contact our support team.
-							</p>
-						</td>
-					</tr>
-
-					<!-- Footer -->
-					<tr>
-						<td style="padding: 24px 32px; border-top: 1px solid #e5e7eb; text-align: center;">
-							<p style="margin: 0; font-size: 12px; color: #9ca3af;">
-								© %d Ryva. All rights reserved.<br>
-								<a href="https://ryva.dev/app/settings/preferences" style="color: #2563eb; text-decoration: none;">Notification Preferences</a>
-							</p>
-						</td>
-					</tr>
-				</table>
-			</td>
-		</tr>
-	</table>
-</body>
-</html>
-`, org.Name, changeType, oldPlan, changeColor, newPlan, time.Now().Year())
+	// Render template
+	htmlContent, err := p.templateRenderer.RenderPlanChanged(ctx, &email.PlanChangedData{
+		OldPlan:         oldPlan,
+		NewPlan:         newPlan,
+		NewAmount:       "0.00", // Amount not available in this context
+		NextBillingDate: "",     // Date not available in this context
+	})
+	if err != nil {
+		logger.Error(ctx, "Failed to render plan changed template", err, map[string]any{
+			"user_id": ownerUUID,
+		})
+		return
+	}
 
 	// Send notification (plan changes are billing-related and always sent)
 	err = p.notificationSvc.SendNotification(ctx, email.NotificationRequest{

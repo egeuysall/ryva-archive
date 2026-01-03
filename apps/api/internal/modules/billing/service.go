@@ -31,40 +31,89 @@ const (
 // OrganizationRepository defines organization operations needed by billing service.
 type OrganizationRepository interface {
 	GetOrganizationByID(ctx context.Context, id uuid.UUID) (*dborgs.Organization, error)
+	GetOrganizationMember(ctx context.Context, params dborgs.GetOrganizationMemberParams) (*dborgs.OrganizationMember, error)
 	IsSubdomainReserved(ctx context.Context, slug string) (bool, error)
 	IsSubdomainAvailable(ctx context.Context, slug string) (bool, error)
 }
 
 // Service handles billing business logic.
 type Service struct {
-	repo            Repository
-	orgRepo         OrganizationRepository
-	orgQueries      *dborgs.Queries
-	stripeClient    *sharedstripe.Client
-	pool            *pgxpool.Pool
-	notificationSvc *email.NotificationService
-	authQueries     *dbauth.Queries
+	repo             Repository
+	orgRepo          OrganizationRepository
+	orgQueries       *dborgs.Queries
+	stripeClient     *sharedstripe.Client
+	pool             *pgxpool.Pool
+	notificationSvc  *email.NotificationService
+	authQueries      *dbauth.Queries
+	templateRenderer *email.TemplateRenderer
 }
 
 // NewService creates a new billing service.
-func NewService(repo Repository, orgRepo OrganizationRepository, orgQueries *dborgs.Queries, stripeClient *sharedstripe.Client, pool *pgxpool.Pool, notificationSvc *email.NotificationService, authQueries *dbauth.Queries) *Service {
+func NewService(repo Repository, orgRepo OrganizationRepository, orgQueries *dborgs.Queries, stripeClient *sharedstripe.Client, pool *pgxpool.Pool, notificationSvc *email.NotificationService, authQueries *dbauth.Queries, templateRenderer *email.TemplateRenderer) *Service {
 	return &Service{
-		repo:            repo,
-		orgRepo:         orgRepo,
-		orgQueries:      orgQueries,
-		stripeClient:    stripeClient,
-		pool:            pool,
-		notificationSvc: notificationSvc,
-		authQueries:     authQueries,
+		repo:             repo,
+		orgRepo:          orgRepo,
+		orgQueries:       orgQueries,
+		stripeClient:     stripeClient,
+		pool:             pool,
+		notificationSvc:  notificationSvc,
+		authQueries:      authQueries,
+		templateRenderer: templateRenderer,
 	}
 }
 
+// verifyOwnerAccess checks if the user is the owner of the organization.
+// Only owners can manage billing (admins and members cannot).
+func (s *Service) verifyOwnerAccess(ctx context.Context, userID, orgID uuid.UUID) error {
+	// Get the organization to find the owner
+	org, err := s.orgRepo.GetOrganizationByID(ctx, orgID)
+	if err != nil {
+		logger.Error(ctx, "Failed to get organization", err, map[string]any{
+			"organization_id": orgID.String(),
+			"user_id":         userID.String(),
+		})
+		return apperrors.NotFound("Organization not found")
+	}
+
+	// Check if user is the owner
+	if !org.CreatedBy.Valid {
+		logger.Error(ctx, "Organization has no owner", nil, map[string]any{
+			"organization_id": orgID.String(),
+		})
+		return apperrors.Internal("Organization configuration error")
+	}
+
+	ownerUUID, err := uuid.FromBytes(org.CreatedBy.Bytes[:])
+	if err != nil {
+		logger.Error(ctx, "Failed to parse owner UUID", err, map[string]any{
+			"organization_id": orgID.String(),
+		})
+		return apperrors.Internal("Organization configuration error")
+	}
+
+	if ownerUUID != userID {
+		logger.Warn(ctx, "Non-owner attempted to access billing", map[string]any{
+			"user_id":         userID.String(),
+			"organization_id": orgID.String(),
+			"owner_id":        ownerUUID.String(),
+		})
+		return apperrors.Forbidden("Only organization owners can manage billing")
+	}
+
+	return nil
+}
+
 // CreateCheckoutSession creates a Stripe Checkout session for a subscription upgrade or downgrade.
-func (s *Service) CreateCheckoutSession(ctx context.Context, _ uuid.UUID, req CreateCheckoutSessionRequest) (*CreateCheckoutSessionResponse, error) {
+func (s *Service) CreateCheckoutSession(ctx context.Context, userID uuid.UUID, req CreateCheckoutSessionRequest) (*CreateCheckoutSessionResponse, error) {
 	// Parse organization ID
 	orgID, err := uuid.Parse(req.OrganizationID)
 	if err != nil {
 		return nil, apperrors.ValidationFailed("Invalid organization ID")
+	}
+
+	// Verify user is the owner
+	if verifyErr := s.verifyOwnerAccess(ctx, userID, orgID); verifyErr != nil {
+		return nil, verifyErr
 	}
 
 	// Determine plan from price ID
@@ -291,11 +340,16 @@ func (s *Service) createNewCheckoutSession(ctx context.Context, organizationID, 
 }
 
 // CreateBillingPortalSession creates a Stripe billing portal session.
-func (s *Service) CreateBillingPortalSession(ctx context.Context, _ uuid.UUID, req CreateBillingPortalSessionRequest) (*CreateBillingPortalSessionResponse, error) {
+func (s *Service) CreateBillingPortalSession(ctx context.Context, userID uuid.UUID, req CreateBillingPortalSessionRequest) (*CreateBillingPortalSessionResponse, error) {
 	// Parse organization ID
 	orgID, err := uuid.Parse(req.OrganizationID)
 	if err != nil {
 		return nil, apperrors.ValidationFailed("Invalid organization ID")
+	}
+
+	// Verify user is the owner
+	if verifyErr := s.verifyOwnerAccess(ctx, userID, orgID); verifyErr != nil {
+		return nil, verifyErr
 	}
 
 	// Get subscription for organization
@@ -332,8 +386,13 @@ func (s *Service) CreateBillingPortalSession(ctx context.Context, _ uuid.UUID, r
 	}, nil
 }
 
-// GetSubscription retrieves the subscription for an organization.
-func (s *Service) GetSubscription(ctx context.Context, _, orgID uuid.UUID) (*GetSubscriptionResponse, error) {
+// GetSubscription retrieves the subscription details for an organization.
+func (s *Service) GetSubscription(ctx context.Context, userID, orgID uuid.UUID) (*GetSubscriptionResponse, error) {
+	// Verify user is the owner
+	if verifyErr := s.verifyOwnerAccess(ctx, userID, orgID); verifyErr != nil {
+		return nil, verifyErr
+	}
+
 	// Get subscription
 	sub, err := s.repo.GetSubscriptionByOrganizationID(ctx, orgID)
 	if err != nil {
@@ -347,7 +406,12 @@ func (s *Service) GetSubscription(ctx context.Context, _, orgID uuid.UUID) (*Get
 }
 
 // CancelSubscription cancels a subscription at period end.
-func (s *Service) CancelSubscription(ctx context.Context, _, orgID uuid.UUID, req CancelSubscriptionRequest) (*CancelSubscriptionResponse, error) {
+func (s *Service) CancelSubscription(ctx context.Context, userID, orgID uuid.UUID, req CancelSubscriptionRequest) (*CancelSubscriptionResponse, error) {
+	// Verify user is the owner
+	if verifyErr := s.verifyOwnerAccess(ctx, userID, orgID); verifyErr != nil {
+		return nil, verifyErr
+	}
+
 	// Get subscription
 	sub, err := s.repo.GetSubscriptionByOrganizationID(ctx, orgID)
 	if err != nil {

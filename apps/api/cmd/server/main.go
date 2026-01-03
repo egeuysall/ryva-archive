@@ -82,7 +82,17 @@ func main() {
 		FromName:   os.Getenv("RESEND_FROM_NAME"),
 	})
 	notificationService := email.NewNotificationService(emailClient)
-	log.Println("Email client and notification service initialized")
+
+	// Initialize template renderer
+	baseURL := os.Getenv("BASE_URL")
+	if baseURL == "" {
+		baseURL = "https://ryva.dev"
+	}
+	templateRenderer, err := email.NewTemplateRenderer(baseURL)
+	if err != nil {
+		log.Fatalf("Failed to initialize template renderer: %v", err)
+	}
+	log.Println("Email client, notification service, and template renderer initialized")
 
 	// Initialize waitlist module
 	waitlistRepo := waitlist.NewRepository(dbPool)
@@ -100,7 +110,7 @@ func main() {
 	orgQueries := organizations.New(dbPool)
 	orgRepo := organizationsModule.NewRepository(orgQueries)
 	authQueries := dbauth.New(dbPool)
-	orgService := organizationsModule.NewService(orgRepo, authQueries, notificationService)
+	orgService := organizationsModule.NewService(orgRepo, authQueries, notificationService, templateRenderer)
 	orgHandler := organizationsModule.NewHandler(orgService)
 	log.Println("Organizations module initialized")
 
@@ -115,7 +125,7 @@ func main() {
 		TeamPriceID:     os.Getenv("STRIPE_TEAM_PRICE_ID"),
 	})
 
-	billingService := billing.NewService(billingRepo, orgRepo, orgQueries, stripeClient, dbPool, notificationService, authQueries)
+	billingService := billing.NewService(billingRepo, orgRepo, orgQueries, stripeClient, dbPool, notificationService, authQueries, templateRenderer)
 	billingHandler := billing.NewHandler(billingService, os.Getenv("STRIPE_WEBHOOK_SECRET"))
 	log.Println("Billing module initialized")
 

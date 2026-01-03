@@ -40,17 +40,19 @@ const (
 
 // Service handles organization business logic
 type Service struct {
-	repo            Repository
-	authQueries     AuthQueries
-	notificationSvc NotificationService
+	repo             Repository
+	authQueries      AuthQueries
+	notificationSvc  NotificationService
+	templateRenderer *email.TemplateRenderer
 }
 
 // NewService creates a new organization service
-func NewService(repo Repository, authQueries AuthQueries, notificationSvc NotificationService) *Service {
+func NewService(repo Repository, authQueries AuthQueries, notificationSvc NotificationService, templateRenderer *email.TemplateRenderer) *Service {
 	return &Service{
-		repo:            repo,
-		authQueries:     authQueries,
-		notificationSvc: notificationSvc,
+		repo:             repo,
+		authQueries:      authQueries,
+		notificationSvc:  notificationSvc,
+		templateRenderer: templateRenderer,
 	}
 }
 

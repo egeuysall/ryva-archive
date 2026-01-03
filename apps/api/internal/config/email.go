@@ -9,6 +9,7 @@ type EmailConfig struct {
 	AudienceID string
 	FromEmail  string
 	FromName   string
+	BaseURL    string
 }
 
 // loadEmailConfig loads email configuration from environment
@@ -18,6 +19,7 @@ func loadEmailConfig() EmailConfig {
 		AudienceID: getEnv("RESEND_AUDIENCE_ID", ""),
 		FromEmail:  getEnv("EMAIL_FROM_ADDRESS", "noreply@ryva.dev"),
 		FromName:   getEnv("EMAIL_FROM_NAME", "Ryva"),
+		BaseURL:    getEnv("BASE_URL", "https://ryva.dev"),
 	}
 }
 

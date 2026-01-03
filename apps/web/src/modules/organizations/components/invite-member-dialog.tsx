@@ -174,25 +174,16 @@ export function InviteMemberDialog({
                       <SelectItem value="member">
                         <div className="flex flex-col">
                           <span className="font-medium">Member</span>
-                          <span className="text-xs text-muted-foreground">
-                            Can view and collaborate on projects
-                          </span>
                         </div>
                       </SelectItem>
                       <SelectItem value="admin">
                         <div className="flex flex-col">
                           <span className="font-medium">Admin</span>
-                          <span className="text-xs text-muted-foreground">
-                            Can manage members and settings
-                          </span>
                         </div>
                       </SelectItem>
                       <SelectItem value="owner">
                         <div className="flex flex-col">
                           <span className="font-medium">Owner</span>
-                          <span className="text-xs text-muted-foreground">
-                            Full access to everything
-                          </span>
                         </div>
                       </SelectItem>
                     </SelectContent>

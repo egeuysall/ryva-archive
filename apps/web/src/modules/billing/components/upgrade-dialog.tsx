@@ -157,13 +157,6 @@ export function UpgradeDialog({
             );
           })}
         </div>
-
-        <div className="rounded-lg bg-muted p-4 text-sm text-muted-foreground">
-          <p>
-            <strong>Note:</strong> You&apos;ll be taken to a secure checkout page to complete your
-            payment. Your subscription will start immediately after successful payment.
-          </p>
-        </div>
       </DialogContent>
     </Dialog>
   );
