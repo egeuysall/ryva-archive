@@ -255,13 +255,14 @@ jobs:
               docker pull "$PREV_IMAGE_FULL" 2>/dev/null || log "Warning: Could not pull previous backend image"
               docker pull "$PREV_CADDY_IMAGE" 2>/dev/null || log "Warning: Could not pull previous caddy image"
 
-              # Update .env.compose with previous commit SHA
-              echo "GITHUB_REPOSITORY_OWNER=${{ github.repository_owner }}" > .env.compose
-              echo "IMAGE_TAG=$PREV_COMMIT" >> .env.compose
-              echo "CADDY_IMAGE_TAG=$PREV_COMMIT" >> .env.compose
+              # Export environment variables for previous version
+              export GITHUB_REPOSITORY_OWNER="${{ github.repository_owner }}"
+              export IMAGE_TAG="$PREV_COMMIT"
+              export CADDY_IMAGE_TAG="$PREV_COMMIT"
+              log "Exported rollback environment: IMAGE_TAG=$IMAGE_TAG, CADDY_IMAGE_TAG=$CADDY_IMAGE_TAG"
 
               # Start previous version
-              docker compose -f docker-compose.yml --env-file .env.compose up -d --scale backend=$TARGET_INSTANCES --no-build backend caddy
+              docker compose -f docker-compose.yml up -d --scale backend=$TARGET_INSTANCES --no-build backend caddy
               log "Rollback complete - previous version restored (commit: $PREV_COMMIT)"
             else
               log "ERROR: Could not determine previous commit for rollback"
@@ -270,16 +271,14 @@ jobs:
             exit 1
           }
 
-          # Write env vars to .env.compose file for both backend and caddy
-          log "Writing environment variables to .env.compose file..."
-          log "GITHUB_REPOSITORY_OWNER=${{ github.repository_owner }}"
-          log "IMAGE_TAG=${{ github.sha }}"
-          log "CADDY_IMAGE_TAG=${{ github.sha }}"
-          echo "GITHUB_REPOSITORY_OWNER=${{ github.repository_owner }}" > .env.compose
-          echo "IMAGE_TAG=${{ github.sha }}" >> .env.compose
-          echo "CADDY_IMAGE_TAG=${{ github.sha }}" >> .env.compose
-          log "Contents of .env.compose:"
-          cat .env.compose
+          # Export environment variables for Docker Compose to use
+          log "Exporting environment variables for Docker Compose..."
+          export GITHUB_REPOSITORY_OWNER="${{ github.repository_owner }}"
+          export IMAGE_TAG="${{ github.sha }}"
+          export CADDY_IMAGE_TAG="${{ github.sha }}"
+          log "GITHUB_REPOSITORY_OWNER=$GITHUB_REPOSITORY_OWNER"
+          log "IMAGE_TAG=$IMAGE_TAG"
+          log "CADDY_IMAGE_TAG=$CADDY_IMAGE_TAG"
 
           # STOP ALL SERVICES (including Caddy) to prevent depends_on interference during image operations
           log "Stopping all services (backend + Caddy) before image update..."
@@ -303,13 +302,13 @@ jobs:
           # Ensure Caddy is running (using pre-pulled image from GHCR)
           # Use --no-deps to prevent automatic backend container creation due to depends_on
           log "Ensuring Caddy reverse proxy is running..."
-          docker compose -f docker-compose.yml --env-file .env.compose up -d --no-build --no-deps caddy
+          docker compose -f docker-compose.yml up -d --no-build --no-deps caddy
 
           # Start canary deployment with force-recreate (all containers already stopped)
           log "Starting canary deployment (${CANARY_INSTANCES} instance) with FORCE RECREATE..."
 
           # Start canary with --force-recreate to use the already-pulled GHCR image
-          docker compose -f docker-compose.yml --env-file .env.compose up -d --scale backend=$CANARY_INSTANCES --force-recreate --no-build backend
+          docker compose -f docker-compose.yml up -d --scale backend=$CANARY_INSTANCES --force-recreate --no-build backend
 
           sleep 5
 
@@ -394,7 +393,7 @@ jobs:
 
             # Scale up with force-recreate to ensure new image (env already written earlier)
             log "Scaling to $i instances with force-recreate..."
-            docker compose -f docker-compose.yml --env-file .env.compose up -d --scale backend=$i --force-recreate --no-build backend
+            docker compose -f docker-compose.yml up -d --scale backend=$i --force-recreate --no-build backend
 
             sleep 5
 
