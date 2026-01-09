@@ -5,6 +5,8 @@ on:
     workflows: ['Deploy Backend to VPS']
     types: [completed]
     branches: [master]
+  push:
+    branches: [master]
   workflow_dispatch:
 
 concurrency:
@@ -15,7 +17,7 @@ jobs:
   deploy:
     name: Deploy Frontend
     runs-on: ubuntu-latest
-    if: ${{ github.event.workflow_run.conclusion == 'success' || github.event_name == 'workflow_dispatch' }}
+    if: ${{ github.event.workflow_run.conclusion == 'success' || github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
 
     steps:
       - name: Checkout code
@@ -47,7 +49,13 @@ jobs:
           echo "- URL: https://ryva.dev" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "### Status" >> $GITHUB_STEP_SUMMARY
-          echo "- Backend deployment completed successfully before frontend deployment" >> $GITHUB_STEP_SUMMARY
+          if [ "${{ github.event_name }}" = "workflow_run" ]; then
+            echo "- Backend deployment completed successfully before frontend deployment" >> $GITHUB_STEP_SUMMARY
+          elif [ "${{ github.event_name }}" = "push" ]; then
+            echo "- Triggered by push to master branch" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "- Triggered manually via workflow_dispatch" >> $GITHUB_STEP_SUMMARY
+          fi
           echo "- Frontend is now live on Vercel" >> $GITHUB_STEP_SUMMARY
 
       - name: Notify Slack on success
@@ -76,11 +84,11 @@ jobs:
               - type: "section"
                 text:
                   type: "mrkdwn"
-                  text: "*URL:* <https://ryva.dev|ryva.dev>\n*Backend:* Verified healthy before deploy"
+                  text: "*URL:* <https://ryva.dev|ryva.dev>\n*Trigger:* ${{ github.event_name == 'workflow_run' && 'Backend deployment' || github.event_name == 'push' && 'Push to master' || 'Manual dispatch' }}"
               - type: "context"
                 elements:
                   - type: "mrkdwn"
-                    text: "Triggered by successful backend deployment"
+                    text: "Deployed via ${{ github.event_name == 'workflow_run' && 'backend workflow' || github.event_name == 'push' && 'push trigger' || 'manual dispatch' }}"
 
       - name: Notify Slack on failure
         if: failure()
