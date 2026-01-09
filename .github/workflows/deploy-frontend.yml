@@ -20,6 +20,55 @@ jobs:
     if: ${{ github.event.workflow_run.conclusion == 'success' || github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
 
     steps:
+      - name: Check and wait for backend deployment
+        if: github.event_name == 'push'
+        run: |
+          echo "Checking for running backend workflows..."
+
+          # Get running workflows for 'Deploy Backend to VPS'
+          running_workflow=$(gh api repos/${{ github.repository }}/actions/runs \
+            --jq '.workflow_runs[] | select(.name == "Deploy Backend to VPS" and .status == "in_progress") | .id' \
+            --header "Accept: application/vnd.github.v3+json" \
+            --header "Authorization: token ${{ secrets.GITHUB_TOKEN }}")
+
+          if [ -n "$running_workflow" ]; then
+            echo "Backend workflow is running (ID: $running_workflow). Waiting for completion..."
+
+            # Poll the backend workflow status until it completes
+            while true; do
+              status=$(gh api repos/${{ github.repository }}/actions/runs/$running_workflow \
+                --jq '.status' \
+                --header "Accept: application/vnd.github.v3+json" \
+                --header "Authorization: token ${{ secrets.GITHUB_TOKEN }}")
+
+              echo "Backend workflow status: $status"
+
+              if [ "$status" = "completed" ]; then
+                conclusion=$(gh api repos/${{ github.repository }}/actions/runs/$running_workflow \
+                  --jq '.conclusion' \
+                  --header "Accept: application/vnd.github.v3+json" \
+                  --header "Authorization: token ${{ secrets.GITHUB_TOKEN }}")
+
+                echo "Backend workflow completed with conclusion: $conclusion"
+
+                if [ "$conclusion" = "success" ]; then
+                  echo "Backend deployment successful, proceeding with frontend deployment"
+                  break
+                else
+                  echo "Backend deployment failed, cancelling frontend deployment"
+                  exit 1
+                fi
+              fi
+
+              echo "Waiting 30 seconds before next check..."
+              sleep 30
+            done
+          else
+            echo "No running backend workflows found. Proceeding with frontend deployment."
+          fi
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Checkout code
         uses: actions/checkout@v4
         with:
@@ -53,6 +102,7 @@ jobs:
             echo "- Backend deployment completed successfully before frontend deployment" >> $GITHUB_STEP_SUMMARY
           elif [ "${{ github.event_name }}" = "push" ]; then
             echo "- Triggered by push to master branch" >> $GITHUB_STEP_SUMMARY
+            echo "- Checked for running backend deployments before proceeding" >> $GITHUB_STEP_SUMMARY
           else
             echo "- Triggered manually via workflow_dispatch" >> $GITHUB_STEP_SUMMARY
           fi
@@ -84,11 +134,11 @@ jobs:
               - type: "section"
                 text:
                   type: "mrkdwn"
-                  text: "*URL:* <https://ryva.dev|ryva.dev>\n*Trigger:* ${{ github.event_name == 'workflow_run' && 'Backend deployment' || github.event_name == 'push' && 'Push to master' || 'Manual dispatch' }}"
+                  text: "*URL:* <https://ryva.dev|ryva.dev>\n*Trigger:* ${{ github.event_name == 'workflow_run' && 'Backend deployment' || github.event_name == 'push' && 'Push to master (checked backend)' || 'Manual dispatch' }}"
               - type: "context"
                 elements:
                   - type: "mrkdwn"
-                    text: "Deployed via ${{ github.event_name == 'workflow_run' && 'backend workflow' || github.event_name == 'push' && 'push trigger' || 'manual dispatch' }}"
+                    text: "Deployed via ${{ github.event_name == 'workflow_run' && 'backend workflow' || github.event_name == 'push' && 'push trigger with backend check' || 'manual dispatch' }}"
 
       - name: Notify Slack on failure
         if: failure()
