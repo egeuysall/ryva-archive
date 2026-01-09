@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { formatDistanceToNow } from 'date-fns';
-import { Mail, Clock, Send, X, Loader2, UserX } from 'lucide-react';
+import { Clock, Send, X, Loader2, UserX } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   useListPendingInvitations,
@@ -22,6 +22,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
+import { UserCircle2 } from 'lucide-react';
 
 interface PendingInvitationsProps {
   organizationId: string;
@@ -160,9 +162,25 @@ export function PendingInvitations({ organizationId, organizationName }: Pending
                     className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50 transition-colors"
                   >
                     <div className="flex items-start gap-3 flex-1">
-                      <div className="p-2 bg-primary/10 rounded-lg">
-                        <Mail className="h-4 w-4 text-primary" />
-                      </div>
+                      <Avatar className="h-8 w-8 shrink-0">
+                        <AvatarImage
+                          src={invitation.invited_by_avatar || undefined}
+                          alt={invitation.invited_by_name || 'Inviter'}
+                        />
+                        <AvatarFallback>
+                          {invitation.invited_by_name ? (
+                            (() => {
+                              const names = invitation.invited_by_name.trim().split(/\s+/);
+                              if (names.length >= 2) {
+                                return `${names[0][0]}${names[names.length - 1][0]}`.toUpperCase();
+                              }
+                              return names[0][0].toUpperCase();
+                            })()
+                          ) : (
+                            <UserCircle2 className="h-5 w-5" />
+                          )}
+                        </AvatarFallback>
+                      </Avatar>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 mb-1">
                           <p className="font-medium truncate">{invitation.email}</p>
@@ -177,7 +195,7 @@ export function PendingInvitations({ organizationId, organizationName }: Pending
                             {formatDistanceToNow(new Date(invitation.sent_at), { addSuffix: true })}
                           </span>
                           {invitation.invited_by_name && (
-                            <span>by {invitation.invited_by_name}</span>
+                            <span>Invited by {invitation.invited_by_name}</span>
                           )}
                         </div>
                         <p className="text-xs text-muted-foreground mt-1">

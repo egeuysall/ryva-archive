@@ -113,6 +113,13 @@ export function HomeClient() {
           <Link href="/terms" className="text-primary hover:text-primary/80 transition-colors">
             Terms
           </Link>
+          <span>&middot;</span>
+          <Link
+            href="https://status.ryva.dev"
+            className="text-primary hover:text-primary/80 transition-colors"
+          >
+            Status
+          </Link>
         </div>
         <p className="text-center text-sm text-muted-foreground">
           &copy; {new Date().getFullYear()} Ryva. All rights reserved.
