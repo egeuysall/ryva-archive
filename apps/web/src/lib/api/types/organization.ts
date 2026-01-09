@@ -42,6 +42,7 @@ export interface PendingInvitation {
   role: string;
   invited_by: string;
   invited_by_name?: string;
+  invited_by_avatar?: string;
   sent_at: string;
   expires_at: string;
 }

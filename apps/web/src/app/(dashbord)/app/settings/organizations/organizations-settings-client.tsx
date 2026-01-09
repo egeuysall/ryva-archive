@@ -11,8 +11,6 @@ import {
   useUpdateOrganization,
 } from '@/modules/organizations/hooks/use-organization-api';
 import { CreateOrganizationDialog } from '@/modules/organizations/components/create-organization-dialog';
-import { InviteMemberDialog } from '@/modules/organizations/components/invite-member-dialog';
-import { PendingInvitations } from '@/modules/organizations/components/pending-invitations';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -45,7 +43,7 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Building2, Plus, Trash2, Edit, Loader2, UserPlus } from 'lucide-react';
+import { Building2, Plus, Trash2, Edit, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 const editOrganizationSchema = z.object({
@@ -62,17 +60,12 @@ export function OrganizationsSettingsClient() {
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
-  const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
   const [orgToDelete, setOrgToDelete] = useState<string | null>(null);
   const [orgToEdit, setOrgToEdit] = useState<{
     id: string;
     name: string;
     slug: string | null;
     plan: string;
-  } | null>(null);
-  const [selectedOrgForInvite, setSelectedOrgForInvite] = useState<{
-    id: string;
-    name: string;
   } | null>(null);
 
   const form = useForm<EditOrganizationFormData>({
@@ -187,18 +180,6 @@ export function OrganizationsSettingsClient() {
     }
   };
 
-  const handleInviteClick = (org: { organization_id: string; organization_name: string }) => {
-    setSelectedOrgForInvite({
-      id: org.organization_id,
-      name: org.organization_name,
-    });
-    setInviteDialogOpen(true);
-  };
-
-  const canManageMembers = (role: string) => {
-    return role === 'owner' || role === 'admin';
-  };
-
   return (
     <>
       <div className="space-y-6">
@@ -280,16 +261,6 @@ export function OrganizationsSettingsClient() {
                           Joined {new Date(org.joined_at).toLocaleDateString()}
                         </div>
                         <div className="flex gap-2">
-                          {canManageMembers(org.role) && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => handleInviteClick(org)}
-                            >
-                              <UserPlus className="h-4 w-4 mr-2" />
-                              Invite Member
-                            </Button>
-                          )}
                           {!isActive && (
                             <Button
                               variant="outline"
@@ -324,13 +295,6 @@ export function OrganizationsSettingsClient() {
                       </div>
                     </CardContent>
                   </Card>
-
-                  {canManageMembers(org.role) && (
-                    <PendingInvitations
-                      organizationId={org.organization_id}
-                      organizationName={org.organization_name}
-                    />
-                  )}
                 </div>
               );
             })
@@ -346,7 +310,7 @@ export function OrganizationsSettingsClient() {
             <CardContent className="space-y-2">
               <span className="font-medium">
                 {organizations.length} / 10{' '}
-                <span className="text-muted-foreground">Organziations</span>
+                <span className="text-muted-foreground">Organizations</span>
               </span>
             </CardContent>
           </Card>
@@ -459,19 +423,6 @@ export function OrganizationsSettingsClient() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-
-      {selectedOrgForInvite && (
-        <InviteMemberDialog
-          open={inviteDialogOpen}
-          onOpenChange={setInviteDialogOpen}
-          organizationId={selectedOrgForInvite.id}
-          organizationName={selectedOrgForInvite.name}
-          onSuccess={() => {
-            setInviteDialogOpen(false);
-            setSelectedOrgForInvite(null);
-          }}
-        />
-      )}
     </>
   );
 }

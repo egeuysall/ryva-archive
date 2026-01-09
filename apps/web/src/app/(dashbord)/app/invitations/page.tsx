@@ -3,12 +3,15 @@
 import React from 'react';
 import { useRouter } from 'next/navigation';
 import { formatDistanceToNow } from 'date-fns';
-import { Clock, Check, X, Loader2, UserCircle2 } from 'lucide-react';
+import { Clock, Check, X, Loader2, UserCircle2, Send } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   useListUserInvitations,
   useAcceptInvitation,
   useDeclineInvitation,
+  useListPendingInvitations,
+  useCancelInvitation,
+  useResendInvitation,
 } from '@/modules/organizations/hooks/use-organization-api';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -27,14 +30,37 @@ import {
 
 export default function InvitationsPage() {
   const router = useRouter();
-  const { data, isLoading, error } = useListUserInvitations();
+  const {
+    data: userInvitationsData,
+    isLoading: isUserInvitationsLoading,
+    error: userInvitationsError,
+  } = useListUserInvitations();
   const acceptInvitation = useAcceptInvitation();
   const declineInvitation = useDeclineInvitation();
+  const cancelInvitation = useCancelInvitation();
+  const resendInvitation = useResendInvitation();
 
   const [invitationToDecline, setInvitationToDecline] = React.useState<{
     id: string;
     orgName: string;
   } | null>(null);
+  const [invitationToCancel, setInvitationToCancel] = React.useState<{
+    id: string;
+    email: string;
+  } | null>(null);
+
+  // Get active organization ID from localStorage
+  const [activeOrgId, setActiveOrgId] = React.useState<string | null>(null);
+  const {
+    data: pendingInvitationsData,
+    isLoading: isPendingInvitationsLoading,
+    error: pendingInvitationsError,
+  } = useListPendingInvitations(activeOrgId || '');
+
+  React.useEffect(() => {
+    const orgId = localStorage.getItem('ryva:active-org-id');
+    setActiveOrgId(orgId);
+  }, []);
 
   const handleAccept = async (invitationId: string, orgName: string) => {
     acceptInvitation.mutate(invitationId, {
@@ -86,7 +112,64 @@ export default function InvitationsPage() {
     });
   };
 
-  if (isLoading) {
+  const handleCancelInvitation = async (invitationId: string) => {
+    cancelInvitation.mutate(
+      {
+        organizationId: activeOrgId || '',
+        invitationId,
+      },
+      {
+        onSuccess: () => {
+          toast.success('Invitation canceled', {
+            description: 'The invitation has been canceled successfully.',
+          });
+          setInvitationToCancel(null);
+        },
+        onError: (err: unknown) => {
+          let message = 'Failed to cancel invitation';
+          if (err && typeof err === 'object' && 'error' in err) {
+            const apiError = err as { error?: { message?: string } };
+            if (apiError.error?.message) {
+              message = apiError.error.message;
+            }
+          }
+          toast.error('Cancel failed', {
+            description: message,
+          });
+        },
+      }
+    );
+  };
+
+  const handleResendInvitation = async (invitationId: string, email: string) => {
+    resendInvitation.mutate(
+      {
+        organizationId: activeOrgId || '',
+        invitationId,
+      },
+      {
+        onSuccess: () => {
+          toast.success('Invitation resent!', {
+            description: `A new invitation has been sent to ${email}.`,
+          });
+        },
+        onError: (err: unknown) => {
+          let message = 'Failed to resend invitation';
+          if (err && typeof err === 'object' && 'error' in err) {
+            const apiError = err as { error?: { message?: string } };
+            if (apiError.error?.message) {
+              message = apiError.error.message;
+            }
+          }
+          toast.error('Resend failed', {
+            description: message,
+          });
+        },
+      }
+    );
+  };
+
+  if (isUserInvitationsLoading || isPendingInvitationsLoading) {
     return (
       <div className="container max-w-4xl mx-auto py-8">
         <div className="flex items-center justify-center py-12">
@@ -96,7 +179,7 @@ export default function InvitationsPage() {
     );
   }
 
-  if (error) {
+  if (userInvitationsError || pendingInvitationsError) {
     return (
       <div className="container max-w-4xl mx-auto py-8">
         <Card>
@@ -111,7 +194,8 @@ export default function InvitationsPage() {
     );
   }
 
-  const invitations = data?.invitations || [];
+  const userInvitations = userInvitationsData?.invitations || [];
+  const pendingInvitations = pendingInvitationsData?.invitations || [];
 
   return (
     <div>
@@ -119,21 +203,21 @@ export default function InvitationsPage() {
         {/* Header */}
         <div>
           <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">Invitations</h1>
-          <p className="text-muted-foreground mt-2">Accept invitations to join organizations</p>
+          <p className="text-muted-foreground mt-2">Manage your organization invitations</p>
         </div>
 
-        {/* Invitations List */}
+        {/* Received Invitations List */}
         <Card>
           <CardHeader>
-            <CardTitle>Pending Invitations</CardTitle>
+            <CardTitle>Received Invitations</CardTitle>
             <CardDescription>
-              {invitations.length === 0
+              {userInvitations.length === 0
                 ? 'You have no pending invitations'
-                : `You have ${invitations.length} pending ${invitations.length === 1 ? 'invitation' : 'invitations'}`}
+                : `You have ${userInvitations.length} pending ${userInvitations.length === 1 ? 'invitation' : 'invitations'}`}
             </CardDescription>
           </CardHeader>
           <CardContent>
-            {invitations.length === 0 ? (
+            {userInvitations.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-12 text-center">
                 <p className="text-lg font-medium mb-1">No invitations</p>
                 <p className="text-sm text-muted-foreground">
@@ -142,7 +226,7 @@ export default function InvitationsPage() {
               </div>
             ) : (
               <div className="space-y-4">
-                {invitations.map(invitation => {
+                {userInvitations.map(invitation => {
                   const isAccepting =
                     acceptInvitation.isPending &&
                     acceptInvitation.variables === invitation.invitation_id;
@@ -248,6 +332,140 @@ export default function InvitationsPage() {
             )}
           </CardContent>
         </Card>
+
+        {/* Sent Invitations Section */}
+        {activeOrgId && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Sent Invitations</CardTitle>
+              <CardDescription>
+                {pendingInvitations.length === 0
+                  ? 'No pending invitations sent by you'
+                  : `You have sent ${pendingInvitations.length} pending ${pendingInvitations.length === 1 ? 'invitation' : 'invitations'}`}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {pendingInvitations.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-12 text-center">
+                  <p className="text-lg font-medium mb-1">No sent invitations</p>
+                  <p className="text-sm text-muted-foreground">
+                    Invite team members to see them here
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {pendingInvitations.map(invitation => {
+                    const isCanceling =
+                      cancelInvitation.isPending &&
+                      cancelInvitation.variables?.invitationId === invitation.invitation_id;
+                    const isResending =
+                      resendInvitation.isPending &&
+                      resendInvitation.variables?.invitationId === invitation.invitation_id;
+                    const isProcessing = isCanceling || isResending;
+
+                    return (
+                      <div
+                        key={invitation.invitation_id}
+                        className="flex items-start justify-between p-6 border rounded-lg hover:bg-muted/50 transition-colors"
+                      >
+                        <div className="flex items-start gap-4 flex-1">
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-3 mb-2">
+                              <div className="flex items-baseline gap-4 min-w-0 flex-1">
+                                <Avatar className="h-8 w-8 shrink-0">
+                                  <AvatarImage
+                                    src={invitation.invited_by_avatar || undefined}
+                                    alt={invitation.invited_by_name || 'Invitee'}
+                                  />
+                                  <AvatarFallback>
+                                    {invitation.invited_by_name ? (
+                                      (() => {
+                                        const names = invitation.invited_by_name
+                                          .trim()
+                                          .split(/\s+/);
+                                        if (names.length >= 2) {
+                                          return `${names[0][0]}${names[names.length - 1][0]}`.toUpperCase();
+                                        }
+                                        return names[0][0].toUpperCase();
+                                      })()
+                                    ) : (
+                                      <UserCircle2 className="h-5 w-5" />
+                                    )}
+                                  </AvatarFallback>
+                                </Avatar>
+                                <p className="font-medium truncate">{invitation.email}</p>
+                                <Badge variant="secondary" className="shrink-0">
+                                  {invitation.role}
+                                </Badge>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-4 text-sm text-muted-foreground mb-2">
+                              <span className="flex items-center gap-1">
+                                <Clock className="h-3.5 w-3.5" />
+                                Sent{' '}
+                                {formatDistanceToNow(new Date(invitation.sent_at), {
+                                  addSuffix: true,
+                                })}
+                              </span>
+                              {invitation.invited_by_name && (
+                                <span>by {invitation.invited_by_name}</span>
+                              )}
+                            </div>
+                            <p className="text-xs text-muted-foreground">
+                              Expires{' '}
+                              {formatDistanceToNow(new Date(invitation.expires_at), {
+                                addSuffix: true,
+                              })}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 ml-6">
+                          <Button
+                            size="default"
+                            variant="ghost"
+                            onClick={() =>
+                              handleResendInvitation(invitation.invitation_id, invitation.email)
+                            }
+                            disabled={isProcessing}
+                          >
+                            {isResending ? (
+                              <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                            ) : (
+                              <>
+                                <Send className="h-4 w-4 mr-2" />
+                                Resend
+                              </>
+                            )}
+                          </Button>
+                          <Button
+                            size="default"
+                            variant="ghost"
+                            onClick={() =>
+                              setInvitationToCancel({
+                                id: invitation.invitation_id,
+                                email: invitation.email,
+                              })
+                            }
+                            disabled={isProcessing}
+                          >
+                            {isCanceling ? (
+                              <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                            ) : (
+                              <>
+                                <X className="h-4 w-4 mr-2" />
+                                Cancel
+                              </>
+                            )}
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        )}
       </div>
 
       {/* Decline Confirmation Dialog */}
@@ -275,6 +493,35 @@ export default function InvitationsPage() {
               className="bg-destructive hover:bg-destructive/90"
             >
               Decline Invitation
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Cancel Confirmation Dialog */}
+      <AlertDialog
+        open={invitationToCancel !== null}
+        onOpenChange={open => !open && setInvitationToCancel(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Cancel Invitation?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently cancel the invitation. The recipient will no longer be able to
+              join your organization using this invitation link.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep Invitation</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (invitationToCancel) {
+                  handleCancelInvitation(invitationToCancel.id);
+                }
+              }}
+              className="bg-destructive hover:bg-destructive/90"
+            >
+              Cancel Invitation
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
