@@ -1,19 +1,43 @@
-<!DOCTYPE html>
+<!doctype html>
 <html>
   <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Invitation to {{.OrganizationName}}</title>
   </head>
-  <body style="margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background-color: #0a0a0a;">
-    <table role="presentation" style="width: 100%; border-collapse: collapse;">
+  <body
+    style="
+      margin: 0;
+      padding: 0;
+      font-family:
+        -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background-color: #0a0a0a;
+    "
+  >
+    <table role="presentation" style="width: 100%; border-collapse: collapse">
       <tr>
-        <td align="center" style="padding: 40px 0;">
-          <table role="presentation" style="width: 600px; max-width: 100%; background-color: #131313; border-radius: 8px; box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1); overflow: hidden;">
+        <td align="center" style="padding: 40px 0">
+          <table
+            role="presentation"
+            style="
+              width: 600px;
+              max-width: 100%;
+              background-color: #131313;
+              border-radius: 8px;
+              box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
+              overflow: hidden;
+            "
+          >
             <!-- Header -->
             <tr>
-              <td style="padding: 32px 32px 24px 32px; text-align: center; border-bottom: 1px solid #202020;">
-                <h1 style="margin: 0; font-size: 24px; font-weight: 600; color: #fafafa;">
+              <td
+                style="
+                  padding: 32px 32px 24px 32px;
+                  text-align: center;
+                  border-bottom: 1px solid #202020;
+                "
+              >
+                <h1 style="margin: 0; font-size: 24px; font-weight: 600; color: #fafafa">
                   You're invited to join {{.OrganizationName}}! 🎉
                 </h1>
               </td>
@@ -21,56 +45,125 @@
 
             <!-- Content -->
             <tr>
-              <td style="padding: 32px;">
-                <p style="margin: 0 0 16px 0; font-size: 16px; line-height: 24px; color: #fafafa;">
-                  <strong>{{.InviterName}}</strong> has invited you to join their organization on Ryva.
+              <td style="padding: 32px">
+                <p style="margin: 0 0 16px 0; font-size: 16px; line-height: 24px; color: #fafafa">
+                  <strong>{{.InviterName}}</strong> has invited you to join their organization on
+                  Ryva.
                 </p>
 
                 <!-- Details Box -->
-                <table role="presentation" style="width: 100%; margin: 24px 0; border: 1px solid #202020; border-radius: 6px; border-collapse: separate;">
+                <table
+                  role="presentation"
+                  style="
+                    width: 100%;
+                    margin: 24px 0;
+                    border: 1px solid #202020;
+                    border-radius: 6px;
+                    border-collapse: separate;
+                  "
+                >
                   <tr>
-                    <td style="padding: 16px; font-size: 14px; color: #a1a1a1;">Organization</td>
-                    <td style="padding: 16px; font-size: 14px; font-weight: 600; color: #fafafa; text-align: right;">{{.OrganizationName}}</td>
+                    <td style="padding: 16px; font-size: 14px; color: #a1a1a1">Organization</td>
+                    <td
+                      style="
+                        padding: 16px;
+                        font-size: 14px;
+                        font-weight: 600;
+                        color: #fafafa;
+                        text-align: right;
+                      "
+                    >
+                      {{.OrganizationName}}
+                    </td>
                   </tr>
                   <tr>
-                    <td colspan="2" style="height: 1px; background-color: #202020; padding: 0;"></td>
+                    <td colspan="2" style="height: 1px; background-color: #202020; padding: 0"></td>
                   </tr>
                   <tr>
-                    <td style="padding: 16px; font-size: 14px; color: #a1a1a1;">Role</td>
-                    <td style="padding: 16px; font-size: 14px; font-weight: 600; color: #fafafa; text-align: right; text-transform: capitalize;">{{.Role}}</td>
+                    <td style="padding: 16px; font-size: 14px; color: #a1a1a1">Role</td>
+                    <td
+                      style="
+                        padding: 16px;
+                        font-size: 14px;
+                        font-weight: 600;
+                        color: #fafafa;
+                        text-align: right;
+                        text-transform: capitalize;
+                      "
+                    >
+                      {{.Role}}
+                    </td>
                   </tr>
                   <tr>
-                    <td colspan="2" style="height: 1px; background-color: #202020; padding: 0;"></td>
+                    <td colspan="2" style="height: 1px; background-color: #202020; padding: 0"></td>
                   </tr>
                   <tr>
-                    <td style="padding: 16px; font-size: 14px; color: #a1a1a1;">Expires in</td>
-                    <td style="padding: 16px; font-size: 14px; font-weight: 600; color: #fafafa; text-align: right;">{{.DaysUntilExpiry}} days</td>
+                    <td style="padding: 16px; font-size: 14px; color: #a1a1a1">Expires in</td>
+                    <td
+                      style="
+                        padding: 16px;
+                        font-size: 14px;
+                        font-weight: 600;
+                        color: #fafafa;
+                        text-align: right;
+                      "
+                    >
+                      {{.DaysUntilExpiry}} days
+                    </td>
                   </tr>
                 </table>
 
-                <p style="margin: 0 0 16px 0; font-size: 16px; line-height: 24px; color: #fafafa;">
-                  Click the button below to accept the invitation and start collaborating with the team.
+                <p style="margin: 0 0 16px 0; font-size: 16px; line-height: 24px; color: #fafafa">
+                  Click the button below to accept the invitation and start collaborating with the
+                  team.
                 </p>
 
                 <!-- Primary Button -->
-                <table role="presentation" style="width: 100%; margin: 24px 0 12px 0;">
+                <table role="presentation" style="width: 100%; margin: 24px 0 12px 0">
                   <tr>
                     <td align="center">
-                      <a href="{{.AcceptURL}}" style="display: inline-block; padding: 12px 32px; background-color: #0279b8; color: #fafafa; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 500;">Accept Invitation</a>
+                      <a
+                        href="{{.AcceptURL}}"
+                        style="
+                          display: inline-block;
+                          padding: 12px 32px;
+                          background-color: #0279b8;
+                          color: #fafafa;
+                          text-decoration: none;
+                          border-radius: 6px;
+                          font-size: 14px;
+                          font-weight: 500;
+                        "
+                        >Accept Invitation</a
+                      >
                     </td>
                   </tr>
                 </table>
 
                 <!-- Secondary Button -->
-                <table role="presentation" style="width: 100%; margin: 12px 0;">
+                <table role="presentation" style="width: 100%; margin: 12px 0">
                   <tr>
                     <td align="center">
-                      <a href="{{.DeclineURL}}" style="display: inline-block; padding: 12px 32px; background-color: transparent; color: #fafafa; border: 1px solid #202020; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 500;">Decline</a>
+                      <a
+                        href="{{.DeclineURL}}"
+                        style="
+                          display: inline-block;
+                          padding: 12px 32px;
+                          background-color: transparent;
+                          color: #fafafa;
+                          border: 1px solid #202020;
+                          text-decoration: none;
+                          border-radius: 6px;
+                          font-size: 14px;
+                          font-weight: 500;
+                        "
+                        >Decline</a
+                      >
                     </td>
                   </tr>
                 </table>
 
-                <p style="margin: 24px 0 0 0; font-size: 14px; line-height: 20px; color: #a1a1a1;">
+                <p style="margin: 24px 0 0 0; font-size: 14px; line-height: 20px; color: #a1a1a1">
                   If you weren't expecting this invitation, you can safely ignore this email.
                 </p>
               </td>
@@ -78,17 +171,19 @@
 
             <!-- Footer Divider -->
             <tr>
-              <td style="padding: 0 32px;">
-                <div style="height: 1px; background-color: #202020;"></div>
+              <td style="padding: 0 32px">
+                <div style="height: 1px; background-color: #202020"></div>
               </td>
             </tr>
 
             <!-- Footer -->
             <tr>
-              <td style="padding: 24px 32px; text-align: center;">
-                <p style="margin: 0; font-size: 12px; color: #a1a1a1; line-height: 18px;">
-                  © {{.Year}} Ryva. All rights reserved.<br>
-                  <a href="{{.PreferencesURL}}" style="color: #0279b8; text-decoration: none;">Notification Preferences</a>
+              <td style="padding: 24px 32px; text-align: center">
+                <p style="margin: 0; font-size: 12px; color: #a1a1a1; line-height: 18px">
+                  © {{.Year}} Ryva. All rights reserved.<br />
+                  <a href="{{.PreferencesURL}}" style="color: #0279b8; text-decoration: none"
+                    >Notification Preferences</a
+                  >
                 </p>
               </td>
             </tr>

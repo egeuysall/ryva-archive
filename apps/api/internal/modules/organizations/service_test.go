@@ -296,7 +296,7 @@ func TestService_CreateOrganization(t *testing.T) {
 			setup: func(repo *MockRepository) {
 				// Mock 10 existing organizations to hit the limit
 				existingOrgs := make([]organizations.Organization, 10)
-				for i := 0; i < 10; i++ {
+				for i := range 10 {
 					existingOrgs[i] = organizations.Organization{
 						ID:   pgtype.UUID{Bytes: uuid.New(), Valid: true},
 						Name: fmt.Sprintf("Org %d", i+1),
