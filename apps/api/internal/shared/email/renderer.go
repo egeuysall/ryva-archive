@@ -189,7 +189,7 @@ func (r *TemplateRenderer) RenderPlanChanged(_ context.Context, data *PlanChange
 }
 
 // renderTemplate is a generic method to render any template
-func (r *TemplateRenderer) renderTemplate(templateName string, data interface{}) (string, error) {
+func (r *TemplateRenderer) renderTemplate(templateName string, data any) (string, error) {
 	var buf bytes.Buffer
 
 	// Execute the template
