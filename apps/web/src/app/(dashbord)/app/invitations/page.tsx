@@ -3,8 +3,17 @@
 import React from 'react';
 import { useRouter } from 'next/navigation';
 import { formatDistanceToNow } from 'date-fns';
-import { Clock, Check, X, Loader2, UserCircle2, Send } from 'lucide-react';
+import { Clock, Check, X, Loader2, UserCircle2, Send, UserPlus, Mail } from 'lucide-react';
 import { toast } from 'sonner';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import {
   useListUserInvitations,
   useAcceptInvitation,
@@ -12,6 +21,7 @@ import {
   useListPendingInvitations,
   useCancelInvitation,
   useResendInvitation,
+  useInviteMember,
 } from '@/modules/organizations/hooks/use-organization-api';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -39,6 +49,7 @@ export default function InvitationsPage() {
   const declineInvitation = useDeclineInvitation();
   const cancelInvitation = useCancelInvitation();
   const resendInvitation = useResendInvitation();
+  const inviteMember = useInviteMember();
 
   const [invitationToDecline, setInvitationToDecline] = React.useState<{
     id: string;
@@ -48,6 +59,14 @@ export default function InvitationsPage() {
     id: string;
     email: string;
   } | null>(null);
+
+  // Invitation form state
+  const [invitationEmail, setInvitationEmail] = React.useState('');
+  const [invitationRole, setInvitationRole] = React.useState<'member' | 'admin' | 'owner'>(
+    'member'
+  );
+  const [invitedMembers, setInvitedMembers] = React.useState<string[]>([]);
+  const [isInviting, setIsInviting] = React.useState(false);
 
   // Get active organization ID from localStorage
   const [activeOrgId, setActiveOrgId] = React.useState<string | null>(null);
@@ -61,6 +80,62 @@ export default function InvitationsPage() {
     const orgId = localStorage.getItem('ryva:active-org-id');
     setActiveOrgId(orgId);
   }, []);
+
+  const handleAddInvitation = () => {
+    if (invitationEmail.trim() && !invitedMembers.includes(invitationEmail.trim())) {
+      setInvitedMembers([...invitedMembers, invitationEmail.trim()]);
+      setInvitationEmail('');
+    }
+  };
+
+  const handleRemoveInvitation = (email: string) => {
+    setInvitedMembers(invitedMembers.filter(e => e !== email));
+  };
+
+  const handleSendInvitations = async () => {
+    if (invitedMembers.length === 0 || !activeOrgId) return;
+
+    setIsInviting(true);
+    try {
+      // Send invitations for all invited members
+      for (const email of invitedMembers) {
+        await inviteMember.mutateAsync({
+          organizationId: activeOrgId,
+          data: {
+            email,
+            role: invitationRole,
+          },
+        });
+      }
+
+      toast.success('Invitations sent!', {
+        description: `${invitedMembers.length} invitation(s) sent successfully.`,
+      });
+
+      // Clear the form
+      setInvitedMembers([]);
+      setInvitationEmail('');
+      setInvitationRole('member');
+
+      // Refresh the pending invitations list
+      setTimeout(() => {
+        window.location.reload();
+      }, 1000);
+    } catch (error) {
+      let message = 'Failed to send invitations';
+      if (error && typeof error === 'object' && 'error' in error) {
+        const apiError = error as { error?: { message?: string } };
+        if (apiError.error?.message) {
+          message = apiError.error.message;
+        }
+      }
+      toast.error('Invitation failed', {
+        description: message,
+      });
+    } finally {
+      setIsInviting(false);
+    }
+  };
 
   const handleAccept = async (invitationId: string, orgName: string) => {
     acceptInvitation.mutate(invitationId, {
@@ -332,6 +407,115 @@ export default function InvitationsPage() {
             )}
           </CardContent>
         </Card>
+
+        {/* Invite New Members Section */}
+        {activeOrgId && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Invite New Members</CardTitle>
+              <CardDescription>Invite team members to join your organization</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="flex flex-col gap-6">
+                <div className="grid gap-4">
+                  <div className="flex gap-2">
+                    <div className="relative flex-1">
+                      <Mail className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                      <Input
+                        type="email"
+                        placeholder="colleague@example.com"
+                        className="pl-9"
+                        value={invitationEmail}
+                        onChange={e => setInvitationEmail(e.target.value)}
+                        disabled={isInviting}
+                        onKeyPress={e => {
+                          if (e.key === 'Enter' && invitationEmail.trim()) {
+                            handleAddInvitation();
+                          }
+                        }}
+                      />
+                    </div>
+                    <Button
+                      type="button"
+                      size="icon"
+                      onClick={handleAddInvitation}
+                      disabled={!invitationEmail.trim() || isInviting}
+                    >
+                      <UserPlus className="h-4 w-4" />
+                      <span className="sr-only">Add</span>
+                    </Button>
+                  </div>
+
+                  <div className="grid gap-2">
+                    <Label>Role</Label>
+                    <Select
+                      value={invitationRole}
+                      onValueChange={value =>
+                        setInvitationRole(value as 'member' | 'admin' | 'owner')
+                      }
+                      disabled={isInviting}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select role" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="member">Member</SelectItem>
+                        <SelectItem value="admin">Admin</SelectItem>
+                        <SelectItem value="owner">Owner</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {invitedMembers.length > 0 && (
+                    <div className="border rounded-lg p-3">
+                      <h4 className="text-sm font-medium mb-2">Invited Members</h4>
+                      <div className="flex flex-wrap gap-2">
+                        {invitedMembers.map(email => (
+                          <div
+                            key={email}
+                            className="flex items-center gap-2 bg-muted px-3 py-1 rounded-full"
+                          >
+                            <span className="text-sm">{email}</span>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveInvitation(email)}
+                              className="text-muted-foreground hover:text-foreground"
+                              disabled={isInviting}
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex flex-col gap-3">
+                  <Button
+                    type="button"
+                    className="w-full"
+                    onClick={handleSendInvitations}
+                    disabled={isInviting || invitedMembers.length === 0}
+                  >
+                    {isInviting ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Sending invitations...
+                      </>
+                    ) : (
+                      <>
+                        <Send className="mr-2 h-4 w-4" />
+                        Send {invitedMembers.length}{' '}
+                        {invitedMembers.length === 1 ? 'invitation' : 'invitations'}
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         {/* Sent Invitations Section */}
         {activeOrgId && (
