@@ -4,6 +4,7 @@
 .env.production
 .env.staging
 !.env.example
+.secrets
 
 # Dependencies
 node_modules/
