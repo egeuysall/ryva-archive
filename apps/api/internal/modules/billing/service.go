@@ -134,18 +134,153 @@ func (s *Service) CreateCheckoutSession(ctx context.Context, userID uuid.UUID, r
 		return nil, apperrors.Internal("Failed to check existing subscription")
 	}
 
-	// If existing subscription exists, handle upgrade/downgrade via subscription update
+	// If existing subscription exists, check if it's the same plan
 	if existingSub != nil && existingSub.Status == dbbilling.SubscriptionStatusActive {
-		return s.handleSubscriptionChange(ctx, existingSub, req.PriceID, plan, req.SuccessURL)
+		logger.Info(ctx, "Found existing active subscription", map[string]any{
+			"organization_id":        req.OrganizationID,
+			"existing_plan":          string(existingSub.Plan),
+			"new_plan":               plan,
+			"stripe_subscription_id": existingSub.StripeSubscriptionID,
+		})
+
+		// Get current subscription from Stripe to check the actual price
+		stripeSubscription, err := s.stripeClient.GetSubscription(ctx, existingSub.StripeSubscriptionID, nil)
+		if err != nil {
+			logger.Error(ctx, "Failed to get Stripe subscription", err, map[string]any{
+				"subscription_id": existingSub.StripeSubscriptionID,
+			})
+			return nil, apperrors.Internal("Failed to retrieve subscription details")
+		}
+
+		if len(stripeSubscription.Items.Data) == 0 {
+			return nil, apperrors.Internal("Subscription has no items")
+		}
+
+		currentPriceID := stripeSubscription.Items.Data[0].Price.ID
+
+		// If user is trying to subscribe to the same price, return error
+		if currentPriceID == req.PriceID {
+			logger.Info(ctx, "User already subscribed to this plan", map[string]any{
+				"organization_id":  req.OrganizationID,
+				"subscription_id":  existingSub.StripeSubscriptionID,
+				"current_price_id": currentPriceID,
+				"new_price_id":     req.PriceID,
+			})
+			return nil, apperrors.ValidationFailed("You are already subscribed to this plan")
+		}
+
+		// Fetch both prices to determine if this is an upgrade or downgrade
+		currentPrice, err := s.stripeClient.GetPrice(ctx, currentPriceID, nil)
+		if err != nil {
+			logger.Error(ctx, "Failed to get current price", err, map[string]any{
+				"price_id": currentPriceID,
+			})
+			return nil, apperrors.Internal("Failed to retrieve current plan details")
+		}
+
+		newPrice, err := s.stripeClient.GetPrice(ctx, req.PriceID, nil)
+		if err != nil {
+			logger.Error(ctx, "Failed to get new price", err, map[string]any{
+				"price_id": req.PriceID,
+			})
+			return nil, apperrors.Internal("Failed to retrieve new plan details")
+		}
+
+		isDowngrade := newPrice.UnitAmount < currentPrice.UnitAmount
+
+		logger.Info(ctx, "Detected plan change type", map[string]any{
+			"organization_id":  req.OrganizationID,
+			"subscription_id":  existingSub.StripeSubscriptionID,
+			"current_price_id": currentPriceID,
+			"new_price_id":     req.PriceID,
+			"current_amount":   currentPrice.UnitAmount,
+			"new_amount":       newPrice.UnitAmount,
+			"is_downgrade":     isDowngrade,
+		})
+
+		// Handle downgrades differently - schedule at period end, no payment needed
+		if isDowngrade {
+			return s.handleDowngrade(ctx, existingSub, req.PriceID, plan, req.SuccessURL)
+		}
+
+		// For upgrades, create a checkout session to allow user to review charges
+		logger.Info(ctx, "Creating checkout session for upgrade", map[string]any{
+			"organization_id":  req.OrganizationID,
+			"subscription_id":  existingSub.StripeSubscriptionID,
+			"current_price_id": currentPriceID,
+			"new_price_id":     req.PriceID,
+		})
+
+		// Create checkout session for upgrade
+		params := &stripe.CheckoutSessionCreateParams{
+			Customer: stripe.String(stripeSubscription.Customer.ID),
+			Mode:     stripe.String(string(stripe.CheckoutSessionModeSubscription)),
+			UIMode:   stripe.String("embedded"),
+			LineItems: []*stripe.CheckoutSessionCreateLineItemParams{
+				{
+					Price:    stripe.String(req.PriceID),
+					Quantity: stripe.Int64(1),
+				},
+			},
+			SubscriptionData: &stripe.CheckoutSessionCreateSubscriptionDataParams{
+				Metadata: map[string]string{
+					"organization_id": req.OrganizationID,
+					"plan":            plan,
+				},
+			},
+			ReturnURL: stripe.String(req.SuccessURL),
+			Metadata: map[string]string{
+				"organization_id":          req.OrganizationID,
+				"plan":                     plan,
+				"existing_subscription_id": existingSub.StripeSubscriptionID,
+			},
+			BrandingSettings: &stripe.CheckoutSessionCreateBrandingSettingsParams{
+				DisplayName:     stripe.String("Ryva"),
+				BackgroundColor: stripe.String("#131313"),
+				ButtonColor:     stripe.String("#0279B8"),
+				BorderStyle:     stripe.String(stripe.CheckoutSessionBrandingSettingsBorderStyleRounded),
+				FontFamily:      stripe.String("inter"),
+			},
+		}
+
+		session, err := s.stripeClient.CreateCheckoutSession(ctx, params)
+		if err != nil {
+			logger.Error(ctx, "Failed to create checkout session for plan change", err, map[string]any{
+				"organization_id": req.OrganizationID,
+				"price_id":        req.PriceID,
+			})
+			return nil, apperrors.Internal("Failed to create checkout session")
+		}
+
+		logger.Info(ctx, "Created checkout session for plan change", map[string]any{
+			"organization_id": req.OrganizationID,
+			"session_id":      session.ID,
+			"plan":            plan,
+		})
+
+		return &CreateCheckoutSessionResponse{
+			SessionID:     session.ID,
+			SessionURL:    session.URL,
+			ClientSecret:  session.ClientSecret,
+			InstantUpdate: false,
+		}, nil
 	}
 
 	// No existing subscription - create new one via checkout
 	return s.createNewCheckoutSession(ctx, req.OrganizationID, req.PriceID, plan, req.SuccessURL)
 }
 
-// handleSubscriptionChange handles upgrading or downgrading an existing subscription.
-func (s *Service) handleSubscriptionChange(ctx context.Context, existingSub *dbbilling.Subscription, newPriceID, newPlan, successURL string) (*CreateCheckoutSessionResponse, error) {
-	// Get current subscription from Stripe to find current price
+// handleDowngrade schedules a downgrade to take effect at the end of the current billing period.
+func (s *Service) handleDowngrade(ctx context.Context, existingSub *dbbilling.Subscription, newPriceID, newPlan, successURL string) (*CreateCheckoutSessionResponse, error) {
+	logger.Info(ctx, "Scheduling downgrade at period end", map[string]any{
+		"organization_id":    existingSub.OrganizationID,
+		"subscription_id":    existingSub.StripeSubscriptionID,
+		"new_price_id":       newPriceID,
+		"new_plan":           newPlan,
+		"current_period_end": existingSub.CurrentPeriodEnd.Time,
+	})
+
+	// Get the subscription from Stripe
 	stripeSubscription, err := s.stripeClient.GetSubscription(ctx, existingSub.StripeSubscriptionID, nil)
 	if err != nil {
 		logger.Error(ctx, "Failed to get Stripe subscription", err, map[string]any{
@@ -158,51 +293,7 @@ func (s *Service) handleSubscriptionChange(ctx context.Context, existingSub *dbb
 		return nil, apperrors.Internal("Subscription has no items")
 	}
 
-	currentPriceID := stripeSubscription.Items.Data[0].Price.ID
-
-	// Fetch both prices from Stripe to compare amounts
-	currentPrice, err := s.stripeClient.GetPrice(ctx, currentPriceID, nil)
-	if err != nil {
-		logger.Error(ctx, "Failed to get current price", err, map[string]any{
-			"price_id": currentPriceID,
-		})
-		return nil, apperrors.Internal("Failed to retrieve current plan details")
-	}
-
-	newPrice, err := s.stripeClient.GetPrice(ctx, newPriceID, nil)
-	if err != nil {
-		logger.Error(ctx, "Failed to get new price", err, map[string]any{
-			"price_id": newPriceID,
-		})
-		return nil, apperrors.Internal("Failed to retrieve new plan details")
-	}
-
-	currentAmount := currentPrice.UnitAmount
-	newAmount := newPrice.UnitAmount
-
-	isDowngrade := newAmount < currentAmount
-
-	logger.Info(ctx, "Detected subscription change type", map[string]any{
-		"organization_id":  existingSub.OrganizationID,
-		"subscription_id":  existingSub.StripeSubscriptionID,
-		"current_price_id": currentPriceID,
-		"new_price_id":     newPriceID,
-		"current_amount":   currentAmount,
-		"new_amount":       newAmount,
-		"is_downgrade":     isDowngrade,
-	})
-
-	// Prepare subscription update parameters
-	subscriptionUpdateParams := &stripe.SubscriptionUpdateParams{
-		Items: []*stripe.SubscriptionUpdateItemParams{
-			{
-				ID:    stripe.String(stripeSubscription.Items.Data[0].ID),
-				Price: stripe.String(newPriceID),
-			},
-		},
-	}
-
-	// Add metadata for the new plan
+	// Get organization UUID for metadata
 	orgUUID, err := uuid.FromBytes(existingSub.OrganizationID.Bytes[:])
 	if err != nil {
 		logger.Error(ctx, "Failed to convert organization ID", err, map[string]any{
@@ -210,60 +301,49 @@ func (s *Service) handleSubscriptionChange(ctx context.Context, existingSub *dbb
 		})
 		return nil, apperrors.Internal("Failed to process organization ID")
 	}
-	subscriptionUpdateParams.Metadata = map[string]string{
-		"organization_id": orgUUID.String(),
-		"plan":            newPlan,
+
+	// For downgrades, we need to:
+	// 1. Keep the current subscription active until period end
+	// 2. Store the pending downgrade information in metadata
+	// 3. Use a webhook or cron job to apply the downgrade at period end
+
+	// Update subscription metadata to mark it for downgrade
+	subscriptionUpdateParams := &stripe.SubscriptionUpdateParams{
+		Metadata: map[string]string{
+			"organization_id":   orgUUID.String(),
+			"plan":              string(existingSub.Plan), // Keep current plan
+			"pending_downgrade": "true",
+			"downgrade_to_plan": newPlan,
+			"downgrade_price":   newPriceID,
+		},
 	}
 
-	if isDowngrade {
-		// For downgrades: schedule change at period end, no immediate charge
-		subscriptionUpdateParams.ProrationBehavior = stripe.String("none")
-		subscriptionUpdateParams.BillingCycleAnchorUnchanged = stripe.Bool(true)
-
-		logger.Info(ctx, "Scheduling downgrade at period end", map[string]any{
-			"organization_id":      existingSub.OrganizationID,
-			"subscription_id":      existingSub.StripeSubscriptionID,
-			"current_period_end":   existingSub.CurrentPeriodEnd.Time,
-			"proration_behavior":   "none",
-			"billing_cycle_anchor": "unchanged",
-		})
-	} else {
-		// For upgrades: immediate change with prorated charge
-		subscriptionUpdateParams.ProrationBehavior = stripe.String("create_prorations")
-
-		logger.Info(ctx, "Processing immediate upgrade with proration", map[string]any{
-			"organization_id":    existingSub.OrganizationID,
-			"subscription_id":    existingSub.StripeSubscriptionID,
-			"proration_behavior": "create_prorations",
-		})
-	}
-
-	// Update the subscription in Stripe
 	updatedSubscription, err := s.stripeClient.UpdateSubscription(ctx, existingSub.StripeSubscriptionID, subscriptionUpdateParams)
 	if err != nil {
-		logger.Error(ctx, "Failed to update subscription", err, map[string]any{
+		logger.Error(ctx, "Failed to mark subscription for downgrade", err, map[string]any{
 			"organization_id": existingSub.OrganizationID,
 			"subscription_id": existingSub.StripeSubscriptionID,
-			"is_downgrade":    isDowngrade,
 		})
-		return nil, apperrors.Internal("Failed to update subscription")
+		return nil, apperrors.Internal("Failed to schedule downgrade")
 	}
 
-	logger.Info(ctx, "Subscription updated successfully", map[string]any{
-		"organization_id": existingSub.OrganizationID,
-		"subscription_id": updatedSubscription.ID,
-		"new_plan":        newPlan,
-		"is_downgrade":    isDowngrade,
-		"status":          updatedSubscription.Status,
+	// Also update the database to store the pending downgrade
+	// We'll add a new field to track this
+	logger.Info(ctx, "Downgrade scheduled successfully", map[string]any{
+		"organization_id":   existingSub.OrganizationID,
+		"subscription_id":   updatedSubscription.ID,
+		"current_plan":      string(existingSub.Plan),
+		"downgrade_to_plan": newPlan,
+		"effective_date":    existingSub.CurrentPeriodEnd.Time,
 	})
 
-	// Return success response with subscription details
-	// Note: For subscription updates, there's no checkout session
-	// The frontend should handle this differently (show success message immediately)
+	// Return success response with instant_update flag
+	// Frontend will show success message and redirect to billing page
 	return &CreateCheckoutSessionResponse{
-		SessionID:    updatedSubscription.ID, // Using subscription ID as identifier
-		SessionURL:   successURL,             // Redirect directly to success page
-		ClientSecret: "",                     // No client secret needed for updates
+		SessionID:     updatedSubscription.ID,
+		SessionURL:    successURL,
+		ClientSecret:  "",
+		InstantUpdate: true, // No checkout needed, just confirmation
 	}, nil
 }
 
@@ -333,9 +413,10 @@ func (s *Service) createNewCheckoutSession(ctx context.Context, organizationID, 
 	})
 
 	return &CreateCheckoutSessionResponse{
-		SessionID:    session.ID,
-		SessionURL:   session.URL,
-		ClientSecret: session.ClientSecret,
+		SessionID:     session.ID,
+		SessionURL:    session.URL,
+		ClientSecret:  session.ClientSecret,
+		InstantUpdate: false, // This is a real checkout session
 	}, nil
 }
 
@@ -728,33 +809,165 @@ func (s *Service) HandleSubscriptionCreated(ctx context.Context, subscription *s
 }
 
 // HandleSubscriptionUpdated handles the subscription.updated webhook event.
+//
+//nolint:gocyclo // Complex webhook processing with multiple validation steps
 func (s *Service) HandleSubscriptionUpdated(ctx context.Context, subscription *stripe.Subscription) error {
-	// Update subscription status and period
+	// Get the subscription from database to find organization ID
+	existingSub, err := s.repo.GetSubscriptionByStripeID(ctx, subscription.ID)
+	if err != nil {
+		logger.Error(ctx, "Failed to get subscription for update", err, map[string]any{
+			"subscription_id": subscription.ID,
+		})
+		return fmt.Errorf("failed to get subscription: %w", err)
+	}
+
+	// Check if this subscription renewal should trigger a pending downgrade
+	if pendingDowngrade, hasPending := subscription.Metadata["pending_downgrade"]; hasPending && pendingDowngrade == "true" {
+		// Check if we've reached the period end (new billing cycle started)
+		if subscription.BillingCycleAnchor > existingSub.CurrentPeriodEnd.Time.Unix() {
+			// Time to apply the downgrade
+			downgradePlan := subscription.Metadata["downgrade_to_plan"]
+			downgradePrice := subscription.Metadata["downgrade_price"]
+
+			logger.Info(ctx, "Applying pending downgrade at period renewal", map[string]any{
+				"subscription_id":   subscription.ID,
+				"current_plan":      string(existingSub.Plan),
+				"downgrade_to_plan": downgradePlan,
+				"downgrade_price":   downgradePrice,
+			})
+
+			// Update the subscription items to the new plan
+			if len(subscription.Items.Data) > 0 {
+				subscriptionUpdateParams := &stripe.SubscriptionUpdateParams{
+					Items: []*stripe.SubscriptionUpdateItemParams{
+						{
+							ID:    stripe.String(subscription.Items.Data[0].ID),
+							Price: stripe.String(downgradePrice),
+						},
+					},
+					Metadata: map[string]string{
+						"organization_id":   subscription.Metadata["organization_id"],
+						"plan":              downgradePlan,
+						"pending_downgrade": "", // Clear the pending downgrade flag
+					},
+				}
+
+				_, updateErr := s.stripeClient.UpdateSubscription(ctx, subscription.ID, subscriptionUpdateParams)
+				if updateErr != nil {
+					logger.Error(ctx, "Failed to apply pending downgrade", updateErr, map[string]any{
+						"subscription_id": subscription.ID,
+					})
+					// Continue with webhook processing
+				} else {
+					logger.Info(ctx, "Successfully applied pending downgrade", map[string]any{
+						"subscription_id": subscription.ID,
+						"new_plan":        downgradePlan,
+					})
+					// The subscription.updated webhook will fire again with the new plan
+					// So we can return early here
+					return nil
+				}
+			}
+		}
+	}
+
+	// Determine the plan from the subscription items (price ID)
+	var newPlan string
+	if len(subscription.Items.Data) > 0 {
+		priceID := subscription.Items.Data[0].Price.ID
+		newPlan = s.determinePlanFromPriceID(priceID)
+		logger.Info(ctx, "Determined plan from subscription update", map[string]any{
+			"subscription_id": subscription.ID,
+			"price_id":        priceID,
+			"new_plan":        newPlan,
+			"old_plan":        string(existingSub.Plan),
+		})
+	} else {
+		// Fallback to existing plan if no items found
+		newPlan = string(existingSub.Plan)
+		logger.Warn(ctx, "No subscription items found, keeping existing plan", map[string]any{
+			"subscription_id": subscription.ID,
+			"plan":            newPlan,
+		})
+	}
+
+	// Start transaction to update both subscription and organization
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("failed to begin transaction: %w", err)
+	}
+	defer func() {
+		if rbErr := tx.Rollback(ctx); rbErr != nil && !errors.Is(rbErr, pgx.ErrTxClosed) {
+			logger.Error(ctx, "Failed to rollback transaction", rbErr, nil)
+		}
+	}()
+
+	billingTx := dbbilling.New(tx)
+	orgsTx := dborgs.New(tx)
+
+	// Update subscription status
 	statusParams := dbbilling.UpdateSubscriptionStatusParams{
 		StripeSubscriptionID: subscription.ID,
 		Status:               dbbilling.SubscriptionStatus(subscription.Status),
 	}
-
-	_, err := s.repo.UpdateSubscriptionStatus(ctx, statusParams)
+	_, err = billingTx.UpdateSubscriptionStatus(ctx, statusParams)
 	if err != nil {
 		return fmt.Errorf("failed to update subscription status: %w", err)
 	}
 
-	// Update period
+	// Update subscription period
 	periodParams := &dbbilling.UpdateSubscriptionPeriodParams{
 		StripeSubscriptionID: subscription.ID,
 		CurrentPeriodStart:   pgtype.Timestamptz{Time: time.Unix(subscription.BillingCycleAnchor, 0), Valid: true},
 		CurrentPeriodEnd:     pgtype.Timestamptz{Time: time.Unix(subscription.BillingCycleAnchor, 0).AddDate(0, 1, 0), Valid: true},
 	}
-
-	_, err = s.repo.UpdateSubscriptionPeriod(ctx, periodParams)
+	_, err = billingTx.UpdateSubscriptionPeriod(ctx, *periodParams)
 	if err != nil {
 		return fmt.Errorf("failed to update subscription period: %w", err)
+	}
+
+	// Update subscription plan if it changed
+	if string(existingSub.Plan) != newPlan {
+		planParams := &dbbilling.UpdateSubscriptionPlanParams{
+			StripeSubscriptionID: subscription.ID,
+			Plan:                 dbbilling.OrganizationPlan(newPlan),
+		}
+		_, err = billingTx.UpdateSubscriptionPlan(ctx, *planParams)
+		if err != nil {
+			return fmt.Errorf("failed to update subscription plan: %w", err)
+		}
+
+		// Also update the organization plan
+		orgUUID, err := uuid.FromBytes(existingSub.OrganizationID.Bytes[:])
+		if err != nil {
+			return fmt.Errorf("failed to parse organization ID: %w", err)
+		}
+
+		_, err = orgsTx.UpdateOrganizationPlan(ctx, dborgs.UpdateOrganizationPlanParams{
+			ID:   pgtype.UUID{Bytes: orgUUID, Valid: true},
+			Plan: dborgs.OrganizationPlan(newPlan),
+		})
+		if err != nil {
+			return fmt.Errorf("failed to update organization plan: %w", err)
+		}
+
+		logger.Info(ctx, "Updated subscription and organization plan", map[string]any{
+			"subscription_id": subscription.ID,
+			"organization_id": orgUUID.String(),
+			"old_plan":        string(existingSub.Plan),
+			"new_plan":        newPlan,
+		})
+	}
+
+	// Commit transaction
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("failed to commit transaction: %w", err)
 	}
 
 	logger.Info(ctx, "Subscription updated from webhook", map[string]any{
 		"subscription_id": subscription.ID,
 		"status":          subscription.Status,
+		"plan":            newPlan,
 	})
 
 	return nil
@@ -995,6 +1208,33 @@ func (s *Service) HandleCheckoutSessionCompleted(ctx context.Context, session *s
 			"organization_id": orgID.String(),
 		})
 		return fmt.Errorf("failed to get organization: %w", err)
+	}
+
+	// Check if this is a subscription change (metadata will have existing_subscription_id)
+	if existingSubID, hasExisting := session.Metadata["existing_subscription_id"]; hasExisting {
+		logger.Info(ctx, "Detected subscription change, canceling old subscription", map[string]any{
+			"organization_id":     orgID.String(),
+			"old_subscription_id": existingSubID,
+			"new_subscription_id": subscriptionID,
+		})
+
+		// Cancel the old subscription immediately since user completed payment for new one
+		cancelParams := &stripe.SubscriptionCancelParams{}
+		_, cancelErr := s.stripeClient.CancelSubscription(ctx, existingSubID, cancelParams)
+		if cancelErr != nil {
+			logger.Error(ctx, "Failed to cancel old subscription", cancelErr, map[string]any{
+				"old_subscription_id": existingSubID,
+			})
+			// Don't fail the webhook - the new subscription was created successfully
+		}
+
+		// Update database to mark old subscription as canceled
+		_, dbCancelErr := s.repo.CancelSubscription(ctx, existingSubID)
+		if dbCancelErr != nil {
+			logger.Error(ctx, "Failed to mark old subscription as canceled in database", dbCancelErr, map[string]any{
+				"old_subscription_id": existingSubID,
+			})
+		}
 	}
 
 	// Auto-generate slug if missing (upgrading from free to paid)

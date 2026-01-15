@@ -114,3 +114,13 @@ func (c *Client) ListPaymentMethods(ctx context.Context, params *stripe.PaymentM
 func (c *Client) GetPrice(ctx context.Context, priceID string, params *stripe.PriceRetrieveParams) (*stripe.Price, error) {
 	return c.client.V1Prices.Retrieve(ctx, priceID, params)
 }
+
+// CreateSubscriptionSchedule creates a subscription schedule
+func (c *Client) CreateSubscriptionSchedule(ctx context.Context, params *stripe.SubscriptionScheduleCreateParams) (*stripe.SubscriptionSchedule, error) {
+	return c.client.V1SubscriptionSchedules.Create(ctx, params)
+}
+
+// UpdateSubscriptionSchedule updates a subscription schedule
+func (c *Client) UpdateSubscriptionSchedule(ctx context.Context, scheduleID string, params *stripe.SubscriptionScheduleUpdateParams) (*stripe.SubscriptionSchedule, error) {
+	return c.client.V1SubscriptionSchedules.Update(ctx, scheduleID, params)
+}
