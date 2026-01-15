@@ -18,6 +18,8 @@ interface CheckoutClientProps {
 interface CheckoutSessionResponse {
   session_id: string;
   client_secret: string;
+  session_url: string;
+  instant_update?: boolean;
 }
 
 // Initialize Stripe - must be outside component to avoid recreating
@@ -52,6 +54,21 @@ export function CheckoutClient({ organizationId, plan }: CheckoutClientProps) {
           cancel_url: `${window.location.origin}/app/checkout?organization_id=${organizationId}&plan=${plan}`,
         });
 
+        // Check if this is an instant update (downgrade without checkout)
+        if (response.data?.instant_update) {
+          // Downgrade was scheduled at period end, show confirmation
+          toast.success('Plan Change Scheduled', {
+            description:
+              'Your plan will be downgraded at the end of your current billing period. You can continue using your current plan until then.',
+            duration: 5000,
+          });
+          // Redirect to billing settings
+          setTimeout(() => {
+            window.location.href = `/app/settings/billing?organization_id=${organizationId}`;
+          }, 1500);
+          return;
+        }
+
         if (!response.data?.client_secret) {
           throw new Error('Failed to initialize checkout');
         }
@@ -62,9 +79,17 @@ export function CheckoutClient({ organizationId, plan }: CheckoutClientProps) {
           (err as { error?: { message?: string } })?.error?.message ||
           'Failed to load checkout. Please try again.';
         setError(errorMsg);
-        toast.error('Checkout Error', {
-          description: errorMsg,
-        });
+
+        // Show a more user-friendly toast message for common errors
+        if (errorMsg.includes('already subscribed')) {
+          toast.info('Already Subscribed', {
+            description: errorMsg,
+          });
+        } else {
+          toast.error('Checkout Error', {
+            description: errorMsg,
+          });
+        }
       } finally {
         setIsLoading(false);
       }

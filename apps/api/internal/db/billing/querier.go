@@ -33,6 +33,7 @@ type Querier interface {
 	ListRecentStripeEvents(ctx context.Context, arg ListRecentStripeEventsParams) ([]StripeEvent, error)
 	SetDefaultPaymentMethod(ctx context.Context, id pgtype.UUID) (PaymentMethod, error)
 	UpdateSubscriptionPeriod(ctx context.Context, arg UpdateSubscriptionPeriodParams) (Subscription, error)
+	UpdateSubscriptionPlan(ctx context.Context, arg UpdateSubscriptionPlanParams) (Subscription, error)
 	UpdateSubscriptionStatus(ctx context.Context, arg UpdateSubscriptionStatusParams) (Subscription, error)
 }
 

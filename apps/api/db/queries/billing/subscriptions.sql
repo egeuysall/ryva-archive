@@ -47,6 +47,14 @@ SET
 WHERE stripe_subscription_id = $1
 RETURNING *;
 
+-- name: UpdateSubscriptionPlan :one
+UPDATE public.subscriptions
+SET
+    plan = $2,
+    updated_at = NOW()
+WHERE stripe_subscription_id = $1
+RETURNING *;
+
 -- name: CancelSubscription :one
 UPDATE public.subscriptions
 SET

@@ -53,7 +53,7 @@ const plans: Record<PlanType, PlanDetails> = {
   },
   team: {
     name: 'Team',
-    price: '$30',
+    price: '$75',
     description: 'Best for growing teams and businesses',
     features: [
       'Unlimited projects',

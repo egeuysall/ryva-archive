@@ -19,6 +19,7 @@ type Repository interface {
 	GetSubscriptionByStripeID(ctx context.Context, stripeID string) (*dbbilling.Subscription, error)
 	UpdateSubscriptionStatus(ctx context.Context, params dbbilling.UpdateSubscriptionStatusParams) (*dbbilling.Subscription, error)
 	UpdateSubscriptionPeriod(ctx context.Context, params *dbbilling.UpdateSubscriptionPeriodParams) (*dbbilling.Subscription, error)
+	UpdateSubscriptionPlan(ctx context.Context, params *dbbilling.UpdateSubscriptionPlanParams) (*dbbilling.Subscription, error)
 	CancelSubscription(ctx context.Context, stripeSubscriptionID string) (*dbbilling.Subscription, error)
 	ListActiveSubscriptions(ctx context.Context) ([]dbbilling.Subscription, error)
 
@@ -97,6 +98,15 @@ func (r *PgRepository) UpdateSubscriptionStatus(ctx context.Context, params dbbi
 // UpdateSubscriptionPeriod updates the billing period of a subscription.
 func (r *PgRepository) UpdateSubscriptionPeriod(ctx context.Context, params *dbbilling.UpdateSubscriptionPeriodParams) (*dbbilling.Subscription, error) {
 	sub, err := r.queries.UpdateSubscriptionPeriod(ctx, *params)
+	if err != nil {
+		return nil, err
+	}
+	return &sub, nil
+}
+
+// UpdateSubscriptionPlan updates the plan of a subscription.
+func (r *PgRepository) UpdateSubscriptionPlan(ctx context.Context, params *dbbilling.UpdateSubscriptionPlanParams) (*dbbilling.Subscription, error) {
+	sub, err := r.queries.UpdateSubscriptionPlan(ctx, *params)
 	if err != nil {
 		return nil, err
 	}

@@ -61,8 +61,8 @@ TEAM_PRODUCT=$(stripe products create \
 TEAM_PRODUCT_ID=$(echo "$TEAM_PRODUCT" | grep -o '"id": "prod_[^"]*"' | cut -d'"' -f4)
 echo "   ✅ Product created: $TEAM_PRODUCT_ID"
 
-# Create Team Plan Price ($30/month)
-echo "💰 Creating Team Plan price ($30/month)..."
+# Create Team Plan Price ($75/month)
+echo "💰 Creating Team Plan price ($75/month)..."
 TEAM_PRICE=$(stripe prices create \
   --product="$TEAM_PRODUCT_ID" \
   --currency=usd \
@@ -90,7 +90,7 @@ echo ""
 echo "Team Plan:"
 echo "  Product ID: $TEAM_PRODUCT_ID"
 echo "  Price ID:   $TEAM_PRICE_ID"
-echo "  Amount:     $30/month"
+echo "  Amount:     $75/month"
 echo ""
 echo "==========================================="
 echo "🔧 Next Steps: Update Environment Variables"

@@ -12,9 +12,10 @@ type CreateCheckoutSessionRequest struct {
 
 // CreateCheckoutSessionResponse represents the response after creating a checkout session.
 type CreateCheckoutSessionResponse struct {
-	SessionID    string `json:"session_id"`
-	SessionURL   string `json:"session_url"`
-	ClientSecret string `json:"client_secret"`
+	SessionID     string `json:"session_id"`
+	SessionURL    string `json:"session_url"`
+	ClientSecret  string `json:"client_secret"`
+	InstantUpdate bool   `json:"instant_update"` // True if the subscription was updated immediately without checkout
 }
 
 // CreateBillingPortalSessionRequest represents the request to create a billing portal session.
